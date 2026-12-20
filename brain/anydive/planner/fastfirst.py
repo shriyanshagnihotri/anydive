@@ -15,7 +15,10 @@ Claude takes over (the *handover reason* is logged per turn) on:
 - ``no_change``: a fast turn left the screen as it was;
 - ``stalled``: :data:`STALL_TURNS` fast turns in a row reached no screen not seen before;
 - ``repair``: the fast model proposed done and the checks did not pass (:meth:`repair`);
-  Claude then keeps control to the end of the run;
+  Claude then keeps control to the end of the run. The first such done of a run is turned back
+  to the fast model instead, with the failed checks as a note (:meth:`retry_done`): a fast model
+  often proposes done on a screen that only needs one more step (a banner, an overlay, a slow
+  load, an expired session), and one cheap fast turn saves the slower Claude turns;
 - ``confirm_done``: it proposed done and nothing can check it: Claude confirms or goes on.
 
 Claude starts afresh at each handover, from the newest frame, the steps taken so far and the
@@ -47,6 +50,7 @@ from anydive.proto import Command, CommandState, CommandType, ResultBody, Result
 
 __all__ = [
     "DONE_TOOL",
+    "FAST_DONE_RETRIES",
     "MAX_HANDOVERS",
     "STALL_TURNS",
     "FastFirstPlanner",
@@ -59,6 +63,8 @@ log = logging.getLogger(__name__)
 STALL_TURNS: Final = 2
 #: After this many handovers in a task Claude keeps control (no ping-pong).
 MAX_HANDOVERS: Final = 3
+#: Failed ``done`` proposals per run turned back to the fast model before Claude repairs.
+FAST_DONE_RETRIES: Final = 1
 
 DONE_TOOL: Final[Mapping[str, Any]] = {
     "name": "done",
@@ -88,6 +94,11 @@ Each response is exactly one tool call:
 step. It stops at the first step it cannot do and reports back with a new screenshot.
 - done: only when the screenshot shows that every part of the task is complete (saved, \
 submitted, confirmed). The result is checked.
+
+Before done, look for what is in the way: an error, a dialog, a banner, a popup that covers \
+the page, "loading", or a message that the action did not complete (for example "Your session \
+expired"). Deal with it first: press the button it offers (Sign in again, Retry, Accept, Close) \
+or wait, then redo the step that did not complete.
 
 Steps
 - Name each control exactly as the screen shows it (button or link text, a field's label). \
@@ -185,11 +196,13 @@ class FastFirstPlanner:
         return_after_clean: bool = True,
         stall_turns: int = STALL_TURNS,
         max_handovers: int = MAX_HANDOVERS,
+        done_retries: int = FAST_DONE_RETRIES,
     ) -> None:
         self.fast, self.strong = fast, strong
         self.return_after_clean = return_after_clean
         self.stall_turns = stall_turns
         self.max_handovers = max_handovers
+        self.done_retries = done_retries
         self.reports: list[TurnReport] = []
         #: ``easy`` for a fast turn, ``planner`` for Claude (C-7 model_call role).
         self.turn_role = "easy"
@@ -217,6 +230,9 @@ class FastFirstPlanner:
         self._repair_note = ""
         #: Fast turns given another try after a failed check (diagnostics).
         self.replans = 0
+        #: Failed fast ``done`` proposals turned back to the fast model (diagnostics).
+        self.done_retried = 0
+        self._retry_note = ""
         #: Fast turns whose call was written as text and recovered (diagnostics).
         self.recovered = 0
         self._ids = itertools.count(1)
@@ -319,6 +335,25 @@ class FastFirstPlanner:
         else:
             self.repair(f"{claim} {evidence}".strip())
 
+    def retry_done(self, note: str) -> bool:
+        """A fast ``done`` did not verify: give it back to the fast model with ``note``, once
+        per run (:data:`FAST_DONE_RETRIES`). False when Claude must repair instead (the done was
+        Claude's, the fast model already had its retry, or it is handing over anyway)."""
+        if (
+            self._active != "fast"
+            or self._mode != "fast"
+            or self._reason is not None
+            or self.done_retried >= self.done_retries
+        ):
+            return False
+        self.done_retried += 1
+        self._finish, self._proposed = None, None
+        self._retry_note = (
+            f"Your done was not accepted. {note} Plan the steps that are still missing with "
+            "plan_steps; propose done again only when the screen shows the result."
+        )
+        return True
+
     def repair(self, note: str) -> None:
         """A ``done`` did not verify: Claude takes (or keeps) control and repairs."""
         if self._proposed and self._mode == "fast":
@@ -362,6 +397,8 @@ class FastFirstPlanner:
     def _review(self, obs: Observation, current: str | None) -> bool:
         """Judge the previous turn; True when the fast planner gets control back."""
         soft, self._soft = self._soft, ""
+        if self._retry_note:  # a rejected done changed nothing on purpose: no stall, no handover
+            return False
         if self._active == "fast" and soft and self._reason is None:
             if current is not None and current != self._start_hash:
                 self._replanned = True
@@ -405,6 +442,10 @@ class FastFirstPlanner:
             reset_planner(self.fast)
             self._fresh = False
             obs = self._with_notes(obs, "Steps taken so far:")
+        if self._retry_note:
+            notes = [p for p in (obs.summary, self._retry_note) if p]
+            obs = Observation(obs.frames, obs.results, obs.readbacks, "\n".join(notes))
+            self._retry_note = ""
         async for planned in self._run(self.fast, obs, task):
             yield planned
 

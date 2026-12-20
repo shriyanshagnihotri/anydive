@@ -205,6 +205,32 @@ async def test_done_without_passing_checks_goes_to_claude(
     assert said in request_text(strong) and "page says saved" in request_text(strong)
 
 
+async def test_a_retried_done_is_not_a_stall_and_claude_repairs_the_second() -> None:
+    fast = ScriptedProvider(turn(DONE), turn(DONE))
+    strong = ScriptedProvider(turn(FINISH))
+    p = make(fast, strong)
+    await turn_of(p, obs("a"))
+    p.take_steps()
+    assert p.take_done() is not None
+    assert p.retry_done("The checks did not pass (text_visible fail).")
+    await turn_of(p, obs("a"))  # same screen: no no_change handover, the fast model again
+    assert p.turn_role == "easy" and p.handovers == []
+    p.take_steps()
+    assert p.take_done() is not None
+    assert not p.retry_done("still failing")  # once per run
+    p.repair("still failing")
+    await turn_of(p, obs("a"))
+    assert p.handovers == ["repair"] and p.turn_role == "planner"
+
+
+async def test_claude_dones_are_never_given_to_the_fast_model() -> None:
+    p = make(ScriptedProvider(handoff()), ScriptedProvider(turn(CLICK)))
+    await turn_of(p, obs("a"))
+    p.take_steps()
+    await turn_of(p, obs("b"))  # Claude now
+    assert not p.retry_done("checks failed")
+
+
 def ok(cid: str) -> ResultBody:
     return ResultBody(id=cid, status=ResultStatus.SUCCEEDED, held_modifiers=[])
 
@@ -299,7 +325,7 @@ async def test_loop_checks_a_done_proposal_and_reuses_the_checks(
 
 
 async def test_loop_gives_up_after_max_repairs(mock_bin: Path, tmp_path: Path) -> None:
-    fast = ScriptedProvider(turn(DONE))
+    fast = ScriptedProvider(turn(DONE), turn(DONE))  # its first failed done is retried
     strong = ScriptedProvider(turn(FINISH), turn(FINISH))
     oracle, sink = CountingOracle(CheckVerdict.FAIL), Sink()
     p = make(fast, strong)
@@ -307,23 +333,43 @@ async def test_loop_gives_up_after_max_repairs(mock_bin: Path, tmp_path: Path) -
         outcome = await drive(url, p, oracle, sink)
     assert not outcome.success
     assert outcome.reason == "verification failed after 2 repairs"
-    assert outcome.repairs == 2 and p.repairing
-    assert p.handovers == ["repair"] and oracle.calls == 3
+    assert outcome.repairs == 2 and p.repairing and p.done_retried == 1
+    assert p.handovers == ["repair"] and oracle.calls == 4
     roles = [r["role"] for r in sink.kinds(TraceKind.MODEL_CALL)]
-    assert roles == ["easy", REPAIR_ROLE, REPAIR_ROLE]
-    assert len({r["check_id"] for r in sink.kinds(TraceKind.CHECK)}) == 3
+    assert roles == ["easy", "easy", REPAIR_ROLE, REPAIR_ROLE]
+    assert len({r["check_id"] for r in sink.kinds(TraceKind.CHECK)}) == 4
     # Claude got the failing check as evidence, at the handover and after its own done
     assert "text_visible" in request_text(strong, 0)
     assert "checks of the end state did not pass" in request_text(strong, 1)
 
 
 async def test_loop_repair_rescues_a_failed_done(mock_bin: Path, tmp_path: Path) -> None:
-    fast, strong = ScriptedProvider(turn(DONE)), ScriptedProvider(turn(FINISH))
-    oracle, sink = CountingOracle(CheckVerdict.FAIL, CheckVerdict.PASS), Sink()
+    fast, strong = ScriptedProvider(turn(DONE), turn(DONE)), ScriptedProvider(turn(FINISH))
+    verdicts = (CheckVerdict.FAIL, CheckVerdict.FAIL, CheckVerdict.PASS)
+    oracle, sink = CountingOracle(*verdicts), Sink()
     async with mock_executor(mock_bin, tmp_path) as url:
         outcome = await drive(url, make(fast, strong), oracle, sink)
     assert outcome.success and outcome.verified and outcome.repairs == 1
-    assert oracle.calls == 2  # the end reuses the passing checks
+    assert oracle.calls == 3  # the end reuses the passing checks
+
+
+async def test_loop_gives_a_failed_fast_done_back_to_the_fast_planner_once(
+    mock_bin: Path, tmp_path: Path
+) -> None:
+    """G-2 follow-up: a fast done on a screen that needs one more step (banner, overlay, slow
+    load, expired session) went to Claude for the rest of the run. Now the fast model gets
+    the failed checks and one more go; it does not count as a repair."""
+    fast, strong = ScriptedProvider(turn(DONE), turn(DONE)), ScriptedProvider()
+    oracle, sink = CountingOracle(CheckVerdict.FAIL, CheckVerdict.PASS), Sink()
+    p = make(fast, strong)
+    async with mock_executor(mock_bin, tmp_path) as url:
+        outcome = await drive(url, p, oracle, sink)
+    assert outcome.success and outcome.verified and outcome.repairs == 0
+    assert not strong.requests and p.handovers == [] and p.done_retried == 1
+    roles = [r["role"] for r in sink.kinds(TraceKind.MODEL_CALL)]
+    assert roles == ["easy", "easy"]
+    assert "Your done was not accepted" in request_text(fast, 1)
+    assert "text_visible" in request_text(fast, 1)
 
 
 def test_fast_planner_config(tmp_path: Path) -> None:
@@ -369,3 +415,11 @@ def test_fast_planner_is_off_on_macos_unless_listed(tmp_path: Path) -> None:
     (tmp_path / "anydive.toml").write_text('[loop]\nfast_planner_targets = "macos"\n')
     with pytest.raises(ConfigError, match="fast_planner_targets"):
         load_config(env)
+
+
+def test_the_fast_prompt_asks_to_clear_what_is_in_the_way_before_done() -> None:
+    from anydive.planner.fastfirst import FAST_PROMPT
+
+    text = " ".join(FAST_PROMPT.split())
+    assert "Before done, look for what is in the way" in text
+    assert "Your session expired" in text and "Sign in again" in text

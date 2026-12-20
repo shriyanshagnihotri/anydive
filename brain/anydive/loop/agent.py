@@ -577,7 +577,17 @@ class AgentLoop:
         return self._derived
 
     def _start_repair(self, evidence: str) -> None:
-        """Hand a ``done`` whose checks did not pass to Claude for a repair, or end the run."""
+        """Hand a ``done`` whose checks did not pass back to the fast planner once (it does not
+        count as a repair), else to Claude for a repair, or end the run."""
+        retry = getattr(self.planner, "retry_done", None)
+        if callable(retry) and retry(f"The checks did not pass ({evidence or 'no detail'})."):
+            self._trace.event(
+                self._now_us(),
+                "error",
+                source="verify",
+                detail=f"fast done not accepted, fast planner retries ({evidence})"[:500],
+            )
+            return
         if self._repairs >= self._max_repairs:
             raise _Finished(
                 Outcome.FAILURE, f"verification failed after {self._repairs} repairs", evidence

@@ -105,6 +105,21 @@ def test_the_planner_has_hand_off_and_is_told_to_use_it_for_secrets() -> None:
     assert "call hand_off" in prompt.lower() and "finish with outcome impossible." not in prompt
 
 
+@pytest.mark.parametrize("target", ["browser", "macos"])
+def test_hand_off_is_for_what_only_the_person_can_give_not_for_a_sign_in_button(
+    target: str,
+) -> None:
+    """G-2 follow-up: Claude handed off at "Sign in again", which asks for nothing."""
+    what = str(HAND_OFF_TOOL["description"]).lower()
+    for needed in ("password", "code", "captcha", "passkey"):
+        assert needed in what
+    assert "press it yourself" in what and "signing in" not in what
+    prompt = system_prompt(target).lower()
+    assert "session that expired" in prompt and "press the button yourself" in prompt
+    assert "hand off only if a password, code, captcha or passkey prompt then appears" in prompt
+    assert "signing in, a password" not in prompt
+
+
 def test_hand_off_maps_to_no_command_once_per_response() -> None:
     planner = ClaudePlanner(ScriptedProvider(), "scripted")
     first = planner._map("h1", "hand_off", {"task": "  Sign in\n to Mail "}, ctx(), None, None)

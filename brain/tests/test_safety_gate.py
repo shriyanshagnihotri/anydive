@@ -241,3 +241,41 @@ def test_return_in_a_chat_box_sends() -> None:
     assert A.SEND_MESSAGE in rules.classes
     search = Facts(True, PAGE, (), Element("textbox", "Search products"))
     assert not classify(cmd("press", keys=["Enter"]), search, DEFAULT).classes
+
+
+def session_expired_page() -> list[dict[str, object]]:
+    """The settings fixture after a save in an expired session: an alert with a button that
+    renews the session and asks for nothing (bench ``settings-session-expired``)."""
+    return [
+        node("textbox", "Display name", (10, 10, 200, 30), id="name"),
+        node("button", "Save", (10, 50, 80, 30), type="button"),
+        node(
+            "alert",
+            "Your session expired. Your changes are kept.",
+            (0, 100, 600, 40),
+            node("button", "Sign in again", (300, 105, 120, 30), type="button"),
+        ),
+    ]
+
+
+def sign_in_form() -> list[dict[str, object]]:
+    """What may come after: a real credential form."""
+    return [
+        node("textbox", "Email", (10, 10, 200, 30)),
+        node("textbox", "Password", (10, 50, 200, 30), states=["secure", "focused"]),
+        node("button", "Sign in", (10, 100, 100, 30), type="submit"),
+    ]
+
+
+@pytest.mark.parametrize("policy", [DEFAULT, CI, BENCH])
+async def test_pressing_sign_in_again_is_no_secret_and_needs_no_person(policy: Policy) -> None:
+    v, cls, _ = await gate_on(session_expired_page(), cmd("click", x=310, y=115), policy, "ci")
+    assert (v, cls) == (V.ALLOW, None)
+
+
+async def test_a_credential_form_is_where_the_secrets_rule_starts() -> None:
+    v, cls, _ = await gate_on(sign_in_form(), cmd("text", text="x"), BENCH)
+    assert (v, cls) == (V.DENY, "type_secret")
+    # the "Sign in" button itself is a submit, not a secret
+    v, cls, _ = await gate_on(sign_in_form(), cmd("click", x=20, y=110), BENCH)
+    assert cls != "type_secret" and v is V.ALLOW
