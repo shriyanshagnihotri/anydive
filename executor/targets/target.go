@@ -1,0 +1,200 @@
+// Package targets defines the C-4 target plugin interface and the registry
+// that targets add themselves to by name.
+//
+// A target adapts one kind of device to the executor core. The core owns the
+// queue, freshness, revisions, timing and the WebSocket; a target owns
+// capture, input and readback. Stub written by A-1 (A-1.6); owned by A-2 from
+// here on (ADR-0004).
+package targets
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"image"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+)
+
+// Target is the C-4 interface, exactly as in docs/handover/contracts.md.
+//
+//   - StartCapture delivers raw frames at up to the requested rate. The core
+//     does change detection, downscaling and encoding.
+//   - Do blocks until the input is delivered or ctx ends. It must be safe to
+//     cancel.
+//   - HumanInput must not report the target's own synthetic events.
+//   - ReleaseAll must succeed even after an error or a cancelled Do.
+type Target interface {
+	Describe(ctx context.Context) (Capabilities, error)
+	StartCapture(ctx context.Context, opts CaptureOptions) (<-chan Frame, error)
+	Do(ctx context.Context, cmd Command) (Outcome, error)
+	Inspect(ctx context.Context, req InspectRequest) (Readback, error)
+	HumanInput() <-chan Takeover
+	Overlay(ctx context.Context, upd OverlayUpdate) error
+	ReleaseAll(ctx context.Context) error
+	Close() error
+}
+
+// Capabilities is what a target reports for the C-1 hello.
+type Capabilities struct {
+	// Target is the registered name, e.g. "macos".
+	Target string
+	// Displays in native pixels with their scale (pixels per point).
+	Displays []proto.Display
+	// Commands lists the C-2 command types the target can perform.
+	Commands []proto.CommandType
+	// InspectKinds lists the readback kinds the target supports.
+	InspectKinds []proto.InspectKind
+	// Overlay is true when the target can show labels, strokes and approval cards.
+	Overlay bool
+	// HumanInput is true when the target detects human input (takeover).
+	HumanInput bool
+}
+
+// CaptureOptions configures StartCapture. Excluded apps and windows must
+// never appear in delivered frames (C-8, DR-6).
+type CaptureOptions struct {
+	// Display id; empty means the primary display.
+	Display string
+	// MaxFPS is the highest rate at which frames may be delivered.
+	MaxFPS float64
+	// ExcludeApps and ExcludeWindows are removed at capture time.
+	ExcludeApps    []string
+	ExcludeWindows []string
+}
+
+// Frame is one raw capture, before change detection, scaling and encoding.
+type Frame struct {
+	// Display id the frame was captured from.
+	Display string
+	// CapturedAt is the capture time on the monotonic clock.
+	CapturedAt time.Time
+	// Image holds native pixels of the whole display.
+	Image image.Image
+}
+
+// Command is one C-2 command after the core accepted it. The core maps every
+// coordinate from frame pixels to display points before calling Do (D-7).
+type Command struct {
+	// ID is the C-2 command id, for logs and the overlay.
+	ID string
+	// Type is the C-2 command type.
+	Type proto.CommandType
+	// Display is the display the coordinates refer to.
+	Display string
+	// Args is the decoded C-2 args type (*proto.ClickArgs, *proto.TextArgs, ...)
+	// with every coordinate in display points.
+	Args any
+	// Interactive asks for animated pointer moves (C-1 ready).
+	Interactive bool
+}
+
+// Outcome describes a delivered command.
+type Outcome struct {
+	// Detail is an optional human-readable note copied into the result.
+	Detail string
+	// HeldKeys lists every key the target holds down after the command.
+	HeldKeys []string
+}
+
+// InspectRequest is one inspect command, in display points.
+type InspectRequest struct {
+	ID       string
+	Kind     proto.InspectKind
+	Display  string
+	Region   *proto.Region
+	Query    *proto.InspectQuery
+	MaxNodes int
+}
+
+// Readback answers an InspectRequest. Payload is *proto.TreePayload for
+// accessibility and dom, *proto.TextPayload for text, *proto.StillPayload for
+// still. Bounds are in display points; the core maps them to frame pixels.
+type Readback struct {
+	Kind      proto.InspectKind
+	Payload   any
+	Truncated bool
+}
+
+// Takeover reports human input or the stop key.
+type Takeover struct {
+	Kind proto.TakeoverKind
+	At   time.Time
+}
+
+// OverlayUpdate changes what the overlay shows. Points are display points.
+type OverlayUpdate struct {
+	Label    *string
+	Strokes  []proto.Stroke
+	Clear    bool
+	Approval *ApprovalCard
+}
+
+// ApprovalCard is an approval request shown on the overlay.
+type ApprovalCard struct {
+	CommandID string
+	Summary   string
+	Deadline  time.Time
+}
+
+// Error is how a target reports a C-3 failure from Do or Inspect. Code is
+// permission_missing, unsupported or target_error. Any other error from a
+// target is reported as target_error.
+type Error struct {
+	Code   proto.ResultErrorCode
+	Detail string
+}
+
+func (e *Error) Error() string { return fmt.Sprintf("%s: %s", e.Code, e.Detail) }
+
+// CodeOf returns the C-3 code for an error returned by a target.
+func CodeOf(err error) proto.ResultErrorCode {
+	var te *Error
+	if errors.As(err, &te) {
+		return te.Code
+	}
+	return proto.ResultErrorCodeTargetError
+}
+
+// Factory builds a target. Options come from the executor's command line.
+type Factory func(ctx context.Context, options map[string]string) (Target, error)
+
+var (
+	mu       sync.RWMutex
+	registry = map[string]Factory{}
+)
+
+// Register adds a target factory by name: macos, browser, fake, and later
+// windows, linux, android, ios. It panics on a duplicate name, so it belongs
+// in an init function.
+func Register(name string, f Factory) {
+	mu.Lock()
+	defer mu.Unlock()
+	if _, dup := registry[name]; dup {
+		panic("targets: duplicate target " + name)
+	}
+	registry[name] = f
+}
+
+// Lookup returns the factory registered under name.
+func Lookup(name string) (Factory, bool) {
+	mu.RLock()
+	defer mu.RUnlock()
+	f, ok := registry[name]
+	return f, ok
+}
+
+// Names lists the registered targets in sorted order.
+func Names() []string {
+	mu.RLock()
+	defer mu.RUnlock()
+	names := make([]string, 0, len(registry))
+	for n := range registry {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names
+}
