@@ -242,3 +242,46 @@ def test_default_oracle_uses_a_decisions_judge_only_when_configured(tmp_path: Pa
     assert isinstance(make_judge(jev), DecisionsJudge)
     with pytest.raises(ConfigError):  # no OpenRouter key
         make_judge(config(tmp_path, judge="openrouter:typesafe/jev-1.16"))
+
+
+async def test_judges_record_their_calls_for_the_trace() -> None:
+    client, _ = decisions(0.97)
+    jev = DecisionsJudge(client, "typesafe/jev-1.16")
+    await jev.judge(CLAIM, EVIDENCE)
+    (call,) = jev.drain_model_calls()
+    assert (call.provider, call.model) == ("openrouter", "typesafe/jev-1.16")
+    assert call.input_tokens == 1500 and call.cost_usd == pytest.approx(3.2e-05)
+    assert call.finished_ns >= call.started_ns and call.error is None
+    assert jev.drain_model_calls() == []
+    failing, _ = decisions(0.9, status=500)
+    broken = DecisionsJudge(failing, "m")
+    await broken.judge(CLAIM, EVIDENCE)
+    assert broken.drain_model_calls()[0].error
+
+    provider = ScriptedProvider(
+        [
+            ModelEvent(ModelEventKind.TEXT, text='{"verdict": "pass", "confidence": 0.9}'),
+            ModelEvent(ModelEventKind.USAGE, input_tokens=900, cached_tokens=800, output_tokens=12),
+            ModelEvent(ModelEventKind.DONE),
+        ],
+        [ModelEvent(ModelEventKind.ERROR, error="overloaded")],
+    )
+    chat = ChatJudge(provider, "claude-sonnet-5-5")
+    await chat.judge(CLAIM, EVIDENCE)
+    await chat.judge(CLAIM, EVIDENCE)
+    ok, err = chat.drain_model_calls()
+    assert (ok.provider, ok.input_tokens, ok.cached_tokens, ok.output_tokens) == (
+        "anthropic",
+        900,
+        800,
+        12,
+    )
+    assert ok.error is None and err.error == "judge error: overloaded"
+
+
+async def test_judged_oracle_forwards_judge_calls() -> None:
+    client, _ = decisions(0.97)
+    oracle = JudgedOracle(FixedOracle(UNKNOWN), DecisionsJudge(client, "typesafe/jev-1.16"))
+    await oracle.check(URL, Session())
+    assert len(oracle.drain_model_calls()) == 1
+    assert JudgedOracle(FixedOracle(UNKNOWN), FixedJudge(PASS)).drain_model_calls() == []

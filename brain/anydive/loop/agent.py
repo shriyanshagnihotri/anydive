@@ -210,6 +210,7 @@ class AgentLoop:
         self._types: dict[str, CommandType] = {}
         self._frames_seen: set[str] = set()
         self._reports_seen = 0
+        self._judge_calls = 0
         self._current: _Turn | None = None
         self._reconnects = 0
         self._takeovers = 0
@@ -657,6 +658,7 @@ class AgentLoop:
             except ExecutorError as exc:
                 check = CheckResult(CheckVerdict.UNKNOWN, f"check failed: {exc}")
             out.append(check)
+            self._record_judge_calls()
             self._trace.emit(
                 TraceKind.CHECK,
                 {
@@ -721,6 +723,37 @@ class AgentLoop:
             )
         if turn.first_ready_ns is not None:
             self._metrics.first_action_ms.append((turn.first_ready_ns - started_ns) / 1e6)
+
+    def _record_judge_calls(self) -> None:
+        """Trace and bill the model calls an oracle's judge made (C-7 model_call, role judge)."""
+        drain = getattr(self._oracle, "drain_model_calls", None)
+        calls = drain() if callable(drain) else None
+        for call in calls if isinstance(calls, list) else ():
+            self._judge_calls += 1
+            self._metrics.add_model_call(
+                call.input_tokens or 0,
+                call.cached_tokens or 0,
+                call.output_tokens or 0,
+                call.cost_usd,
+            )
+            self._trace.emit(
+                TraceKind.MODEL_CALL,
+                {
+                    "call_id": f"{self.run_id}-j{self._judge_calls}",
+                    "role": "judge",
+                    "provider": call.provider,
+                    "model": call.model,
+                    "started_us": self._ns_to_us(call.started_ns),
+                    "first_token_us": None,
+                    "first_action_us": None,
+                    "finished_us": self._ns_to_us(call.finished_ns),
+                    "input_tokens": call.input_tokens,
+                    "cached_tokens": call.cached_tokens,
+                    "output_tokens": call.output_tokens,
+                    "cost_usd": call.cost_usd,
+                    "error": call.error,
+                },
+            )
 
     def _record_frames(self, client: ExecutorClient) -> None:
         for frame in client.frames.recent(client.frames.count):

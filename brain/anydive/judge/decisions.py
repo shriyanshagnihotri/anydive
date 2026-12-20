@@ -12,6 +12,7 @@ import logging
 from typing import Any, Final
 
 from anydive.interfaces import CheckVerdict, Claim, Evidence, Verdict
+from anydive.judge.calls import CallLog, JudgeCall
 from anydive.judge.claims import readback_text
 from anydive.providers.decisions import DecisionsClient, Question, image_part
 from anydive.providers.errors import ProviderError
@@ -49,6 +50,11 @@ class DecisionsJudge:
         self._fail_at = fail_at
         self.last_cost_usd: float | None = None
         self.last_elapsed_ms: float | None = None
+        self.calls = CallLog()
+
+    def drain_model_calls(self) -> list[JudgeCall]:
+        """Calls made since the last drain (for the C-7 trace)."""
+        return self.calls.drain()
 
     async def judge(self, claim: Claim, evidence: Evidence) -> Verdict:
         """Never raises (except cancellation): errors come back as ``unknown``."""
@@ -63,11 +69,25 @@ class DecisionsJudge:
         for frame in evidence.frames[-1:]:
             state.append(image_part(frame.image.data, f"image/{frame.image.format}"))
         question = Question("noul", _INSTRUCTIONS.format(claim=claim.text), _CRITERIA)
+        started = CallLog.now()
         try:
             result = await self._client.decide(self.model, state, {"holds": question})
         except ProviderError as exc:
             log.debug("decisions judge failed", exc_info=True)
+            self.calls.add(
+                JudgeCall("openrouter", self.model, started, CallLog.now(), error=exc.describe())
+            )
             return Verdict(CheckVerdict.UNKNOWN, 0.0, f"judge call failed: {exc.describe()}")
+        self.calls.add(
+            JudgeCall(
+                "openrouter",
+                self.model,
+                started,
+                CallLog.now(),
+                input_tokens=result.input_tokens,
+                cost_usd=result.cost_usd,
+            )
+        )
         self.last_cost_usd = result.cost_usd
         self.last_elapsed_ms = result.elapsed_ms
         p = result.answers["holds"].noul

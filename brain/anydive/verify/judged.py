@@ -25,6 +25,7 @@ from anydive.interfaces import (
     Judge,
     Oracle,
 )
+from anydive.judge.calls import JudgeCall
 from anydive.judge.claims import claim_text
 from anydive.proto import InspectArgs, InspectKind, ReadbackBody
 
@@ -54,6 +55,12 @@ class JudgedOracle:
         self._judge = judge
         self._kinds = frozenset(kinds)
         self._timeout_s = timeout_s
+
+    def drain_model_calls(self) -> list[JudgeCall]:
+        """The judge's model calls since the last drain (the loop traces them, A-6.7)."""
+        drain = getattr(self._judge, "drain_model_calls", None)
+        calls = drain() if callable(drain) else []
+        return list(calls) if isinstance(calls, list) else []
 
     async def check(self, assertion: Assertion, session: ExecutorSession) -> CheckResult:
         """The inner verdict, or the judge's when the inner one is unknown. Never raises."""

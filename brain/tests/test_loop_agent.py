@@ -27,6 +27,7 @@ from anydive.interfaces import (
     PlannedCommand,
 )
 from anydive.interfaces.types import CheckVerdict
+from anydive.judge import JudgeCall
 from anydive.loop import AgentLoop, Budgets, LoopTimings, RunOutcome
 from anydive.loop.client import ExecutorClient, ReconnectPolicy
 from anydive.planner.claude import ClaudePlanner
@@ -283,6 +284,46 @@ async def test_gate_deny_withdraws_and_oracle_verifies(mock_bin: Path, tmp_path:
     assert texts[1] == HALT_TEXT
     assert sink.kinds(TraceKind.APPROVAL)[0]["decision"] == "deny"
     assert sink.kinds(TraceKind.CHECK)[0]["verdict"] == "pass"
+
+
+class JudgingOracle:
+    """Passes every check and reports one judge call per check, like JudgedOracle."""
+
+    def __init__(self) -> None:
+        self._pending: list[JudgeCall] = []
+
+    async def check(self, assertion: Assertion, session: ExecutorSession) -> CheckResult:
+        self._pending.append(
+            JudgeCall("openrouter", "typesafe/jev-1.16", 0, 2_000_000, 1500, 0, 1, 3.2e-05)
+        )
+        return CheckResult(CheckVerdict.PASS, "judged")
+
+    def drain_model_calls(self) -> list[JudgeCall]:
+        calls, self._pending = self._pending, []
+        return calls
+
+
+async def test_judge_calls_are_traced_and_billed(mock_bin: Path, tmp_path: Path) -> None:
+    provider = ScriptedProvider(turn(FINISH))
+    sink = MemorySink()
+    async with mock_executor(mock_bin, tmp_path) as url:
+        outcome, _ = await run(
+            url,
+            provider,
+            sink=sink,
+            oracle=JudgingOracle(),
+            assertions=(
+                Assertion("text_visible", {"text": "a"}),
+                Assertion("text_visible", {"text": "b"}),
+            ),
+        )
+    assert outcome.success and outcome.verified
+    judged = [r for r in sink.kinds(TraceKind.MODEL_CALL) if r["role"] == "judge"]
+    assert [r["call_id"] for r in judged] == [f"{outcome.run_id}-j1", f"{outcome.run_id}-j2"]
+    assert judged[0]["provider"] == "openrouter" and judged[0]["model"] == "typesafe/jev-1.16"
+    assert judged[0]["input_tokens"] == 1500 and judged[0]["cost_usd"] == 3.2e-05
+    assert outcome.metrics.model_calls == 3
+    assert outcome.metrics.cost_usd >= 6.4e-05
 
 
 async def test_unreachable_executor_is_an_error_outcome() -> None:

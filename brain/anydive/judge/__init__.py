@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from anydive.config import Config, ConfigError, ModelRef
 from anydive.interfaces import Judge
+from anydive.judge.calls import JudgeCall
 from anydive.judge.chat import ChatJudge, parse_verdict
 from anydive.judge.claims import claim_text, readback_text
 from anydive.judge.decisions import DecisionsJudge
@@ -18,6 +19,7 @@ from anydive.providers.registry import Registry, load_registry
 __all__ = [
     "ChatJudge",
     "DecisionsJudge",
+    "JudgeCall",
     "claim_text",
     "is_decisions_model",
     "make_judge",
@@ -42,4 +44,4 @@ def make_judge(
         if model.provider != "openrouter":
             raise ConfigError(f"{model}: the Decisions API is served by openrouter")
         return DecisionsJudge(make_decisions(config), model.model)
-    return ChatJudge(make_provider(model, config, reg), model.model)
+    return ChatJudge(make_provider(model, config, reg), model.model, provider_name=model.provider)
