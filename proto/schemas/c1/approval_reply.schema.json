@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c1/approval_reply.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "ApprovalReplyBody",
+  "description": "executor to brain. Exactly one per approval.request. A timeout is a deny; without an overlay the reply is deny by unavailable at once.",
+  "type": "object",
+  "required": [
+    "command_id",
+    "decision",
+    "by"
+  ],
+  "properties": {
+    "command_id": {
+      "$ref": "../common.schema.json#/$defs/Id"
+    },
+    "decision": {
+      "$ref": "../common.schema.json#/$defs/ApprovalDecision"
+    },
+    "by": {
+      "$ref": "#/$defs/ApprovalBy"
+    }
+  },
+  "$defs": {
+    "ApprovalBy": {
+      "title": "ApprovalBy",
+      "type": "string",
+      "enum": [
+        "overlay",
+        "timeout",
+        "unavailable"
+      ]
+    }
+  }
+}

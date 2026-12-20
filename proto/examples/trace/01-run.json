@@ -1,0 +1,13 @@
+{
+  "run_id": "r-0001",
+  "kind": "run",
+  "row": {
+    "run_id": "r-0001",
+    "started_at": "2026-12-20T10:00:00Z",
+    "target": "macos",
+    "policy_hash": "sha256:ab12",
+    "config_hash": "sha256:cd34",
+    "outcome": "running",
+    "version": "0.1.0"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "v": 0,
+  "type": "frame",
+  "session": "01JFQ8Z6T0",
+  "seq": 2,
+  "ts_us": 16000,
+  "body": {
+    "frame_id": "f-000001",
+    "captured_at_us": 15000,
+    "display": "main",
+    "width": 1280,
+    "height": 800,
+    "hash": "9f3a0c11d2e4b5a6",
+    "image": {
+      "format": "png",
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    }
+  }
+}

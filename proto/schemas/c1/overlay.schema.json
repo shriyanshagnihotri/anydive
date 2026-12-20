@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c1/overlay.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "OverlayBody",
+  "description": "brain to executor. Optional; ignored by targets without an overlay. No reply.",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "label": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "strokes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Stroke"
+      }
+    },
+    "clear": {
+      "type": "boolean",
+      "description": "Clear label and strokes before applying this update."
+    },
+    "frame_id": {
+      "$ref": "../common.schema.json#/$defs/Id",
+      "description": "Frame the stroke points refer to. Default the latest frame."
+    }
+  },
+  "$defs": {
+    "Stroke": {
+      "title": "Stroke",
+      "type": "object",
+      "required": [
+        "points"
+      ],
+      "properties": {
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "../common.schema.json#/$defs/Point"
+          },
+          "minItems": 1
+        },
+        "kind": {
+          "$ref": "#/$defs/StrokeKind"
+        }
+      }
+    },
+    "StrokeKind": {
+      "title": "StrokeKind",
+      "type": "string",
+      "enum": [
+        "trail",
+        "ink",
+        "highlight"
+      ]
+    }
+  }
+}

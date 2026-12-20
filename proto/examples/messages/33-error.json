@@ -1,0 +1,12 @@
+{
+  "v": 0,
+  "type": "error",
+  "session": "01JFQ8Z6T0",
+  "seq": 14,
+  "ts_us": 1000,
+  "body": {
+    "code": "unknown_type",
+    "detail": "unknown message type \"ping\"",
+    "ref_seq": 7
+  }
+}

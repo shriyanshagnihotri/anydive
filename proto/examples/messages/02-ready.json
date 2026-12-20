@@ -1,0 +1,35 @@
+{
+  "v": 0,
+  "type": "ready",
+  "session": "01JFQ8Z6T0",
+  "seq": 1,
+  "ts_us": 900,
+  "body": {
+    "version": "0.1",
+    "capture": {
+      "max_fps": 4,
+      "max_width": 1280,
+      "format": "jpeg"
+    },
+    "hard_rules": {
+      "exclude_from_capture": {
+        "apps": [
+          "1Password",
+          "Messages",
+          "Mail"
+        ]
+      },
+      "allow": {
+        "apps": [
+          "TextEdit",
+          "Google Chrome"
+        ],
+        "domains": [
+          "localhost",
+          "*.example.test"
+        ]
+      }
+    },
+    "interactive": true
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "v": 0,
+  "type": "result",
+  "session": "01JFQ8Z6T0",
+  "seq": 5,
+  "ts_us": 1000,
+  "body": {
+    "id": "c-0002",
+    "status": "rejected",
+    "error_code": "stale_frame",
+    "detail": "region changed in f-000003",
+    "held_modifiers": []
+  }
+}

@@ -1,0 +1,584 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c7/trace_event.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "TraceEvent",
+  "description": "C-7 trace event: one row of one trace table. TraceSink.write takes it (C-6); trace export writes one per JSON line.",
+  "type": "object",
+  "required": [
+    "run_id",
+    "kind",
+    "row"
+  ],
+  "properties": {
+    "run_id": {
+      "$ref": "../common.schema.json#/$defs/Id"
+    },
+    "kind": {
+      "$ref": "#/$defs/TraceKind"
+    },
+    "row": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "run"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "row": {
+            "$ref": "#/$defs/RunRow"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "instruction"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "row": {
+            "$ref": "#/$defs/InstructionRow"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "frame"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "row": {
+            "$ref": "#/$defs/FrameRow"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "model_call"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "row": {
+            "$ref": "#/$defs/ModelCallRow"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "command"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "row": {
+            "$ref": "#/$defs/CommandRow"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "result"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "row": {
+            "$ref": "#/$defs/ResultRow"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "approval"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "row": {
+            "$ref": "#/$defs/ApprovalRow"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "check"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "row": {
+            "$ref": "#/$defs/CheckRow"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "event"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "row": {
+            "$ref": "#/$defs/EventRow"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "RunOutcome": {
+      "title": "RunOutcome",
+      "type": "string",
+      "enum": [
+        "running",
+        "success",
+        "failure",
+        "impossible",
+        "aborted",
+        "error"
+      ]
+    },
+    "ModelRole": {
+      "title": "ModelRole",
+      "type": "string",
+      "enum": [
+        "planner",
+        "gate",
+        "easy",
+        "judge",
+        "actor",
+        "voice"
+      ]
+    },
+    "Verdict": {
+      "title": "Verdict",
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "unknown"
+      ]
+    },
+    "EventKind": {
+      "title": "EventKind",
+      "type": "string",
+      "enum": [
+        "takeover",
+        "resume",
+        "stop",
+        "error"
+      ]
+    },
+    "TraceKind": {
+      "title": "TraceKind",
+      "type": "string",
+      "enum": [
+        "run",
+        "instruction",
+        "frame",
+        "model_call",
+        "command",
+        "result",
+        "approval",
+        "check",
+        "event"
+      ]
+    },
+    "RunRow": {
+      "title": "RunRow",
+      "description": "runs table. One per run; written at start and again at finish.",
+      "type": "object",
+      "required": [
+        "run_id",
+        "started_at",
+        "target",
+        "policy_hash",
+        "config_hash",
+        "outcome",
+        "version"
+      ],
+      "properties": {
+        "run_id": {
+          "$ref": "../common.schema.json#/$defs/Id"
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "target": {
+          "type": "string"
+        },
+        "policy_hash": {
+          "type": "string"
+        },
+        "config_hash": {
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/RunOutcome"
+        },
+        "version": {
+          "type": "string",
+          "description": "AnyDive version."
+        }
+      }
+    },
+    "InstructionRow": {
+      "title": "InstructionRow",
+      "description": "instructions table.",
+      "type": "object",
+      "required": [
+        "run_id",
+        "revision",
+        "source",
+        "text",
+        "at_us"
+      ],
+      "properties": {
+        "run_id": {
+          "$ref": "../common.schema.json#/$defs/Id"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source": {
+          "$ref": "../common.schema.json#/$defs/InstructionSource"
+        },
+        "text": {
+          "type": "string"
+        },
+        "at_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        }
+      }
+    },
+    "FrameRow": {
+      "title": "FrameRow",
+      "description": "frames table. Image bytes are never in the trace; stored_path only when recording (D-11).",
+      "type": "object",
+      "required": [
+        "frame_id",
+        "captured_at_us",
+        "display",
+        "width",
+        "height",
+        "hash"
+      ],
+      "properties": {
+        "frame_id": {
+          "$ref": "../common.schema.json#/$defs/Id"
+        },
+        "captured_at_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        },
+        "display": {
+          "$ref": "../common.schema.json#/$defs/Id"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hash": {
+          "type": "string"
+        },
+        "stored_path": {
+          "type": "string"
+        }
+      }
+    },
+    "ModelCallRow": {
+      "title": "ModelCallRow",
+      "description": "model_calls table. Times are brain-clock micros since run start.",
+      "type": "object",
+      "required": [
+        "call_id",
+        "role",
+        "provider",
+        "model",
+        "started_us"
+      ],
+      "properties": {
+        "call_id": {
+          "$ref": "../common.schema.json#/$defs/Id"
+        },
+        "role": {
+          "$ref": "#/$defs/ModelRole"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "started_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        },
+        "first_token_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        },
+        "first_action_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        },
+        "finished_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cached_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cost_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "error": {
+          "type": "string"
+        }
+      }
+    },
+    "CommandRow": {
+      "title": "CommandRow",
+      "description": "commands table. args_json is the C-2 args as a JSON string; text typed into a secure field is stored as {\"text_length\": n}.",
+      "type": "object",
+      "required": [
+        "id",
+        "batch",
+        "revision",
+        "type",
+        "args_json"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "../common.schema.json#/$defs/Id"
+        },
+        "batch": {
+          "$ref": "../common.schema.json#/$defs/Id"
+        },
+        "call_id": {
+          "$ref": "../common.schema.json#/$defs/Id"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "based_on_frame": {
+          "$ref": "../common.schema.json#/$defs/Id"
+        },
+        "type": {
+          "$ref": "../c2/args.schema.json#/$defs/CommandType"
+        },
+        "args_json": {
+          "type": "string"
+        },
+        "announced_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        },
+        "ready_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        }
+      }
+    },
+    "ResultRow": {
+      "title": "ResultRow",
+      "description": "results table. Executor-clock micros as in the result message.",
+      "type": "object",
+      "required": [
+        "id",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "../common.schema.json#/$defs/Id"
+        },
+        "status": {
+          "$ref": "../c3/codes.schema.json#/$defs/ResultStatus"
+        },
+        "error_code": {
+          "$ref": "../c3/codes.schema.json#/$defs/ResultErrorCode"
+        },
+        "started_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        },
+        "finished_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        },
+        "queue_wait_us": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ApprovalRow": {
+      "title": "ApprovalRow",
+      "description": "approvals table.",
+      "type": "object",
+      "required": [
+        "command_id",
+        "class",
+        "requested_us"
+      ],
+      "properties": {
+        "command_id": {
+          "$ref": "../common.schema.json#/$defs/Id"
+        },
+        "class": {
+          "type": "string"
+        },
+        "requested_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        },
+        "decided_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        },
+        "decision": {
+          "$ref": "../common.schema.json#/$defs/ApprovalDecision"
+        },
+        "by": {
+          "type": "string",
+          "description": "overlay, timeout, unavailable or policy."
+        }
+      }
+    },
+    "CheckRow": {
+      "title": "CheckRow",
+      "description": "checks table. assertion_json is the C-10 assertion as a JSON string.",
+      "type": "object",
+      "required": [
+        "check_id",
+        "assertion_json",
+        "kind",
+        "started_us",
+        "verdict"
+      ],
+      "properties": {
+        "check_id": {
+          "$ref": "../common.schema.json#/$defs/Id"
+        },
+        "assertion_json": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "started_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        },
+        "finished_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        },
+        "evidence_ref": {
+          "type": "string"
+        }
+      }
+    },
+    "EventRow": {
+      "title": "EventRow",
+      "description": "events table: takeover, resume, stop, error.",
+      "type": "object",
+      "required": [
+        "at_us",
+        "kind",
+        "detail_json"
+      ],
+      "properties": {
+        "at_us": {
+          "$ref": "../common.schema.json#/$defs/Micros"
+        },
+        "kind": {
+          "$ref": "#/$defs/EventKind"
+        },
+        "detail_json": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

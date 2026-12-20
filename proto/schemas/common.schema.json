@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/common.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "Common",
+  "description": "Shared definitions used by C-1, C-2, C-3 and C-7. Coordinates are frame pixels (D-7).",
+  "$defs": {
+    "Id": {
+      "description": "Opaque identifier chosen by the sender: session, command, batch, frame, call or run id.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "Micros": {
+      "description": "Microseconds on the sender's monotonic clock since the session (or run) started.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "Point": {
+      "title": "Point",
+      "description": "A position in frame pixels of the referenced frame. Values outside the frame are valid on the wire and rejected by the executor with out_of_bounds.",
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": {"type": "integer"},
+        "y": {"type": "integer"}
+      }
+    },
+    "Region": {
+      "title": "Region",
+      "description": "An axis-aligned rectangle in frame pixels. x and y are the top-left corner.",
+      "type": "object",
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": {"type": "integer"},
+        "y": {"type": "integer"},
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1}
+      }
+    },
+    "ImageFormat": {
+      "title": "ImageFormat",
+      "type": "string",
+      "enum": ["png", "jpeg", "webp"]
+    },
+    "Image": {
+      "title": "Image",
+      "description": "An encoded image. data is standard base64 (RFC 4648, with padding).",
+      "type": "object",
+      "required": ["format", "data"],
+      "properties": {
+        "format": {"$ref": "#/$defs/ImageFormat"},
+        "data": {"type": "string", "contentEncoding": "base64"}
+      }
+    },
+    "Display": {
+      "title": "Display",
+      "description": "One display of the target. width and height are native pixels; scale is native pixels per display point (2 on Retina).",
+      "type": "object",
+      "required": ["id", "width", "height", "scale", "primary"],
+      "properties": {
+        "id": {"$ref": "#/$defs/Id"},
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1},
+        "scale": {"type": "number", "exclusiveMinimum": 0},
+        "primary": {"type": "boolean"}
+      }
+    },
+    "KeyName": {
+      "description": "A W3C UI Events key value (e.g. \"Enter\", \"a\", \"ArrowLeft\"), or one of the modifier names cmd, ctrl, alt, shift.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "Modifier": {
+      "title": "Modifier",
+      "type": "string",
+      "enum": ["cmd", "ctrl", "alt", "shift"]
+    },
+    "MouseButton": {
+      "title": "MouseButton",
+      "type": "string",
+      "enum": ["left", "right", "middle"]
+    },
+    "InspectKind": {
+      "title": "InspectKind",
+      "description": "What an inspect command reads back. accessibility: accessibility tree; dom: DOM tree (browser); text: visible text; still: a full-resolution still image of a region.",
+      "type": "string",
+      "enum": ["accessibility", "dom", "text", "still"]
+    },
+    "InstructionSource": {
+      "title": "InstructionSource",
+      "type": "string",
+      "enum": ["text", "voice", "api"]
+    },
+    "TakeoverKind": {
+      "title": "TakeoverKind",
+      "type": "string",
+      "enum": ["mouse", "keyboard", "stop_key"]
+    },
+    "ApprovalDecision": {
+      "title": "ApprovalDecision",
+      "type": "string",
+      "enum": ["allow", "deny"]
+    }
+  }
+}

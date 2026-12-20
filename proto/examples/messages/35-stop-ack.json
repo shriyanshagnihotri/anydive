@@ -1,0 +1,10 @@
+{
+  "v": 0,
+  "type": "stop",
+  "session": "01JFQ8Z6T0",
+  "seq": 15,
+  "ts_us": 1000,
+  "body": {
+    "reason": "ack"
+  }
+}

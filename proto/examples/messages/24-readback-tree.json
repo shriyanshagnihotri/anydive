@@ -1,0 +1,42 @@
+{
+  "v": 0,
+  "type": "readback",
+  "session": "01JFQ8Z6T0",
+  "seq": 8,
+  "ts_us": 1000,
+  "body": {
+    "id": "c-0010",
+    "kind": "accessibility",
+    "truncated": false,
+    "payload": {
+      "nodes": [
+        {
+          "role": "window",
+          "name": "Untitled",
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 640,
+            "height": 400
+          },
+          "children": [
+            {
+              "role": "button",
+              "name": "Save",
+              "states": [
+                "enabled"
+              ],
+              "ref": "ax:12",
+              "bounds": {
+                "x": 500,
+                "y": 360,
+                "width": 80,
+                "height": 24
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

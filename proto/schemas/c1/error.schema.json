@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c1/error.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "ErrorBody",
+  "description": "either direction. A protocol-level problem. The session continues unless the code says otherwise (version_unsupported, session_busy, unauthorized close it).",
+  "type": "object",
+  "required": [
+    "code",
+    "detail"
+  ],
+  "properties": {
+    "code": {
+      "$ref": "../c3/codes.schema.json#/$defs/ProtocolErrorCode"
+    },
+    "detail": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "ref_seq": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "seq of the offending message, when known."
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c1/approval_request.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "ApprovalRequestBody",
+  "description": "brain to executor. Shows an approval card on the overlay. The command itself is not sent ready until allowed.",
+  "type": "object",
+  "required": [
+    "command_id",
+    "summary",
+    "timeout_s"
+  ],
+  "properties": {
+    "command_id": {
+      "$ref": "../common.schema.json#/$defs/Id"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "timeout_s": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 600
+    },
+    "class": {
+      "type": "string",
+      "description": "C-8 action class, e.g. submit_form."
+    }
+  }
+}

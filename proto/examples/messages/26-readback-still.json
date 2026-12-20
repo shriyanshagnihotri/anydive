@@ -1,0 +1,24 @@
+{
+  "v": 0,
+  "type": "readback",
+  "session": "01JFQ8Z6T0",
+  "seq": 10,
+  "ts_us": 1000,
+  "body": {
+    "id": "c-0015",
+    "kind": "still",
+    "truncated": false,
+    "payload": {
+      "region": {
+        "x": 0,
+        "y": 0,
+        "width": 1,
+        "height": 1
+      },
+      "image": {
+        "format": "png",
+        "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+      }
+    }
+  }
+}

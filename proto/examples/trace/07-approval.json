@@ -1,0 +1,12 @@
+{
+  "run_id": "r-0001",
+  "kind": "approval",
+  "row": {
+    "command_id": "c-0020",
+    "class": "submit_form",
+    "requested_us": 700000,
+    "decided_us": 900000,
+    "decision": "allow",
+    "by": "overlay"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "v": 0,
+  "type": "approval.request",
+  "session": "01JFQ8Z6T0",
+  "seq": 18,
+  "ts_us": 1000,
+  "body": {
+    "command_id": "c-0020",
+    "summary": "Submit the contact form",
+    "timeout_s": 30,
+    "class": "submit_form"
+  }
+}

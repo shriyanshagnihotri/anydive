@@ -1,0 +1,13 @@
+{
+  "run_id": "r-0001",
+  "kind": "check",
+  "row": {
+    "check_id": "k-0001",
+    "assertion_json": "{\"kind\":\"text_visible\",\"text\":\"Saved\"}",
+    "kind": "text_visible",
+    "started_us": 1000000,
+    "finished_us": 1100000,
+    "verdict": "pass",
+    "evidence_ref": "readback:c-0010"
+  }
+}

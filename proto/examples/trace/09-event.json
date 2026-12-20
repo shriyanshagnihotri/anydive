@@ -1,0 +1,9 @@
+{
+  "run_id": "r-0001",
+  "kind": "event",
+  "row": {
+    "at_us": 500000,
+    "kind": "takeover",
+    "detail_json": "{\"kind\":\"mouse\"}"
+  }
+}

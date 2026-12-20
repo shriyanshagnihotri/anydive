@@ -1,0 +1,12 @@
+{
+  "run_id": "r-0001",
+  "kind": "frame",
+  "row": {
+    "frame_id": "f-000001",
+    "captured_at_us": 15000,
+    "display": "main",
+    "width": 1280,
+    "height": 800,
+    "hash": "9f3a0c11d2e4b5a6"
+  }
+}

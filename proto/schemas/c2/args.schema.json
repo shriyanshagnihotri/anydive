@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c2/args.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "CommandArgs",
+  "description": "C-2 argument objects, one per command type. Coordinates are frame pixels of the command's based_on_frame (D-7).",
+  "$defs": {
+    "CommandType": {
+      "title": "CommandType",
+      "type": "string",
+      "enum": ["move", "click", "drag", "scroll", "press", "hold", "release", "text", "wait", "inspect", "launch", "stop"]
+    },
+    "CommandState": {
+      "title": "CommandState",
+      "description": "announced: reserves the command's place in the queue; args may be absent. ready: complete; the executor may run it. withdrawn: the brain drops an announced command (RFC 0001); it is rejected with withdrawn and halts its batch.",
+      "type": "string",
+      "enum": ["announced", "ready", "withdrawn"]
+    },
+    "MoveArgs": {
+      "title": "MoveArgs",
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": {"type": "integer"},
+        "y": {"type": "integer"},
+        "duration_ms": {"type": "integer", "minimum": 0, "maximum": 5000, "description": "Animation time. Default about 100 when the session is interactive, 0 when headless."}
+      }
+    },
+    "ClickArgs": {
+      "title": "ClickArgs",
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": {"type": "integer"},
+        "y": {"type": "integer"},
+        "button": {"$ref": "../common.schema.json#/$defs/MouseButton", "description": "Default left."},
+        "count": {"type": "integer", "minimum": 1, "maximum": 3, "description": "Default 1."},
+        "modifiers": {"type": "array", "items": {"$ref": "../common.schema.json#/$defs/Modifier"}, "maxItems": 4, "uniqueItems": true}
+      }
+    },
+    "DragArgs": {
+      "title": "DragArgs",
+      "type": "object",
+      "required": ["from", "to"],
+      "properties": {
+        "from": {"$ref": "../common.schema.json#/$defs/Point"},
+        "to": {"$ref": "../common.schema.json#/$defs/Point"},
+        "button": {"$ref": "../common.schema.json#/$defs/MouseButton", "description": "Default left."},
+        "duration_ms": {"type": "integer", "minimum": 0, "maximum": 5000}
+      }
+    },
+    "ScrollArgs": {
+      "title": "ScrollArgs",
+      "type": "object",
+      "required": ["x", "y", "dx", "dy"],
+      "properties": {
+        "x": {"type": "integer"},
+        "y": {"type": "integer"},
+        "dx": {"type": "integer", "description": "Horizontal distance in frame pixels; positive scrolls content left (reveals the right)."},
+        "dy": {"type": "integer", "description": "Vertical distance in frame pixels; positive scrolls content up (reveals below)."}
+      }
+    },
+    "PressArgs": {
+      "title": "PressArgs",
+      "description": "Keys go down in order and up in reverse.",
+      "type": "object",
+      "required": ["keys"],
+      "properties": {
+        "keys": {"type": "array", "items": {"$ref": "../common.schema.json#/$defs/KeyName"}, "minItems": 1, "maxItems": 6}
+      }
+    },
+    "HoldArgs": {
+      "title": "HoldArgs",
+      "description": "The key stays down until release, stop, disconnect or takeover.",
+      "type": "object",
+      "required": ["key"],
+      "properties": {
+        "key": {"$ref": "../common.schema.json#/$defs/KeyName"}
+      }
+    },
+    "ReleaseArgs": {
+      "title": "ReleaseArgs",
+      "description": "Releasing a key that is not held succeeds.",
+      "type": "object",
+      "required": ["key"],
+      "properties": {
+        "key": {"$ref": "../common.schema.json#/$defs/KeyName"}
+      }
+    },
+    "TextArgs": {
+      "title": "TextArgs",
+      "description": "Typed in chunks of at most 32 characters. A new revision interrupts between chunks (result failed, superseded).",
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "text": {"type": "string", "minLength": 1, "maxLength": 10000}
+      }
+    },
+    "WaitArgs": {
+      "title": "WaitArgs",
+      "type": "object",
+      "required": ["ms"],
+      "properties": {
+        "ms": {"type": "integer", "minimum": 0, "maximum": 10000},
+        "until_change": {"type": "boolean", "description": "End early when the screen changes. Default false."}
+      }
+    },
+    "InspectQuery": {
+      "title": "InspectQuery",
+      "description": "Filters for an inspect. All given fields must match. role and name apply to accessibility and dom nodes (name is a case-insensitive substring); selector is a CSS selector (dom only); text is a case-insensitive substring (text kind).",
+      "type": "object",
+      "properties": {
+        "role": {"type": "string"},
+        "name": {"type": "string"},
+        "selector": {"type": "string"},
+        "text": {"type": "string"}
+      }
+    },
+    "InspectArgs": {
+      "title": "InspectArgs",
+      "description": "Reads back without changing the target. The answer is a readback message sent before the result. A region needs based_on_frame on the command.",
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {"$ref": "../common.schema.json#/$defs/InspectKind"},
+        "region": {"$ref": "../common.schema.json#/$defs/Region", "description": "Limit to this region of based_on_frame. Default the whole frame."},
+        "query": {"$ref": "#/$defs/InspectQuery"},
+        "max_nodes": {"type": "integer", "minimum": 1, "maximum": 2000, "description": "Default 200. Larger trees are truncated."}
+      }
+    },
+    "LaunchArgs": {
+      "title": "LaunchArgs",
+      "description": "Exactly one of app or url. Subject to the allow list sent in ready (not_allowed otherwise).",
+      "type": "object",
+      "properties": {
+        "app": {"type": "string", "minLength": 1},
+        "url": {"type": "string", "minLength": 1}
+      },
+      "oneOf": [
+        {"required": ["app"], "not": {"required": ["url"]}},
+        {"required": ["url"], "not": {"required": ["app"]}}
+      ]
+    },
+    "StopOutcome": {
+      "title": "StopOutcome",
+      "type": "string",
+      "enum": ["done", "impossible"]
+    },
+    "StopArgs": {
+      "title": "StopArgs",
+      "description": "The planner declares the task finished or impossible. The executor records it and succeeds; it does not end the session (the stop message does).",
+      "type": "object",
+      "required": ["outcome", "reason"],
+      "properties": {
+        "outcome": {"$ref": "#/$defs/StopOutcome"},
+        "reason": {"type": "string", "maxLength": 2000}
+      }
+    }
+  }
+}

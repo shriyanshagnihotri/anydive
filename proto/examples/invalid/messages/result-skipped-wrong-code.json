@@ -1,0 +1,13 @@
+{
+  "v": 0,
+  "type": "result",
+  "session": "01JFQ8Z6T0",
+  "seq": 6,
+  "ts_us": 1000,
+  "body": {
+    "id": "c-0003",
+    "status": "skipped",
+    "error_code": "timeout",
+    "held_modifiers": []
+  }
+}

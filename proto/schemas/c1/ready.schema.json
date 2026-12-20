@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c1/ready.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "ReadyBody",
+  "description": "brain to executor. Answers hello, picks a version and starts capture. Nothing but ready or stop may precede it (not_ready).",
+  "type": "object",
+  "required": [
+    "version",
+    "capture",
+    "hard_rules"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "description": "One of hello.protocol_versions, else version_unsupported and the session closes."
+    },
+    "capture": {
+      "$ref": "#/$defs/CaptureOptions"
+    },
+    "hard_rules": {
+      "$ref": "#/$defs/HardRules"
+    },
+    "interactive": {
+      "type": "boolean",
+      "description": "Animate pointer moves so a person can follow. Default true; false is headless."
+    }
+  },
+  "$defs": {
+    "CaptureOptions": {
+      "title": "CaptureOptions",
+      "type": "object",
+      "required": [
+        "max_fps",
+        "max_width",
+        "format"
+      ],
+      "properties": {
+        "max_fps": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 30
+        },
+        "max_width": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 7680,
+          "description": "Frames wider than this are downscaled, keeping aspect ratio."
+        },
+        "format": {
+          "$ref": "../common.schema.json#/$defs/ImageFormat"
+        },
+        "display": {
+          "$ref": "../common.schema.json#/$defs/Id",
+          "description": "Display to capture. Default the primary display."
+        }
+      }
+    },
+    "HardRules": {
+      "title": "HardRules",
+      "description": "Executor-enforced rules from the policy (C-8). Commands breaking them are rejected with not_allowed.",
+      "type": "object",
+      "properties": {
+        "exclude_from_capture": {
+          "$ref": "#/$defs/AppWindowList",
+          "description": "Never captured; input into them is not_allowed."
+        },
+        "allow": {
+          "$ref": "#/$defs/AllowList",
+          "description": "When present, launch outside it is not_allowed."
+        }
+      }
+    },
+    "AppWindowList": {
+      "title": "AppWindowList",
+      "type": "object",
+      "properties": {
+        "apps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "AllowList": {
+      "title": "AllowList",
+      "type": "object",
+      "properties": {
+        "apps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "domains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Host names; a leading *. matches any subdomain."
+        }
+      }
+    }
+  }
+}

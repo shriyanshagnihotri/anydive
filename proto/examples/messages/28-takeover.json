@@ -1,0 +1,11 @@
+{
+  "v": 0,
+  "type": "takeover",
+  "session": "01JFQ8Z6T0",
+  "seq": 12,
+  "ts_us": 1000,
+  "body": {
+    "kind": "mouse",
+    "at_us": 500000
+  }
+}

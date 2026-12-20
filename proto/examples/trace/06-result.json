@@ -1,0 +1,11 @@
+{
+  "run_id": "r-0001",
+  "kind": "result",
+  "row": {
+    "id": "c-0001",
+    "status": "succeeded",
+    "started_us": 302000,
+    "finished_us": 342000,
+    "queue_wait_us": 1000
+  }
+}

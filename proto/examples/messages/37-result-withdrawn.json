@@ -1,0 +1,13 @@
+{
+  "v": 0,
+  "type": "result",
+  "session": "01JFQ8Z6T0",
+  "seq": 17,
+  "ts_us": 1000,
+  "body": {
+    "id": "c-0013",
+    "status": "rejected",
+    "error_code": "withdrawn",
+    "held_modifiers": []
+  }
+}

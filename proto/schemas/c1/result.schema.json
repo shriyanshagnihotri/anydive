@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c1/result.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "ResultBody",
+  "description": "executor to brain. Exactly one per accepted command id, in queue order. Timing fields are on the executor clock and present once execution started.",
+  "type": "object",
+  "required": [
+    "id",
+    "status",
+    "held_modifiers"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "../common.schema.json#/$defs/Id"
+    },
+    "status": {
+      "$ref": "../c3/codes.schema.json#/$defs/ResultStatus"
+    },
+    "error_code": {
+      "$ref": "../c3/codes.schema.json#/$defs/ResultErrorCode",
+      "description": "Absent exactly when status is succeeded."
+    },
+    "detail": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "started_us": {
+      "$ref": "../common.schema.json#/$defs/Micros"
+    },
+    "finished_us": {
+      "$ref": "../common.schema.json#/$defs/Micros"
+    },
+    "queue_wait_us": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "From ready to start."
+    },
+    "held_modifiers": {
+      "type": "array",
+      "items": {
+        "$ref": "../common.schema.json#/$defs/KeyName"
+      },
+      "description": "Every key the executor holds down after this command (from hold). Empty after stop, disconnect or takeover."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "succeeded"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "error_code"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "error_code"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "error_code": {
+            "enum": [
+              "stale_frame",
+              "duplicate_id",
+              "out_of_bounds",
+              "not_allowed",
+              "unsupported",
+              "withdrawn"
+            ]
+          }
+        },
+        "required": [
+          "error_code"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "rejected"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "error_code": {
+            "enum": [
+              "superseded",
+              "takeover"
+            ]
+          }
+        },
+        "required": [
+          "error_code"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "enum": [
+              "rejected",
+              "failed"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "error_code": {
+            "const": "batch_halted"
+          }
+        },
+        "required": [
+          "error_code"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "skipped"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "error_code": {
+            "enum": [
+              "permission_missing",
+              "timeout",
+              "target_error"
+            ]
+          }
+        },
+        "required": [
+          "error_code"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "failed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "skipped"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "error_code": {
+            "const": "batch_halted"
+          }
+        }
+      }
+    }
+  ]
+}

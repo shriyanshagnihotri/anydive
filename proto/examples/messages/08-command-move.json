@@ -1,0 +1,20 @@
+{
+  "v": 0,
+  "type": "command",
+  "session": "01JFQ8Z6T0",
+  "seq": 5,
+  "ts_us": 1000,
+  "body": {
+    "id": "c-0002",
+    "batch": "b-0001",
+    "revision": 1,
+    "state": "ready",
+    "type": "move",
+    "based_on_frame": "f-000002",
+    "args": {
+      "x": 10,
+      "y": 20,
+      "duration_ms": 100
+    }
+  }
+}

@@ -5,4 +5,7 @@ Every direct dependency is listed here with its licence. Update this file in the
 
 | Component | Used by | Licence | Notes |
 | --- | --- | --- | --- |
-| _none yet_ | | | |
+| jsonschema (+ attrs, referencing, rpds-py, jsonschema-specifications) | `brain` dev group: schema and example validation, conformance kit (A-1) | MIT | Python |
+| PyYAML | `brain` dev group: conformance scenario files (A-1) | MIT | Python |
+| types-PyYAML | `brain` dev group: type stubs for mypy (A-1) | Apache-2.0 | Python, typing only |
+| websockets | `brain` dev group: mock brain and conformance runner client (A-1) | BSD-3-Clause | Python |

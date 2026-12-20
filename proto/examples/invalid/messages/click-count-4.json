@@ -1,0 +1,21 @@
+{
+  "v": 0,
+  "type": "command",
+  "session": "01JFQ8Z6T0",
+  "seq": 4,
+  "ts_us": 301000,
+  "body": {
+    "id": "c-0001",
+    "batch": "b-0001",
+    "revision": 1,
+    "state": "ready",
+    "type": "click",
+    "based_on_frame": "f-000002",
+    "args": {
+      "x": 1,
+      "y": 1,
+      "count": 4
+    },
+    "deadline_ms": 3000
+  }
+}

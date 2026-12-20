@@ -1,0 +1,11 @@
+{
+  "run_id": "r-0001",
+  "kind": "instruction",
+  "row": {
+    "run_id": "r-0001",
+    "revision": 1,
+    "source": "text",
+    "text": "open TextEdit and type a sentence",
+    "at_us": 0
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "v": 0,
+  "type": "readback",
+  "session": "01JFQ8Z6T0",
+  "seq": 9,
+  "ts_us": 1000,
+  "body": {
+    "id": "c-0014",
+    "kind": "text",
+    "truncated": false,
+    "payload": {
+      "nodes": []
+    }
+  }
+}

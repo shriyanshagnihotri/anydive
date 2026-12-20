@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c1/frame.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "FrameBody",
+  "description": "executor to brain. Sent only when the screen changed, never faster than max_fps. The first frame after ready has no changed_region (everything changed).",
+  "type": "object",
+  "required": [
+    "frame_id",
+    "captured_at_us",
+    "display",
+    "width",
+    "height",
+    "hash",
+    "image"
+  ],
+  "properties": {
+    "frame_id": {
+      "$ref": "../common.schema.json#/$defs/Id"
+    },
+    "captured_at_us": {
+      "$ref": "../common.schema.json#/$defs/Micros"
+    },
+    "display": {
+      "$ref": "../common.schema.json#/$defs/Id"
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Frame pixels, after downscaling."
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "hash": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Perceptual hash of the frame, hex. Differs from the previous frame's hash."
+    },
+    "changed_region": {
+      "$ref": "../common.schema.json#/$defs/Region",
+      "description": "Bounding box of everything that changed since the previous frame. Absent: the whole frame."
+    },
+    "image": {
+      "$ref": "../common.schema.json#/$defs/Image"
+    }
+  }
+}

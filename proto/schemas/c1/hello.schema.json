@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c1/hello.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "HelloBody",
+  "description": "executor to brain. First message of every session. Lists what the executor speaks and can do.",
+  "type": "object",
+  "required": [
+    "protocol_versions",
+    "executor_version",
+    "target",
+    "displays",
+    "capabilities",
+    "commands",
+    "limits"
+  ],
+  "properties": {
+    "protocol_versions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9]+\\.[0-9]+$"
+      },
+      "minItems": 1,
+      "description": "major.minor versions spoken, e.g. [\"0.1\"]. ready picks one."
+    },
+    "executor_version": {
+      "type": "string",
+      "description": "Build version of the executor."
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Registered target name: macos, browser, fake, mock, ..."
+    },
+    "displays": {
+      "type": "array",
+      "items": {
+        "$ref": "../common.schema.json#/$defs/Display"
+      },
+      "minItems": 1
+    },
+    "capabilities": {
+      "$ref": "#/$defs/Capabilities"
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "$ref": "../c2/args.schema.json#/$defs/CommandType"
+      },
+      "uniqueItems": true,
+      "description": "Command types supported. Others are rejected with unsupported."
+    },
+    "limits": {
+      "$ref": "#/$defs/Limits"
+    }
+  },
+  "$defs": {
+    "Capabilities": {
+      "title": "Capabilities",
+      "type": "object",
+      "required": [
+        "inspect_kinds",
+        "image_formats",
+        "overlay",
+        "human_input"
+      ],
+      "properties": {
+        "inspect_kinds": {
+          "type": "array",
+          "items": {
+            "$ref": "../common.schema.json#/$defs/InspectKind"
+          },
+          "uniqueItems": true
+        },
+        "image_formats": {
+          "type": "array",
+          "items": {
+            "$ref": "../common.schema.json#/$defs/ImageFormat"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "overlay": {
+          "type": "boolean",
+          "description": "Shows overlay labels, strokes and approval cards. Without it approval.request is answered deny/unavailable at once."
+        },
+        "human_input": {
+          "type": "boolean",
+          "description": "Detects human input and sends takeover."
+        }
+      }
+    },
+    "Limits": {
+      "title": "Limits",
+      "type": "object",
+      "required": [
+        "freshness_ms",
+        "max_wait_ms",
+        "text_chunk_chars",
+        "default_deadline_ms"
+      ],
+      "properties": {
+        "freshness_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Freshness window for stale_frame. Default 1500."
+        },
+        "max_wait_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Largest wait.ms accepted. 10000."
+        },
+        "text_chunk_chars": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Characters per text chunk. 32."
+        },
+        "default_deadline_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "deadline_ms used when a command has none. 30000."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c3/codes.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "Codes",
+  "description": "C-3 result statuses and error codes, plus the C-1 protocol error codes carried by the error message (ADR-0002).",
+  "$defs": {
+    "ResultStatus": {
+      "title": "ResultStatus",
+      "description": "succeeded: the target accepted and performed the action. failed: attempted, the target or a deadline stopped it. rejected: the executor refused to attempt it. skipped: not attempted because an earlier command of the batch did not succeed.",
+      "type": "string",
+      "enum": ["succeeded", "failed", "rejected", "skipped"]
+    },
+    "ResultErrorCode": {
+      "title": "ResultErrorCode",
+      "description": "Why a command did not succeed. The status each code goes with is enforced by result.schema.json. superseded and takeover are 'failed' when they interrupt a command already running, 'rejected' otherwise. withdrawn is added by RFC 0001.",
+      "type": "string",
+      "enum": [
+        "stale_frame",
+        "superseded",
+        "takeover",
+        "batch_halted",
+        "duplicate_id",
+        "out_of_bounds",
+        "not_allowed",
+        "unsupported",
+        "permission_missing",
+        "timeout",
+        "target_error",
+        "withdrawn"
+      ]
+    },
+    "ProtocolErrorCode": {
+      "title": "ProtocolErrorCode",
+      "description": "Codes of the C-1 error message. bad_message: invalid JSON or a body that fails its schema. unknown_type: unknown message type (the session continues). version_unsupported: the envelope v or the version chosen in ready is not spoken. session_busy: a second brain connected. not_ready: a message other than ready or stop arrived before ready. bad_seq: seq did not increase by one. bad_revision: an instruction or resume did not raise the revision. unauthorized: missing or wrong token. internal: executor bug.",
+      "type": "string",
+      "enum": [
+        "bad_message",
+        "unknown_type",
+        "version_unsupported",
+        "session_busy",
+        "not_ready",
+        "bad_seq",
+        "bad_revision",
+        "unauthorized",
+        "internal"
+      ]
+    }
+  }
+}

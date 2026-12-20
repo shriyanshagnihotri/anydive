@@ -1,0 +1,18 @@
+{
+  "run_id": "r-0001",
+  "kind": "model_call",
+  "row": {
+    "call_id": "m-0001",
+    "role": "planner",
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5",
+    "started_us": 20000,
+    "first_token_us": 420000,
+    "first_action_us": 610000,
+    "finished_us": 980000,
+    "input_tokens": 5120,
+    "cached_tokens": 4096,
+    "output_tokens": 212,
+    "cost_usd": 0.0041
+  }
+}

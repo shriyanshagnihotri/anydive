@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c1/instruction.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "InstructionBody",
+  "description": "brain to executor. Declares the current revision. The text stays in the brain (D-6). A revision not above the current one gets error bad_revision.",
+  "type": "object",
+  "required": [
+    "revision",
+    "source"
+  ],
+  "properties": {
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "source": {
+      "$ref": "../common.schema.json#/$defs/InstructionSource"
+    }
+  }
+}

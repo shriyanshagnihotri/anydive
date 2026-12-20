@@ -1,0 +1,12 @@
+{
+  "v": 0,
+  "type": "approval.reply",
+  "session": "01JFQ8Z6T0",
+  "seq": 13,
+  "ts_us": 1000,
+  "body": {
+    "command_id": "c-0020",
+    "decision": "deny",
+    "by": "timeout"
+  }
+}

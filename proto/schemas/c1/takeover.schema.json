@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c1/takeover.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "TakeoverBody",
+  "description": "executor to brain. Human input or the stop key was detected. Execution is already paused and all input released; queued commands are rejected with takeover until resume.",
+  "type": "object",
+  "required": [
+    "kind",
+    "at_us"
+  ],
+  "properties": {
+    "kind": {
+      "$ref": "../common.schema.json#/$defs/TakeoverKind"
+    },
+    "at_us": {
+      "$ref": "../common.schema.json#/$defs/Micros"
+    }
+  }
+}

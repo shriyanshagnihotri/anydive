@@ -1,0 +1,18 @@
+{
+  "v": 0,
+  "type": "result",
+  "session": "01JFQ8Z6T0",
+  "seq": 7,
+  "ts_us": 1000,
+  "body": {
+    "id": "c-0004",
+    "status": "failed",
+    "error_code": "timeout",
+    "started_us": 400000,
+    "finished_us": 3400000,
+    "queue_wait_us": 0,
+    "held_modifiers": [
+      "shift"
+    ]
+  }
+}

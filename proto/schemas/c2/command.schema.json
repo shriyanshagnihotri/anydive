@@ -1,0 +1,350 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c2/command.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "Command",
+  "description": "C-2 command: the body of a C-1 command message. Sent first as announced (args optional) or directly as ready; a later message with the same id and state ready completes it, or state withdrawn drops it (ADR-0002, RFC 0001). Every other field of the later message must equal the first.",
+  "type": "object",
+  "required": [
+    "id",
+    "batch",
+    "revision",
+    "state",
+    "type"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "../common.schema.json#/$defs/Id",
+      "description": "Unique per session. Reuse after the command was readied gives duplicate_id."
+    },
+    "batch": {
+      "$ref": "../common.schema.json#/$defs/Id",
+      "description": "Commands of one planner turn share a batch. A failed or rejected command skips the rest of its batch."
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Instruction revision the command was planned under. Older than current: superseded. Newer: raises the current revision."
+    },
+    "based_on_frame": {
+      "$ref": "../common.schema.json#/$defs/Id",
+      "description": "Frame whose pixels the coordinates refer to. Required when ready for move, click, drag, scroll and for inspect with a region."
+    },
+    "state": {
+      "$ref": "args.schema.json#/$defs/CommandState"
+    },
+    "type": {
+      "$ref": "args.schema.json#/$defs/CommandType"
+    },
+    "args": {
+      "type": "object",
+      "description": "Arguments for type. Required when state is ready."
+    },
+    "deadline_ms": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 120000,
+      "description": "Counted from when the executor first sees the id (announced or ready) until the result. Covers queue wait and execution. Default 30000. Expiry gives failed/timeout."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "move"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "args": {
+            "$ref": "args.schema.json#/$defs/MoveArgs"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "click"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "args": {
+            "$ref": "args.schema.json#/$defs/ClickArgs"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "drag"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "args": {
+            "$ref": "args.schema.json#/$defs/DragArgs"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "scroll"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "args": {
+            "$ref": "args.schema.json#/$defs/ScrollArgs"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "press"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "args": {
+            "$ref": "args.schema.json#/$defs/PressArgs"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "hold"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "args": {
+            "$ref": "args.schema.json#/$defs/HoldArgs"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "release"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "args": {
+            "$ref": "args.schema.json#/$defs/ReleaseArgs"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "text"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "args": {
+            "$ref": "args.schema.json#/$defs/TextArgs"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "wait"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "args": {
+            "$ref": "args.schema.json#/$defs/WaitArgs"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "inspect"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "args": {
+            "$ref": "args.schema.json#/$defs/InspectArgs"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "launch"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "args": {
+            "$ref": "args.schema.json#/$defs/LaunchArgs"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "stop"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "args": {
+            "$ref": "args.schema.json#/$defs/StopArgs"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "then": {
+        "required": [
+          "args"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "ready"
+          },
+          "type": {
+            "enum": [
+              "move",
+              "click",
+              "drag",
+              "scroll"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "based_on_frame"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "ready"
+          },
+          "type": {
+            "const": "inspect"
+          },
+          "args": {
+            "required": [
+              "region"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "type",
+          "args"
+        ]
+      },
+      "then": {
+        "required": [
+          "based_on_frame"
+        ]
+      }
+    }
+  ]
+}

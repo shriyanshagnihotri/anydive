@@ -1,0 +1,27 @@
+{
+  "v": 0,
+  "type": "overlay",
+  "session": "01JFQ8Z6T0",
+  "seq": 19,
+  "ts_us": 1000,
+  "body": {
+    "label": "Saving the file",
+    "strokes": [
+      {
+        "points": [
+          {
+            "x": 10,
+            "y": 10
+          },
+          {
+            "x": 40,
+            "y": 12
+          }
+        ],
+        "kind": "trail"
+      }
+    ],
+    "clear": true,
+    "frame_id": "f-000002"
+  }
+}

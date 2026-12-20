@@ -1,0 +1,25 @@
+{
+  "v": 0,
+  "type": "readback",
+  "session": "01JFQ8Z6T0",
+  "seq": 11,
+  "ts_us": 1000,
+  "body": {
+    "id": "c-0016",
+    "kind": "dom",
+    "truncated": true,
+    "payload": {
+      "nodes": [
+        {
+          "role": "button",
+          "name": "Submit",
+          "attributes": {
+            "id": "submit",
+            "type": "submit"
+          },
+          "ref": "dom:4:2"
+        }
+      ]
+    }
+  }
+}

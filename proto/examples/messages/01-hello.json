@@ -1,0 +1,56 @@
+{
+  "v": 0,
+  "type": "hello",
+  "session": "01JFQ8Z6T0",
+  "seq": 1,
+  "ts_us": 120,
+  "body": {
+    "protocol_versions": [
+      "0.1"
+    ],
+    "executor_version": "0.1.0",
+    "target": "macos",
+    "displays": [
+      {
+        "id": "main",
+        "width": 2880,
+        "height": 1800,
+        "scale": 2,
+        "primary": true
+      }
+    ],
+    "capabilities": {
+      "inspect_kinds": [
+        "accessibility",
+        "text",
+        "still"
+      ],
+      "image_formats": [
+        "png",
+        "jpeg"
+      ],
+      "overlay": true,
+      "human_input": true
+    },
+    "commands": [
+      "move",
+      "click",
+      "drag",
+      "scroll",
+      "press",
+      "hold",
+      "release",
+      "text",
+      "wait",
+      "inspect",
+      "launch",
+      "stop"
+    ],
+    "limits": {
+      "freshness_ms": 1500,
+      "max_wait_ms": 10000,
+      "text_chunk_chars": 32,
+      "default_deadline_ms": 30000
+    }
+  }
+}

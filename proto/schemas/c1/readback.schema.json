@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/c1/readback.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "ReadbackBody",
+  "description": "executor to brain. Answer to an inspect command, sent before that command's result.",
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "payload",
+    "truncated"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "../common.schema.json#/$defs/Id",
+      "description": "The inspect command's id."
+    },
+    "kind": {
+      "$ref": "../common.schema.json#/$defs/InspectKind"
+    },
+    "payload": {
+      "type": "object",
+      "description": "Shape depends on kind."
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "max_nodes or a size limit cut the answer."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "accessibility"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/TreePayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "dom"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/TreePayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "text"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/TextPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "still"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/StillPayload"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "UINode": {
+      "title": "UINode",
+      "description": "One accessibility or DOM node. bounds are frame pixels.",
+      "type": "object",
+      "required": [
+        "role"
+      ],
+      "properties": {
+        "role": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "bounds": {
+          "$ref": "../common.schema.json#/$defs/Region"
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ref": {
+          "type": "string",
+          "description": "Target-specific node reference, stable within a session."
+        },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "DOM attributes (dom kind only)."
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UINode"
+          }
+        }
+      }
+    },
+    "TreePayload": {
+      "title": "TreePayload",
+      "type": "object",
+      "required": [
+        "nodes"
+      ],
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UINode"
+          },
+          "description": "Matching subtrees, or the root when there is no query."
+        }
+      }
+    },
+    "TextPayload": {
+      "title": "TextPayload",
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "StillPayload": {
+      "title": "StillPayload",
+      "type": "object",
+      "required": [
+        "region",
+        "image"
+      ],
+      "properties": {
+        "region": {
+          "$ref": "../common.schema.json#/$defs/Region"
+        },
+        "image": {
+          "$ref": "../common.schema.json#/$defs/Image"
+        }
+      }
+    }
+  }
+}

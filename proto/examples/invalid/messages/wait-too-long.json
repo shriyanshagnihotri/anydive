@@ -1,0 +1,17 @@
+{
+  "v": 0,
+  "type": "command",
+  "session": "01JFQ8Z6T0",
+  "seq": 12,
+  "ts_us": 1000,
+  "body": {
+    "id": "c-0009",
+    "batch": "b-0001",
+    "revision": 1,
+    "state": "ready",
+    "type": "wait",
+    "args": {
+      "ms": 10001
+    }
+  }
+}
