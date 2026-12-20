@@ -3,7 +3,7 @@ description: inspect answers with a readback before its result and never changes
 covers: [c1-readback]
 breaks: [readback_after_result, double_result]
 steps:
-  - command: {id: c1, type: inspect, args: {kind: accessibility, region: {x: 0, y: 0, width: 200, height: 200}, max_nodes: 10}}
+  - command: {id: c1, type: inspect, based_on_frame: $frame, args: {kind: accessibility, region: {x: 0, y: 0, width: 200, height: 200}, max_nodes: 10}}
   - expect: {type: readback, body: {id: c1, kind: accessibility}}
   - results:
       - {id: c1, status: succeeded}

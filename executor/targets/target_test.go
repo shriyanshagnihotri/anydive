@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
@@ -32,9 +33,15 @@ func (n *nopTarget) Close() error                                 { return nil }
 
 var _ Target = (*nopTarget)(nil)
 
+// registerNop runs once per process so the test also passes with -count=N
+// (Register panics on a duplicate name by design).
+var registerNop, registerDup sync.Once
+
 func TestRegistry(t *testing.T) {
-	Register("nop-test", func(context.Context, map[string]string) (Target, error) {
-		return &nopTarget{}, nil
+	registerNop.Do(func() {
+		Register("nop-test", func(context.Context, map[string]string) (Target, error) {
+			return &nopTarget{}, nil
+		})
 	})
 	f, ok := Lookup("nop-test")
 	if !ok {
@@ -58,7 +65,7 @@ func TestRegistry(t *testing.T) {
 
 func TestRegisterDuplicatePanics(t *testing.T) {
 	f := func(context.Context, map[string]string) (Target, error) { return nil, nil }
-	Register("dup-test", f)
+	registerDup.Do(func() { Register("dup-test", f) })
 	defer func() {
 		if recover() == nil {
 			t.Error("duplicate Register did not panic")
