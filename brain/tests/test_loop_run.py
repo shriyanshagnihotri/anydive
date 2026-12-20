@@ -57,7 +57,8 @@ async def test_run_task_writes_a_c7_trace_and_reports_metrics(
         row.decode_row()  # every row is a valid C-7 row
 
 
-async def test_run_task_rejects_unwired_providers(tmp_path: Path) -> None:
+async def test_run_task_rejects_providers_without_a_key(tmp_path: Path) -> None:
+    # OpenRouter models are wired since A-6.2; without OPENROUTER_API_KEY they are refused.
     config = load_config(env={"ANYDIVE_HOME": str(tmp_path)})
-    with pytest.raises(ValueError, match="no W-1 provider"):
+    with pytest.raises(ValueError, match="openrouter API key"):
         await run_task("x", config, model="openrouter:some/model")

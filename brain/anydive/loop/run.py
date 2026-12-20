@@ -20,8 +20,9 @@ from anydive.interfaces import (
 from anydive.loop.agent import AgentLoop, Budgets, LoopTimings, RunOutcome
 from anydive.loop.client import ExecutorClient, ReconnectPolicy
 from anydive.planner.anthropic import AnthropicProvider
-from anydive.planner.claude import ClaudePlanner
+from anydive.planner.select import make_planner
 from anydive.proto import CaptureOptions, ImageFormat, InstructionSource
+from anydive.providers import make_provider
 from anydive.verify import ReadbackOracle
 
 __all__ = ["DEFAULT_PLANNER", "run_task"]
@@ -58,7 +59,9 @@ async def run_task(
     """Run one task against an executor and return how it ended.
 
     ``config`` defaults to :func:`anydive.config.load_config`. ``model`` is a
-    ``provider:model`` reference for the planner (only ``anthropic`` is wired in W-1).
+    ``provider:model`` reference for the planner: ``anthropic`` models get the Claude planner with
+    the computer use toolset; ``openrouter`` (and enabled ``openai``) models get A-6's generic
+    function-tool planner.
     ``time_limit_s`` and ``max_steps`` override the matching ``budgets`` fields. The C-7 trace
     goes to ``trace`` or, given ``trace_path``, to a JSON-lines file there. Gate and Router
     default to the W-1 implementations (allow all, configured models); Oracle defaults to A-8's
@@ -69,9 +72,10 @@ async def run_task(
     cfg = config or load_config()
     planner_ref = ModelRef.parse(model or str(cfg.models.get("planner") or DEFAULT_PLANNER))
     if provider is None:
-        if planner_ref.provider != "anthropic":
-            raise ValueError(f"no W-1 provider for {planner_ref.provider!r}; pass provider=")
-        provider = AnthropicProvider(cfg.anthropic_api_key)
+        if planner_ref.provider == "anthropic":
+            provider = AnthropicProvider(cfg.anthropic_api_key)
+        else:  # OpenRouter / OpenAI chat models (A-6)
+            provider = make_provider(planner_ref, cfg)
     limits = budgets or Budgets()
     limits = Budgets(
         max_steps=max_steps if max_steps is not None else limits.max_steps,
@@ -91,9 +95,7 @@ async def run_task(
     if sink is None and trace_path is not None:
         file_sink = sink = JsonLinesTraceSink(trace_path)
     models = {role: str(ref) for role, ref in cfg.models.items()} | {"planner": str(planner_ref)}
-    planner = ClaudePlanner(
-        provider, planner_ref.model, target=target, keep_frames=cfg.loop.keep_frames
-    )
+    planner = make_planner(planner_ref, provider, cfg, target=target)
     loop = AgentLoop(
         planner,
         make_client,

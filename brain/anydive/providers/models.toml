@@ -91,13 +91,15 @@ request = { provider = { sort = "latency" }, reasoning = { enabled = false } }
 
 [[model]]
 ref = "openrouter:qwen/qwen4-35b-a3b"
+# Answers in 0-1000 units of each axis: measured on the bench's todo page 2026-12-20 (clicks at
+# 0.78x / 1.24x the pixel target on a 1280x800 frame = x/1000*1280, y/1000*800).
 family = "qwen"
 api = "chat"
 image = true
 video = true
 tool_calls = true
 parallel_tools = true
-coords = "pixels"
+coords = "norm1000"
 price_in = 0.02
 price_out = 0.15
 verified = "2026-12-20"
@@ -111,7 +113,7 @@ image = true
 video = true
 tool_calls = true
 parallel_tools = false
-coords = "pixels"
+coords = "norm1000"
 price_in = 0.15
 price_out = 0.47
 price_cached = 0.016
@@ -128,7 +130,7 @@ image = true
 video = true
 tool_calls = true
 parallel_tools = true
-coords = "pixels"
+coords = "norm1000"
 price_in = 0.06
 price_out = 1.96
 price_cached = 0.059

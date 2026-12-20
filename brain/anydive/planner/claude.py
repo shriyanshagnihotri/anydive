@@ -20,9 +20,9 @@ turn is discarded and the next turn starts a new epoch (:mod:`.context`).
 from __future__ import annotations
 
 import itertools
-from collections.abc import AsyncGenerator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Final
+from typing import Any, Final
 
 from anydive.interfaces import (
     ModelEventKind,
@@ -46,7 +46,10 @@ from anydive.planner.results import CallOutcome, render_results
 from anydive.planner.tools import CUSTOM_TOOLS, planner_tools, system_prompt
 from anydive.proto import Command, CommandState, FrameBody
 
-__all__ = ["ClaudePlanner", "PlannerError", "PlannerRefusal", "TurnReport"]
+__all__ = ["ClaudePlanner", "InputHook", "PlannerError", "PlannerRefusal", "TurnReport"]
+
+#: ``(tool name, input, frame size) -> input to map, or an error text for the model``.
+InputHook = Callable[[str, Mapping[str, Any], tuple[int, int]], Mapping[str, Any] | str]
 
 _CUSTOM_NAMES: Final = frozenset(str(t["name"]) for t in CUSTOM_TOOLS)
 _NO_TOOL_NOTE: Final = "You called no tool. Continue the task with the tools, or call finish."
@@ -96,13 +99,21 @@ class ClaudePlanner:
         max_tokens: int = 4096,
         metadata: Mapping[str, str] | None = None,
         id_prefix: str = "a",
+        system: str | None = None,
+        tools: Sequence[Mapping[str, Any]] | None = None,
+        prepare_input: InputHook | None = None,
+        provider_name: str | None = None,
     ) -> None:
         self.provider = provider
         self.model = model
         self.summary = Summary()
         self.reports: list[TurnReport] = []
-        self._system = system_prompt(target)
-        self._tools = planner_tools()
+        self._system = system if system is not None else system_prompt(target)
+        self._tools = list(tools) if tools is not None else planner_tools()
+        # Hooks for planners that reuse this one with plain function tools (A-6.2): check and
+        # normalise each call's input before mapping, and name the provider in reports.
+        self._prepare_input = prepare_input
+        self._provider_name = provider_name
         self._max_tokens = max_tokens
         self._metadata = dict(metadata or {})
         self._conv = Conversation(keep_frames=keep_frames, max_images=max_images)
@@ -227,14 +238,7 @@ class ClaudePlanner:
                         if pre is not None:
                             yield _withdrawn(pre, event.call_id)
                         continue
-                    plan = map_call(
-                        event.call_id,
-                        name,
-                        event.tool_input or {},
-                        ctx,
-                        toolset=toolset,
-                        first_id=pre.id if pre else None,
-                    )
+                    plan = self._map(event.call_id, name, event.tool_input or {}, ctx, toolset, pre)
                     if pre is not None and plan.commands and not _matches(pre, plan.commands[0]):
                         plan = CallPlan(
                             event.call_id, name, toolset, error="internal: announce mismatch"
@@ -261,6 +265,24 @@ class ClaudePlanner:
         if end is None:
             raise PlannerError("the model stream ended without a final message")
         self._finish_turn(end, plans, ctx, "".join(text), new_epoch, previous)
+
+    def _map(
+        self,
+        call_id: str,
+        name: str,
+        tool_input: Mapping[str, Any],
+        ctx: MapContext,
+        toolset: str | None,
+        pre: Command | None,
+    ) -> CallPlan:
+        if self._prepare_input is not None:
+            prepared = self._prepare_input(name, tool_input, ctx.frame_size)
+            if isinstance(prepared, str):
+                return CallPlan(call_id, name, toolset, error=prepared)
+            tool_input = prepared
+        return map_call(
+            call_id, name, tool_input, ctx, toolset=toolset, first_id=pre.id if pre else None
+        )
 
     def _announce(
         self, call_id: str | None, name: str | None, ctx: MapContext, shown: FrameBody | None
@@ -305,7 +327,7 @@ class ClaudePlanner:
             TurnReport(
                 turn=self._turn,
                 batch=ctx.batch,
-                model=self.model,
+                model=f"{self._provider_name}:{self.model}" if self._provider_name else self.model,
                 calls=tuple(ordered),
                 text=text,
                 stop_reason=end.stop_reason,
