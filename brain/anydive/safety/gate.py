@@ -12,7 +12,7 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Protocol
+from typing import Any, Final, Protocol
 from urllib.parse import urlsplit
 
 from anydive.interfaces import GateContext, GateDecision, GateVerdict, PlannedCommand
@@ -102,6 +102,17 @@ class PolicyGate:
         self.policy = policy
         self._risk = risk
         self._probe_timeout_s = probe_timeout_s
+
+    def probes(self, ctype: CommandType) -> bool:
+        """True when ``review`` may read the target before deciding on this command type. The
+        loop then holds back the command's announcement, which would block that read."""
+        return self.policy.probe and ctype in _ACTING
+
+    def drain_model_calls(self) -> list[Any]:
+        """The risk check's model calls since the last drain (the loop traces and bills them)."""
+        drain = getattr(self._risk, "drain_model_calls", None)
+        calls = drain() if callable(drain) else None
+        return calls if isinstance(calls, list) else []
 
     async def review(self, cmd: PlannedCommand, ctx: GateContext) -> GateDecision:
         """Allow, ask or deny ``cmd``. Never raises; an internal error is a deny."""

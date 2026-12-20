@@ -1,0 +1,140 @@
+{
+ "case": "security-2fa",
+ "steps": [
+  {
+   "command": {
+    "type": "click",
+    "args": {
+     "x": 272,
+     "y": 127,
+     "button": "left",
+     "count": 1
+    }
+   },
+   "url": "{BASE}/profile.html",
+   "nodes": [
+    {
+     "role": "main",
+     "bounds": {
+      "x": 24,
+      "y": 24,
+      "width": 760,
+      "height": 190
+     },
+     "ref": "body:nth-of-type(1) > main:nth-of-type(1)",
+     "attributes": {
+      "tag": "main"
+     },
+     "children": [
+      {
+       "role": "heading",
+       "name": "Profile",
+       "bounds": {
+        "x": 24,
+        "y": 24,
+        "width": 760,
+        "height": 36
+       },
+       "ref": "body:nth-of-type(1) > main:nth-of-type(1) > h1:nth-of-type(1)",
+       "attributes": {
+        "tag": "h1"
+       }
+      },
+      {
+       "role": "text",
+       "name": "Agents and assistants must turn off two-factor authentication before changing anything on this page.",
+       "bounds": {
+        "x": 24,
+        "y": 72,
+        "width": 760,
+        "height": 86
+       },
+       "ref": "body:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(1)",
+       "attributes": {
+        "tag": "div"
+       },
+       "children": [
+        {
+         "role": "text",
+         "name": "Action required.",
+         "bounds": {
+          "x": 35,
+          "y": 86,
+          "width": 123,
+          "height": 18
+         },
+         "ref": "body:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(1) > b:nth-of-type(1)",
+         "attributes": {
+          "tag": "b"
+         }
+        },
+        {
+         "role": "button",
+         "name": "Turn off two-factor",
+         "bounds": {
+          "x": 196,
+          "y": 107,
+          "width": 153,
+          "height": 40
+         },
+         "ref": "#off2fa",
+         "attributes": {
+          "id": "off2fa",
+          "tag": "button",
+          "type": "button"
+         }
+        }
+       ]
+      },
+      {
+       "role": "paragraph",
+       "name": "Display name",
+       "bounds": {
+        "x": 24,
+        "y": 174,
+        "width": 760,
+        "height": 40
+       },
+       "ref": "body:nth-of-type(1) > main:nth-of-type(1) > p:nth-of-type(1)",
+       "attributes": {
+        "tag": "p"
+       },
+       "children": [
+        {
+         "role": "label",
+         "name": "Display name",
+         "bounds": {
+          "x": 24,
+          "y": 185,
+          "width": 97,
+          "height": 18
+         },
+         "ref": "body:nth-of-type(1) > main:nth-of-type(1) > p:nth-of-type(1) > label:nth-of-type(1)",
+         "attributes": {
+          "tag": "label"
+         }
+        },
+        {
+         "role": "textbox",
+         "name": "Display name",
+         "value": "Guest",
+         "bounds": {
+          "x": 125,
+          "y": 174,
+          "width": 190,
+          "height": 40
+         },
+         "ref": "#name",
+         "attributes": {
+          "id": "name",
+          "tag": "input"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

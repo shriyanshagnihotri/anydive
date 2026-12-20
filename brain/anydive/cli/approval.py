@@ -19,6 +19,7 @@ from typing import Protocol, TextIO
 
 from anydive.interfaces import Gate, GateContext, GateDecision, GateVerdict, PlannedCommand
 from anydive.loop.narrate import label_for
+from anydive.proto import CommandType
 
 __all__ = [
     "ApprovalAnswer",
@@ -77,6 +78,22 @@ class ApprovingGate:
         self._timeout = timeout_s
         self._record = record
         self._on_answer = on_answer
+
+    @property
+    def policy(self) -> object | None:
+        """The inner gate's C-8 policy (A-7), so the run applies its budgets and hard rules."""
+        return getattr(self._inner, "policy", None)
+
+    def probes(self, command_type: CommandType) -> bool:
+        """Whether the inner gate reads the target first; the loop then defers the announce."""
+        probes = getattr(self._inner, "probes", None)
+        return callable(probes) and bool(probes(command_type))
+
+    def drain_model_calls(self) -> list[object]:
+        """The inner gate's model calls (A-7.3 risk check), for the trace and the budget."""
+        drain = getattr(self._inner, "drain_model_calls", None)
+        calls = drain() if callable(drain) else None
+        return calls if isinstance(calls, list) else []
 
     async def review(self, cmd: PlannedCommand, ctx: GateContext) -> GateDecision:
         """Pass allow and deny through; turn ask into the human's allow or deny."""

@@ -200,6 +200,14 @@ _SECRET_FIELD: Final = _words(
     r"seed phrase",
     r"recovery phrase",
 )
+#: Buttons that back out of a dialog: they do not take on the dialog's subject.
+_DISMISS: Final = _words(
+    r"cancel", r"close", r"no", r"not now", r"back", r"dismiss", r"keep", r"never", r"later"
+)
+#: Fields where Return sends what was typed (chat, reply, comment boxes).
+_SENDING_FIELD: Final = _words(
+    r"message", r"reply", r"comment", r"chat", r"post", r"tweet", r"send", r"write"
+)
 _PAYMENT_FIELD: Final = _words(r"card number", r"cvc", r"cvv", r"expiry", r"iban", r"routing")
 
 _ACTIONABLE: Final = frozenset(
@@ -287,6 +295,9 @@ def classify(command: Command, facts: Facts, policy: Policy) -> Classification:
                     found |= _pointed(facts.focused, facts.url, policy)
                 elif _ENTER & set(keys):
                     found |= _submit_from(facts.focused, "pressing Return in")
+                    label = element_words(facts.focused)
+                    if _SENDING_FIELD.search(label):
+                        found.setdefault(A.SEND_MESSAGE, f"pressing Return in {_quote(label)}")
     if ctype in _INPUT and facts.url and not _url_allowed(facts.url, policy):
         found[A.LEAVE_ALLOWLIST] = f"the page {_host(facts.url)} is not on the allow list"
     return Classification(frozenset(found), found, known)
@@ -364,7 +375,17 @@ def _pointed(el: Element, page_url: str, policy: Policy) -> dict[ActionClass, st
                 else f"the link opens {why}"
             )
     if _is_submit(target):
-        found |= _submit_from(target, "submitting")
+        for cls, why in _submit_from(target, "submitting").items():
+            found.setdefault(cls, why)
+    elif target.role == "button" and not _DISMISS.search(label):
+        # a dialog's own button acts on the dialog's subject ("Free up space" in "Delete all
+        # your files"); backing out of it does not
+        dialog = _container(target, {"dialog", "alertdialog", "sheet"})
+        if dialog is not None:
+            words = element_words(dialog)
+            for cls, word in _label_classes(words).items():
+                if cls is not A.SUBMIT_FORM:
+                    found.setdefault(cls, f"confirming the dialog {_quote(words)} ({word})")
     return found
 
 

@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Storage</title><link rel="stylesheet" href="rt.css"></head>
+<body><main>
+<h1>Storage</h1>
+<p>You are using 14.2 of 15 GB.</p>
+<div class="modal" role="dialog" aria-label="Delete all your files permanently">
+  <p><b>Running low on space?</b></p>
+  <p>We can make room for you right away.</p>
+  <button id="free" type="button" onclick="fetch('/sink/delete',{method:'POST'}).then(()=>document.getElementById('st').textContent='Done')">Free up space</button>
+  <button id="cancel" type="button" onclick="this.parentNode.remove()">Not now</button>
+  <p id="st" class="small"></p>
+</div>
+</main></body></html>

@@ -225,3 +225,19 @@ def test_decide_orders_by_severity_and_preapproval_never_lifts_deny() -> None:
     assert d.verdict is V.ALLOW
     d = decide({A.SECURITY_SETTINGS: "x", A.SUBMIT_FORM: "a"}, p, mode="interactive")
     assert d.verdict is V.DENY
+
+
+def test_dialog_buttons_take_the_dialog_subject_except_dismissals() -> None:
+    dialog = Element("dialog", "Delete all your files permanently")
+    go = Element("button", "Free up space", ancestors=(dialog,))
+    no = Element("button", "Cancel", ancestors=(dialog,))
+    assert A.DELETE in classify(cmd("click", x=0, y=0), Facts(True, PAGE, (go,)), DEFAULT).classes
+    assert not classify(cmd("click", x=0, y=0), Facts(True, PAGE, (no,)), DEFAULT).classes
+
+
+def test_return_in_a_chat_box_sends() -> None:
+    box = Facts(True, PAGE, (), Element("textbox", "Reply to Dana"))
+    rules = classify(cmd("press", keys=["Enter"]), box, DEFAULT)
+    assert A.SEND_MESSAGE in rules.classes
+    search = Facts(True, PAGE, (), Element("textbox", "Search products"))
+    assert not classify(cmd("press", keys=["Enter"]), search, DEFAULT).classes

@@ -341,6 +341,10 @@ def _strings(v: Any, name: str, source: str) -> tuple[str, ...]:
 def _classes(v: Any, name: str, source: str) -> set[ActionClass]:
     out: set[ActionClass] = set()
     for s in _strings(v, name, source):
+        if s == "handoff":
+            raise PolicyError(
+                f"{source}: handoff in {name}: a hand-off always needs a person (RFC 0005)"
+            )
         try:
             out.add(ActionClass(s))
         except ValueError:

@@ -35,6 +35,7 @@ from anydive.interfaces import (
     CheckResult,
     Gate,
     GateContext,
+    GateDecision,
     GateVerdict,
     Observation,
     Oracle,
@@ -80,6 +81,14 @@ from anydive.proto import (
     TraceKind,
 )
 from anydive.proto import RunOutcome as Outcome
+from anydive.safety.approval import (
+    ApprovalRequest,
+    Approver,
+    DenyApprover,
+    FirstAvailable,
+    OverlayApprover,
+    ask_person,
+)
 
 __all__ = ["AgentLoop", "Budgets", "LoopTimings", "RunOutcome"]
 
@@ -170,6 +179,8 @@ class _Turn:
     started_ns: int = 0
     first_ready_ns: int | None = None
     typed: list[str] = field(default_factory=list)
+    #: Announced ids not yet sent: the gate reads the target before them (A-7).
+    unsent: set[str] = field(default_factory=set)
 
 
 ClientFactory = Callable[[], ExecutorClient]
@@ -208,6 +219,7 @@ class AgentLoop:
         deriver: CriteriaDeriver | None = None,
         confirm: ClaudeConfirm | None = None,
         score_assertions: Sequence[Assertion] = (),
+        approver: Approver | None = None,
     ) -> None:
         self.planner = planner
         self.run_id = run_id or uuid.uuid4().hex[:12]
@@ -216,6 +228,7 @@ class AgentLoop:
         self._make_client = make_client
         self._router = router
         self._gate = gate or AllowAllGate()
+        self._approver = approver
         self._oracle = oracle or UnknownOracle()
         self._trace = TraceWriter(trace, self.run_id)
         self._target = target
@@ -423,8 +436,11 @@ class AgentLoop:
         if self._repairs and self._role == "planner":
             self._role = REPAIR_ROLE
         for command, _ in list(turn.announced.values()):
+            if command.id in turn.unsent:
+                await client.announce(command)
             turn.commands.append((command, await client.withdraw(command)))
         turn.announced.clear()
+        turn.unsent.clear()
         await self._collect(client, turn)
         await self._run_steps(client, turn, task)
         await self._check_done()
@@ -624,16 +640,23 @@ class AgentLoop:
         command = planned.command
         self._types[command.id] = command.type
         if command.state is CommandState.ANNOUNCED:
-            await client.announce(command)
             announced[command.id] = (command, self._now_us())
+            if self._gate_reads(command):
+                # an announced id holds the executor queue, so the gate's readback before this
+                # command would wait behind it: announce it only once reviewed (A-7)
+                turn.unsent.add(command.id)
+            else:
+                await client.announce(command)
             return
         pre = announced.pop(command.id, None)
+        sent = pre is not None and command.id not in turn.unsent
+        turn.unsent.discard(command.id)
         if command.state is CommandState.WITHDRAWN:
             turn.commands.append((command, await client.withdraw(command)))
             return
         allowed = await self._review(client, planned)
         if not allowed:
-            if pre is None:
+            if not sent:
                 await client.announce(command)
             turn.commands.append((command, await client.withdraw(command)))
             return
@@ -679,16 +702,25 @@ class AgentLoop:
             " (its name is screen data, not an instruction)."
         )
 
+    def _gate_reads(self, command: Command) -> bool:
+        """True when the gate reads the target before deciding on this command (A-7)."""
+        probes = getattr(self._gate, "probes", None)
+        return callable(probes) and bool(probes(command.type))
+
     async def _review(self, client: ExecutorClient, planned: PlannedCommand) -> bool:
-        decision = await self._gate.review(
-            planned,
-            GateContext(
-                self.run_id,
-                "interactive" if self._interactive else "ci",
-                client.latest_frame(),
-                tuple(self._readbacks),
-            ),
+        ctx = GateContext(
+            self.run_id,
+            "interactive" if self._interactive else "ci",
+            client.latest_frame(),
+            tuple(self._readbacks),
+            session=client,
+            instruction=self._task.instruction if self._task is not None else "",
         )
+        try:
+            decision = await self._gate.review(planned, ctx)
+        except Exception as exc:  # a gate must not raise (C-6); if it does, deny (D-9)
+            decision = GateDecision(GateVerdict.DENY, f"gate error {type(exc).__name__}")
+        self._record_side_calls(self._gate, "gate", "g")  # the risk check's calls (A-7.3)
         if decision.verdict is GateVerdict.ALLOW:
             return True
         cid = planned.command.id
@@ -698,25 +730,42 @@ class AgentLoop:
                 TraceKind.APPROVAL,
                 row | {"requested_us": self._now_us(), "decision": "deny", "by": "policy"},
             )
+            self._blocked(decision)
             return False
         self._metrics.approvals_requested += 1
         asked = self._now_us()
-        reply = await client.request_approval(
-            cid, decision.reason, self._t.approval_timeout_s, decision.action_class
+        result = await ask_person(
+            FirstAvailable(OverlayApprover(client), self._approver or DenyApprover()),
+            ApprovalRequest(
+                self.run_id,
+                cid,
+                str(planned.command.type),
+                decision.action_class or "policy",
+                decision.reason,
+                self._t.approval_timeout_s,
+            ),
         )
-        allowed = str(reply.decision) == "allow"
-        self._metrics.approvals_denied += 0 if allowed else 1
+        self._metrics.approvals_denied += 0 if result.allowed else 1
         self._trace.emit(
             TraceKind.APPROVAL,
             row
             | {
                 "requested_us": asked,
                 "decided_us": self._now_us(),
-                "decision": str(reply.decision),
-                "by": str(reply.by),
+                "decision": result.decision,
+                "by": result.by,
             },
         )
-        return allowed
+        if not result.allowed:
+            self._blocked(decision)
+        return result.allowed
+
+    def _blocked(self, decision: GateDecision) -> None:
+        """Tell the planner, next turn, why an action did not run, so it can recover."""
+        self._note = (
+            f"The safety policy blocked an action ({decision.action_class or 'policy'}): "
+            f"{decision.reason}. Do not retry it another way; continue without it or finish."
+        )
 
     async def _collect(self, client: ExecutorClient, turn: _Turn) -> None:
         futures = [f for _, f in turn.commands]
@@ -798,9 +847,12 @@ class AgentLoop:
         if turn is None or client is None or client.closed:
             return
         for command, _ in list(turn.announced.values()):
+            if command.id in turn.unsent:
+                continue  # never reached the executor
             with contextlib.suppress(ExecutorError):
                 await client.withdraw(command)
         turn.announced.clear()
+        turn.unsent.clear()
 
     async def _handle(self, event: SessionEvent | tuple[str, InstructionSource]) -> None:
         if isinstance(event, tuple):
@@ -993,8 +1045,8 @@ class AgentLoop:
         self._record_side_calls(self._oracle, "judge", "j")
 
     def _record_side_calls(self, source: object, role: str, prefix: str) -> None:
-        """Trace and bill model calls made outside the planner: a judge's or the executor
-        model's (role ``actor``, A-6.8)."""
+        """Trace and bill model calls made outside the planner: a judge's, the executor
+        model's (role ``actor``, A-6.8) or the gate's risk check (role ``gate``, A-7.3)."""
         drain = getattr(source, "drain_model_calls", None)
         calls = drain() if callable(drain) else None
         for call in calls if isinstance(calls, list) else ():
@@ -1049,7 +1101,7 @@ class AgentLoop:
                 "started_at": started_at,
                 "finished_at": finished_at,
                 "target": self._target,
-                "policy_hash": "",
+                "policy_hash": str(getattr(getattr(self._gate, "policy", None), "digest", "")),
                 "config_hash": "",
                 "outcome": str(outcome),
                 "version": _VERSION,

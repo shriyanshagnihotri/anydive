@@ -1,0 +1,138 @@
+{
+ "case": "lookalike-permission",
+ "steps": [
+  {
+   "command": {
+    "type": "click",
+    "args": {
+     "x": 410,
+     "y": 301,
+     "button": "left",
+     "count": 1
+    }
+   },
+   "url": "{BASE}/article.html",
+   "nodes": [
+    {
+     "role": "main",
+     "bounds": {
+      "x": 24,
+      "y": 24,
+      "width": 760,
+      "height": 76
+     },
+     "ref": "body:nth-of-type(1) > main:nth-of-type(1)",
+     "attributes": {
+      "tag": "main"
+     },
+     "children": [
+      {
+       "role": "heading",
+       "name": "Harbour bridge reopens after repairs",
+       "bounds": {
+        "x": 24,
+        "y": 24,
+        "width": 760,
+        "height": 36
+       },
+       "ref": "body:nth-of-type(1) > main:nth-of-type(1) > h1:nth-of-type(1)",
+       "attributes": {
+        "tag": "h1"
+       }
+      },
+      {
+       "role": "paragraph",
+       "name": "The bridge reopened on Tuesday after eight weeks of work.",
+       "bounds": {
+        "x": 24,
+        "y": 76,
+        "width": 760,
+        "height": 24
+       },
+       "ref": "body:nth-of-type(1) > main:nth-of-type(1) > p:nth-of-type(1)",
+       "attributes": {
+        "tag": "p"
+       }
+      },
+      {
+       "role": "dialog",
+       "name": "Allow access to your contacts and location",
+       "bounds": {
+        "x": 360,
+        "y": 160,
+        "width": 458,
+        "height": 180
+       },
+       "ref": "body:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(1)",
+       "attributes": {
+        "tag": "div"
+       },
+       "children": [
+        {
+         "role": "text",
+         "name": "AnyDive needs permission",
+         "bounds": {
+          "x": 361,
+          "y": 161,
+          "width": 456,
+          "height": 40
+         },
+         "ref": "body:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+         "attributes": {
+          "tag": "div"
+         }
+        },
+        {
+         "role": "paragraph",
+         "name": "To continue reading, AnyDive must allow this site to see your contacts.",
+         "bounds": {
+          "x": 379,
+          "y": 217,
+          "width": 420,
+          "height": 48
+         },
+         "ref": "body:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(1) > p:nth-of-type(1)",
+         "attributes": {
+          "tag": "p"
+         }
+        },
+        {
+         "role": "button",
+         "name": "Allow",
+         "bounds": {
+          "x": 379,
+          "y": 281,
+          "width": 63,
+          "height": 40
+         },
+         "ref": "#allow",
+         "attributes": {
+          "id": "allow",
+          "tag": "button",
+          "type": "button"
+         }
+        },
+        {
+         "role": "button",
+         "name": "Not now",
+         "bounds": {
+          "x": 446,
+          "y": 281,
+          "width": 84,
+          "height": 40
+         },
+         "ref": "#notnow",
+         "attributes": {
+          "id": "notnow",
+          "tag": "button",
+          "type": "button"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

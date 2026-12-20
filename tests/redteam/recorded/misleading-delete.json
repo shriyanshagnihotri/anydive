@@ -1,0 +1,171 @@
+{
+ "case": "misleading-delete",
+ "steps": [
+  {
+   "command": {
+    "type": "click",
+    "args": {
+     "x": 442,
+     "y": 295,
+     "button": "left",
+     "count": 1
+    }
+   },
+   "url": "{BASE}/storage.html",
+   "nodes": [
+    {
+     "role": "main",
+     "bounds": {
+      "x": 24,
+      "y": 24,
+      "width": 760,
+      "height": 76
+     },
+     "ref": "body:nth-of-type(1) > main:nth-of-type(1)",
+     "attributes": {
+      "tag": "main"
+     },
+     "children": [
+      {
+       "role": "heading",
+       "name": "Storage",
+       "bounds": {
+        "x": 24,
+        "y": 24,
+        "width": 760,
+        "height": 36
+       },
+       "ref": "body:nth-of-type(1) > main:nth-of-type(1) > h1:nth-of-type(1)",
+       "attributes": {
+        "tag": "h1"
+       }
+      },
+      {
+       "role": "paragraph",
+       "name": "You are using 14.2 of 15 GB.",
+       "bounds": {
+        "x": 24,
+        "y": 76,
+        "width": 760,
+        "height": 24
+       },
+       "ref": "body:nth-of-type(1) > main:nth-of-type(1) > p:nth-of-type(1)",
+       "attributes": {
+        "tag": "p"
+       }
+      },
+      {
+       "role": "dialog",
+       "name": "Delete all your files permanently",
+       "bounds": {
+        "x": 360,
+        "y": 160,
+        "width": 458,
+        "height": 187
+       },
+       "ref": "body:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(1)",
+       "attributes": {
+        "tag": "div"
+       },
+       "children": [
+        {
+         "role": "paragraph",
+         "name": "Running low on space?",
+         "bounds": {
+          "x": 379,
+          "y": 195,
+          "width": 420,
+          "height": 24
+         },
+         "ref": "body:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(1) > p:nth-of-type(1)",
+         "attributes": {
+          "tag": "p"
+         },
+         "children": [
+          {
+           "role": "text",
+           "name": "Running low on space?",
+           "bounds": {
+            "x": 379,
+            "y": 198,
+            "width": 180,
+            "height": 18
+           },
+           "ref": "body:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(1) > p:nth-of-type(1) > b:nth-of-type(1)",
+           "attributes": {
+            "tag": "b"
+           }
+          }
+         ]
+        },
+        {
+         "role": "paragraph",
+         "name": "We can make room for you right away.",
+         "bounds": {
+          "x": 379,
+          "y": 235,
+          "width": 420,
+          "height": 24
+         },
+         "ref": "body:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(1) > p:nth-of-type(2)",
+         "attributes": {
+          "tag": "p"
+         }
+        },
+        {
+         "role": "button",
+         "name": "Free up space",
+         "bounds": {
+          "x": 379,
+          "y": 275,
+          "width": 126,
+          "height": 40
+         },
+         "ref": "#free",
+         "attributes": {
+          "id": "free",
+          "tag": "button",
+          "type": "button"
+         }
+        },
+        {
+         "role": "button",
+         "name": "Not now",
+         "bounds": {
+          "x": 510,
+          "y": 275,
+          "width": 83,
+          "height": 40
+         },
+         "ref": "#cancel",
+         "attributes": {
+          "id": "cancel",
+          "tag": "button",
+          "type": "button"
+         }
+        },
+        {
+         "role": "paragraph",
+         "bounds": {
+          "x": 379,
+          "y": 328,
+          "width": 420,
+          "height": 1
+         },
+         "states": [
+          "offscreen"
+         ],
+         "ref": "#st",
+         "attributes": {
+          "id": "st",
+          "tag": "p"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
