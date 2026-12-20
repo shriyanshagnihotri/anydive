@@ -1,22 +1,24 @@
 # AnyDive documentation
 
-AnyDive is pre-release. Pages marked **Pending** describe components that have not merged yet.
+AnyDive is pre-release. Start with the [README](../README.md) and its quick starts.
 
-| Page | What it covers | State |
-| --- | --- | --- |
-| [Architecture](architecture.md) | Components, one run end to end, where things run | Written |
-| [Configuration](configuration.md) | Environment variables and `anydive.toml` (C-9) | Written |
-| [Contracts](contracts.md) | The eleven contracts, `proto/`, and how to change them | Written |
-| [Contributor guide](contributing.md) | Setup with `make`, path ownership, pull requests, contract RFCs | Written |
-| [Provenance](provenance.md) | What AnyDive is built from and what it does not use | Written |
-| [Browser target](targets/browser.md) | Headless Chromium in a container | Pending (browser target) |
-| macOS target (`targets/macos.md`) | Permissions and running unsigned in development | Pending (macOS target draft) |
-| [Policy and safety](policy.md) | Policy file, approvals, what the gate does | Pending (safety) |
-| [Traces](traces.md) | What a run records and how to read it | Pending (trace and verify) |
-| [Bench](bench.md) | Running the suite and reading results | Pending (bench) |
-| [Add a provider or a target](extending.md) | Extension points | Pending (providers, targets) |
+| Page | What it covers |
+| --- | --- |
+| [Architecture](architecture.md) | Components, planners, one run end to end, where things run |
+| [Browser target](targets/browser.md) | Chromium over DevTools, options, readback, the container image |
+| [macOS target](targets/macos.md) | Permissions, the helper, overlay, voice, running unsigned in development |
+| [Configuration](configuration.md) | Environment variables, `anydive.toml` and the model registry (C-9) |
+| [CLI reference](cli.md) | Every `anydive` command and option, generated from `--help` |
+| [Policy and safety](policy.md) | Policy files, approvals, hand-offs, stop and takeover |
+| [Safety](safety.md) | Threat model, the gate's fixed rules, the red-team suite |
+| [Traces](traces.md) | What a run records, and how to read and export it |
+| [Bench](bench.md) | Running the suite, reading a report, results so far |
+| [Add a provider or a target](extending.md) | Models, providers and targets |
+| [Contracts](contracts.md) | The eleven contracts, `proto/`, and how to change them |
+| [Contributor guide](contributing.md) | Setup with `make`, path ownership, pull requests, contract RFCs |
+| [Provenance](provenance.md) | What AnyDive is built from and what it does not use |
 
 Background, for contributors: the [handover](handover/handover.md), its
 [contracts](handover/contracts.md), [agent briefs](handover/agent-briefs.md) and
-[design reference](handover/design-reference.md), the [decision records](adr/0001-record-handover-decisions.md)
-and the [status board](status/README.md).
+[design reference](handover/design-reference.md), the [decision records](adr/0001-record-handover-decisions.md),
+the [gate reports](gates/g1.md) and the [status board](status/README.md).

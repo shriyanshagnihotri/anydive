@@ -4,10 +4,8 @@ AnyDive reads its settings from environment variables and from one optional TOML
 documents contract C-9 as implemented in
 [`brain/anydive/config.py`](../brain/anydive/config.py).
 
-> **Status.** The loader is merged. The components that use each setting (the loop, the providers, the
-> safety gate, the trace store) are still being built, so today nothing acts on these values yet.
-
-<!-- TODO(A-11): note which component consumes each setting as A-5, A-6, A-7, A-8 and A-10 merge. -->
+`make docs-check` fails when this page and the loader disagree: every variable and key below is read
+by `config.py`, and everything `config.py` reads is listed here.
 
 ## Where settings come from
 
@@ -30,11 +28,13 @@ Where both set the same thing, the environment variable wins.
 | `ANYDIVE_RECORD` | off | `1`, `true`, `yes` or `on` (any case) stores frames for the run |
 
 Keys are wrapped so that they never appear when the configuration is printed or logged.
+`anydive --env-file FILE` reads `NAME=value` lines from a file into the process before anything else
+runs, without overriding variables already set, and never prints the values.
 
 ## The config file
 
-`$ANYDIVE_HOME/anydive.toml`. Every key is optional. This example shows the defaults, except for the two
-OpenRouter models:
+`$ANYDIVE_HOME/anydive.toml`. Every key is optional. This example shows the defaults, except for the
+OpenRouter models and `fast_planner`, which are unset by default:
 
 ```toml
 [models]
@@ -50,6 +50,10 @@ max_width = 1280
 [loop]
 freshness_ms = 1500
 keep_frames = 3
+route_easy = false
+fast_planner = "openrouter:qwen/qwen4-35b-a3b"   # unset by default
+max_repairs = 2
+derive_checks = true
 
 [executor]
 url = "ws://127.0.0.1:7878/v0/session"
@@ -99,11 +103,53 @@ It stops with an error when:
   environment instead.
 - A model reference is not `provider:model`, or names an unknown provider or role.
 - `max_fps`, `max_width`, `freshness_ms` or `keep_frames` is not a positive integer.
-- `route_easy` is not `true` or `false`.
+- `route_easy` or `derive_checks` is not `true` or `false`.
+- `max_repairs` is not a whole number of 0 or more.
+- `executor_model` or `fast_planner` is not a `provider:model` string. (A valid one whose provider has
+  no key is quietly turned off.)
 - The executor URL does not start with `ws://` or `wss://`.
 - The executor is not on loopback (`127.0.0.1`, `localhost` or `::1`) and the URL is not `wss://`, or
   `ANYDIVE_EXECUTOR_TOKEN` is unset.
 
+## The configuration used for the G-1 browser run
+
+The browser result in [G-1](gates/g1.md) (220/220, median burst gap 1717 ms) used Claude as planner
+with the fast planner on, needing both `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY`:
+
+```toml
+[models]
+judge = "openrouter:typesafe/jev-1.16"
+
+[loop]
+fast_planner = "openrouter:qwen/qwen4-35b-a3b"
+max_repairs = 2
+```
+
+With only `ANTHROPIC_API_KEY`, both settings fall back: the judge to Claude, the fast planner to off.
+
+## The model registry
+
+Which models exist, what they accept and what they cost is data, in
+[`brain/anydive/providers/models.toml`](../brain/anydive/providers/models.toml). A file
+`$ANYDIVE_HOME/models.toml` in the same format is laid over it: an entry with the same `ref` replaces
+the packaged one. See [Add a provider or a target](extending.md#add-a-model).
+
+## Other environment variables
+
+Read by other parts of AnyDive, not by the configuration loader:
+
+| Variable | Read by | Purpose |
+| --- | --- | --- |
+| `ANYDIVE_EXECUTOR_BIN` | `anydive` CLI | Path to `anydive-executor`, if not in the checkout's `bin/` or on `PATH` |
+| `ANYDIVE_SHIM` | macOS target, `anydive voice` | Path to `anydive-shim` |
+| `ANYDIVE_BENCH_DIR` | `anydive bench` | The bench package directory, if not in the checkout |
+| `ANYDIVE_CHROME` | `anydive doctor` only | Chrome binary for the doctor's check. The browser target does not read it; pass `--target-opt chrome=PATH` to the executor instead |
+| `ANYDIVE_PLAN_LOG` | Fast planner | File to append each handover reason to (diagnostics) |
+| `ANYDIVE_CHAIN_LOG` | Named-step executor | File to append each step's grounding and check to (diagnostics) |
+| `ANYDIVE_FAST_RETURN` | Fast planner | `0` keeps Claude planning once it has taken over, instead of handing back to the fast model after a clean Claude turn |
+| `ANYDIVE_HIDE_ASSERTIONS` | Loop | `1` keeps a task's assertions from the planner and only checks them at the end (the bench) |
+
 ## Files AnyDive writes
 
 Each run gets its own directory under `$ANYDIVE_HOME/runs/` (contract C-7). See [Traces](traces.md).
+The CLI keeps the state and log of each executor it started in `$ANYDIVE_HOME/executor/`.

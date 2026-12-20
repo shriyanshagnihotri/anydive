@@ -10,20 +10,33 @@ call with timing and token counts, every command and result, approvals, and veri
   holding `trace.db`, a SQLite database with one table per C-7 table.
 - Writing never waits on the disk: rows go on a queue that a background thread commits in batches.
 - Programs that pass `trace_path` to `run_task` (the bench does) get JSON lines instead.
-- Frames are not stored unless the run opts into recording with `ANYDIVE_RECORD=1` (D-11). Then
+- Frames are not stored unless the run opts into recording with `anydive run --record` or
+  `ANYDIVE_RECORD=1` (D-11). Then
   each frame the executor sends goes to `frames/` in the run directory, up to 256 MiB per run.
   Only frames the executor sent are kept, so windows excluded from capture never appear. Audio is
   never recorded.
 
 ## Reading and exporting
 
-`anydive.trace` reads both forms: `show_run` summarises a run, `export_jsonl` writes it as JSON
-lines of C-7 events. Export is redacted by default: typed text is kept as its length only; the instruction
-text, and screen text a check looks for, are kept as their length and a short hash; URLs
-lose their query strings, and anything that looks like a key, token or password is replaced by
-`[redacted]`.
+From the command line, where `RUN` is a run id, a unique prefix of one, `last`, a run directory or a
+trace file:
 
-A one-page HTML report of a run (`export_html`) shows its timeline, every step with the model
-role that took it, the commands and their results, checks, approvals, model calls and cost.
+```sh
+anydive trace list                            # newest first
+anydive trace show last                       # outcome, commands, approvals, checks, model calls, cost
+anydive trace export last > run.jsonl         # C-7 events as JSON lines
+anydive trace export last --html -o run.html  # one self-contained HTML page
+```
 
-<!-- TODO(A-11): add the `anydive trace show` / `trace export` commands once A-10 ships them. -->
+`show` and `export` are redacted unless you pass `--no-redact`: typed text is kept as its length
+only; the instruction text, and screen text a check looks for, are kept as their length and a short
+hash; URLs lose their query strings; and anything that looks like a key, token or password is replaced
+by `[redacted]`.
+
+The HTML report shows the run's timeline, every step with the model role that took it, the commands
+and their results, checks, approvals, model calls and cost. Through MCP, the `get_trace` tool returns
+the same redacted events.
+
+From Python, `anydive.trace` has the same operations: `list_runs`, `show_run`, `export_jsonl`,
+`export_html` and `load_trace` (typed, unredacted rows for your own analysis). The bench computes its
+C-11 metrics from the same traces (see [Bench](bench.md)).

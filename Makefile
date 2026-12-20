@@ -4,7 +4,7 @@ UNAME := $(shell uname -s)
 GO_DIRS := executor
 PY := cd brain && uv run --frozen
 
-.PHONY: help setup gen gen-check lint lint-go lint-py lint-swift test test-go test-py test-swift conformance e2e build clean check-images
+.PHONY: help setup gen gen-check lint lint-go lint-py lint-swift test test-go test-py test-swift conformance e2e build clean check-images docs-check docs-cli
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -19,7 +19,7 @@ gen: ## Regenerate Go, Python and Swift types from proto/ (A-1)
 gen-check: ## Fail when any generated output (Go, Python, Swift, mock copy) is out of date
 	uv run --project brain python tools/codegen/gen.py --check
 
-lint: lint-go lint-py lint-swift check-images ## Lint and format-check all languages
+lint: lint-go lint-py lint-swift check-images docs-check ## Lint and format-check all languages, check docs
 
 lint-go:
 	@test -z "$$(gofmt -l $(GO_DIRS))" || (gofmt -l $(GO_DIRS) && echo "gofmt: files above need formatting" && exit 1)
@@ -36,6 +36,15 @@ ifeq ($(UNAME),Darwin)
 else
 	@echo "lint-swift: skipped (not macOS)"
 endif
+
+docs-check: ## A-11: links, config keys and CLI commands in README.md, docs/ and examples/ (offline)
+	uv run --project brain --frozen python -m unittest discover -s docs/tools -q
+	python3 docs/tools/check_links.py
+	python3 docs/tools/check_config_keys.py
+	uv run --project brain --frozen python docs/tools/cli_reference.py --check
+
+docs-cli: ## A-11: regenerate docs/cli.md from the anydive parser
+	uv run --project brain --frozen python docs/tools/cli_reference.py --write
 
 check-images: ## R-8: no images outside assets/ and bench/fixtures/
 	@.github/scripts/check-images.sh

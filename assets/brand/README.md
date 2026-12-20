@@ -2,7 +2,7 @@
 
 | File | What | Source |
 | --- | --- | --- |
-| `mascot.png` | Original mascot: blue and white robot diver swimming out of an app window, app icons orbiting it. 1024 × 1024. | Provided by the owner on 2026-12-20 (converted from JPEG, no embedded metadata). |
+| `mascot.png` | Original mascot: blue and white robot diver swimming out of an app window, app icons orbiting it. 1024 × 1024. | Provided by the owner on 2026-12-20 (converted from JPEG, no embedded metadata). Origin and licence: pending owner confirmation. |
 | `icon-512.png` | Square icon, 512 × 512. The mascot cropped to a square and scaled down. | Derived from `mascot.png` by `build.py`. |
 | `social-card.png` | Social preview card, 1280 × 640. Mascot, wordmark and tagline. Use it as the GitHub social preview. | Derived from `mascot.png` by `build.py`. |
 | `header.png` | README header, 1600 × 400, shown at 800 px wide. Mascot, wordmark and tagline. | Derived from `mascot.png` by `build.py`. |
@@ -10,8 +10,17 @@
 
 ## Provenance and licence
 
-**Open before the repo goes public (handover, Brand and mascot):** record where the mascot image came from
-(who or what made it) and the licence it is used under.
+| | `mascot.png` |
+| --- | --- |
+| Provided by | The owner, on 2026-12-20 |
+| Made by (person, studio or tool) | **Pending owner confirmation** |
+| Licence | **Pending owner confirmation** |
+| Embedded metadata | None (converted from JPEG) |
+
+Nothing above beyond the first and last rows is known yet, and nothing here should be read as a claim
+about where the image came from. The owner records the origin and the licence before the repo goes
+public (handover, Brand and mascot; [Provenance](../../docs/provenance.md)). Until then, do not publish
+the mascot or the derived images outside this private repo.
 
 The derived images inherit whatever provenance and licence `mascot.png` has. They add only:
 
@@ -31,6 +40,8 @@ hue, saturation and lightness rule (the rules are in `PALETTE_RULES` in `build.p
 | Cyan glow | `#6FD9E9` | Visor eyes and the glow around the window | Highlights and rules. Not for text on white: contrast is too low |
 | Light grey | `#DBE1E6` | Metal body panels | Borders, panels, secondary backgrounds |
 | White | `#FEFEFE` | Image background | Page and card background. Matches the mascot's own background so it blends |
+
+The macOS overlay uses deep blue and cyan glow for its pointer, captions and window outline.
 
 Deep blue on white has a contrast ratio of about 11:1. Mid blue on white is about 3.4:1, so use it for large
 text only.

@@ -1,0 +1,20 @@
+# Example policy (C-8) for examples/web-form: an unattended run that may submit the synthetic
+# order form served on 127.0.0.1, and nothing else that needs a person. Not for real sites.
+version: 1
+mode: ci                     # nobody is asked: an `ask` is a deny unless preapproved below
+allow:
+  apps: []
+  domains: ["127.0.0.1"]
+ask: [submit_form, send_message, delete, purchase, permission_change, leave_allowlist]
+deny: [type_secret, security_settings]
+preapproved:
+  # The fixture's "Submit order" button is classed as a purchase and a form submission.
+  - {class: submit_form, domains: ["127.0.0.1"]}
+  - {class: purchase, domains: ["127.0.0.1"]}
+budgets:
+  max_steps: 30
+  max_minutes: 3
+  max_cost_usd: 0.50
+probe: true
+risk_check:
+  enabled: false             # the rules classify this page; skip the extra model call

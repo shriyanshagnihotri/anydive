@@ -1,14 +1,79 @@
 # Bench
 
-> **Pending.** The bench harness has not merged yet, and no results have been produced.
+The bench runs a fixed suite of tasks against one or more models and reports speed, success and cost
+per model, using the C-11 metric names. Tasks run on synthetic pages in
+[`bench/fixtures/web/`](../bench/fixtures/web/README.md), served on 127.0.0.1, and on stock macOS apps
+with files in a temporary directory; never on real accounts or sites. Success is judged by the
+bench's own checks of each task's assertions, not by the agent's claim (D-10). The full reference,
+including the task format and the metric rules, is [`bench/README.md`](../bench/README.md) and
+[ADR-0008](adr/0008-bench-layout-metrics-and-drivers.md).
 
-<!-- TODO(A-11): fill from A-9 (bench/) once merged; publish only numbers the bench has produced. -->
+## Running it
 
-The bench will run a fixed suite of tasks against each configured model and report speed, success and
-cost per model, using the metric names in contract C-11 (burst gap, actions per burst, time to first
-action, task success, repeat success over ten runs, tokens and cost).
+The bench needs the checkout's bench package and the brain's development environment, so run it with
+`uv` from the repo, not from the tool install:
 
-Tasks run against synthetic fixtures in `bench/fixtures/`, never against real accounts or sites.
+```sh
+cd brain
+uv run --frozen anydive bench run --suite full --driver mock --models mock:steady --repeat 1 --out ../out/mock
+```
 
-This page will cover running the suite, reading a report, and adding a task. Until the bench has produced
-results, AnyDive makes no claims about speed or success compared with anything else.
+That plays scripted plans against the mock executor: no keys, no browser, loopback only. It is what
+CI runs. Live runs need a running executor and the provider keys:
+
+```sh
+( set -a; . ~/.anydive/env; set +a; cd brain && \
+  ANYDIVE_POLICY=../policy/bench.yaml uv run --frozen anydive bench run --suite browser --driver live \
+    --models anthropic:claude-sonnet-5-5 --repeat 1 \
+    --executor-url ws://127.0.0.1:7879/v0/session --out ../out/browser )
+```
+
+Use [`policy/bench.yaml`](../policy/bench.yaml): it preapproves the consequential actions the tasks
+need, on loopback hosts only, so unattended runs are not denied. `--models` takes a comma-separated
+list of `provider:model` references; `--repeat 10` gives the R-2 repeat metric; `--jobs` runs several
+at once with `--executor-cmd` starting one executor per run. See `anydive bench run --help` in the
+[CLI reference](cli.md#anydive-bench-run).
+
+| Suite | Tasks |
+| --- | --- |
+| `smoke` | Five tasks, replayed from recordings in CI |
+| `browser` | The 22 browser tasks |
+| `full` | Every visible task, browser and macOS |
+| `calibration` | Click accuracy per model on `calibration.html`; not part of R-1 or R-2 |
+
+## Reading a report
+
+Each run writes `results.jsonl`, one C-7 trace per run under `runs/`, and `report.md` plus
+`report.html`: per model and per task group, the median with p10 to p90 and n for every metric, the R-1
+and R-2 verdicts, and cost from `bench/prices.yaml` with its date.
+
+| Metric | Meaning |
+| --- | --- |
+| `task_success` | Share of runs whose assertions all passed |
+| `repeat_success_10` | Passes out of 10 repeats of the same task |
+| `burst_gap_ms` | Time between one burst of actions and the next. R-1 stops the project above 2.0 s median |
+| `first_action_ms` | Time from the instruction to the first action |
+| `cost_usd` | Model cost per run |
+
+R-2 stops the project when success is under 70 % or any task passes fewer than 8 of 10 repeats.
+
+## Results so far
+
+Only numbers the bench has produced, on the browser suite:
+
+| Configuration | Runs | Success | Median burst gap | Source |
+| --- | --- | --- | --- | --- |
+| Claude Sonnet 5.5 alone | 44 | 89 % | 3121 ms | [ADR-0015](adr/0015-non-claude-planners-judge-router.md) |
+| Qwen4 35B-A3B alone | 66 | 79 % | 1417 ms | ADR-0015 |
+| DeepSeek V4.1 Flash alone | 66 | 58 % | 1174 ms | ADR-0015 |
+| Fast planner (Qwen4) with Claude fallback, repair at done | 220 | 100 % | 1717 ms | [G-1](gates/g1.md) |
+
+The macOS tasks have not been run live yet. These are this project's own measurements on synthetic
+pages; AnyDive makes no speed or success claims against other products.
+
+## Adding a task
+
+Add an entry to a file in `bench/tasks/` (the format is in [`bench/README.md`](../bench/README.md#task-format)),
+add its id to a suite, and check every task file with `uv run --frozen anydive bench validate` from
+`brain/`. A task needs assertions the bench can check from readback or the fixture server's state,
+and a `mock` plan so CI can play it.

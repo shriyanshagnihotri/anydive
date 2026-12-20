@@ -1,6 +1,7 @@
 # macOS target
 
-Draft by A-3 for A-11. The macOS target lets the AnyDive executor see and operate a Mac. It has
+Written by the macOS target work (A-3). For a first run, start with the
+[macOS quick start](../../README.md#quick-start-macos). The macOS target lets the AnyDive executor see and operate a Mac. It has
 two parts:
 
 - `anydive-shim`, a small Swift helper (`shims/macos`) that captures the screen with

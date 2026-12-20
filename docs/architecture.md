@@ -4,16 +4,15 @@ AnyDive has three layers: surfaces that take an instruction, a brain that decide
 executor that sees the screen and moves the mouse and keyboard. The brain and the executor are separate
 processes and talk over one WebSocket protocol.
 
-> **Status.** The contracts, generated types, mocks and conformance kit have merged. The executor, the
-> targets, the brain loop and the surfaces are being built. This page describes the design; each section
-> says what exists today.
+Everything on this page has merged on `main`. The macOS half of gate G-1 has not been run yet; the
+browser half passed (see [G-1](gates/g1.md)).
 
 ## Components
 
 ```mermaid
 flowchart TB
   subgraph Surfaces["Surfaces (Python)"]
-    CLI["Command-line tool<br/>anydive run, doctor, trace"]
+    CLI["Command-line tool<br/>anydive run, doctor, trace, voice"]
     MCP["MCP server and Claude Code plugin<br/>tools for other agents"]
     BENCH["Bench harness<br/>speed, success, cost per model"]
   end
@@ -34,18 +33,39 @@ flowchart TB
   WIRE <--> Executor
 ```
 
-| Component | Language | Does | Status |
+| Component | Language | Code | Does |
 | --- | --- | --- | --- |
-| Executor core | Go | Runs one session: queue, freshness and revision checks, takeover pause, timing | In progress |
-| macOS target | Go and Swift | Screen capture, input, accessibility readback, overlay, stop key | In progress |
-| Browser target | Go | Headless Chromium through the Chrome DevTools Protocol, DOM readback, container image | In progress |
-| Agent loop and planner | Python | Asks the planner for the next batch of commands, sends them, tracks revisions | In progress |
-| Providers, router, judge | Python | Model adapters for Anthropic and OpenRouter, per-step model choice, second-model judge | Planned |
-| Safety gate | Python | Policy file, approvals, allowlists, risk check | Planned |
-| Trace and verify | Python | Run store, readback oracles, evidence export | Planned |
-| Surfaces | Python | `anydive` command, MCP server, Claude Code plugin | Planned |
-| Bench | Python | Task suite, runner, metrics | In progress |
-| Contracts, mocks, conformance kit | JSON Schema, Go, Python | The shared interfaces and the tools that test against them | Merged |
+| Executor core | Go | `executor/` | Runs one session: queue, freshness and revision checks, takeover pause, timing |
+| macOS target | Go and Swift | `executor/targets/macos/`, `shims/macos/` | Capture on several displays, following the action window; input; accessibility readback; overlay; stop key; voice helper ([page](targets/macos.md)) |
+| Browser target | Go | `executor/targets/browser/`, `docker/executor-browser/` | Chromium over the DevTools Protocol; DOM, text and URL readback; container image ([page](targets/browser.md)) |
+| Agent loop and planners | Python | `brain/anydive/loop/`, `brain/anydive/planner/`, `brain/anydive/chain/` | Streams batches from the planner to the executor, tracks revisions, verifies and repairs at done |
+| Providers, router, judge | Python | `brain/anydive/providers/`, `router/`, `judge/` | Anthropic and OpenRouter adapters, model registry, per-step routing, second-model judge |
+| Safety gate | Python | `brain/anydive/safety/`, `policy/`, `tests/redteam/` | Policy files, approvals, hand-offs, secret detection, risk check ([page](policy.md)) |
+| Trace and verify | Python | `brain/anydive/trace/`, `verify/` | SQLite run store, recording, redacted export, HTML report, readback oracles ([page](traces.md)) |
+| Voice | Python and Swift | `brain/anydive/voice/`, `anydive-shim --voice` | Push-to-talk and the ⌥Space prompt, transcribed on the Mac (macOS 26 or later) |
+| Surfaces | Python | `brain/anydive/cli/`, `mcp/`, `plugin/` | `anydive` command, MCP server, Claude Code plugin ([CLI](cli.md)) |
+| Bench | Python | `bench/` | Task suite, runner, metrics, reports ([page](bench.md)) |
+| Contracts, mocks, conformance kit | JSON Schema, Go, Python | `proto/`, `mocks/`, `tests/conformance/` | The shared interfaces and the tools that test against them ([page](contracts.md)) |
+
+## Planners
+
+The planner decides the next commands from the newest frames and readback.
+
+- **Claude** (the default) uses Anthropic's computer use tools, streams each command as soon as it is
+  complete, and may batch several per turn.
+- **Named steps** (`[loop] executor_model`, ADR-0017): Claude names up to six steps on labelled
+  controls in one call; each is located from a DOM readback by its label, carried out, and checked by
+  readback before the next. Any doubt hands control back to Claude.
+- **Fast planner** (`[loop] fast_planner`, ADR-0018): a fast model, such as Qwen4, plans with named
+  steps, and Claude takes over when a step cannot be grounded or checked, the plan is invalid, the
+  screen does not change, or progress stalls. The fast model cannot finish a task on its own word.
+- **Verify and repair** (`[loop] max_repairs`, ADR-0019): when the planner says the task is done, the
+  checks run first. If one fails, Claude gets the failing checks and makes repair turns. With no
+  assertions given, Claude derives a few success checks from the instruction (`[loop] derive_checks`).
+- **Judge**: checks that readback cannot decide go to a second model, preferably of another family,
+  such as the Jev judge on OpenRouter's Decisions API.
+
+Other models run through the generic planner. See [Configuration](configuration.md) for the keys.
 
 ## Two rules that shape everything
 

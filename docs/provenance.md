@@ -17,8 +17,12 @@ an explicit non-goal ([handover](handover/handover.md#mission-scope-and-non-goal
 - **Observation of metadata on the owner's own machine.** Process lists and network timing, used to set
   latency and bandwidth targets (findings F-1 to F-3). The raw captures are not in this repo and never
   will be.
-- **Published vendor documentation** for the APIs AnyDive calls: Anthropic's computer use tool and
-  OpenRouter's OpenAI-compatible API.
+- **Published vendor documentation** for the APIs AnyDive calls: Anthropic's Messages API and computer
+  use tool, OpenRouter's OpenAI-compatible chat API and its Decisions API (used by the judge), and,
+  optionally and off by default, OpenAI's public API.
+- **Public platform interfaces** for the targets: Apple's ScreenCaptureKit, Quartz event services,
+  accessibility API and on-device speech transcription for the macOS helper, and the Chrome DevTools
+  Protocol for the browser target, each from its public documentation.
 - **Our own protocol.** The wire protocol between brain and executor (contract C-1), the command set (C-2),
   the result codes (C-3) and the trace schema (C-7) were designed for this project and are defined in
   [`proto/`](../proto/README.md). A few general ideas from public descriptions are used as ideas only:
@@ -26,7 +30,16 @@ an explicit non-goal ([handover](handover/handover.md#mission-scope-and-non-goal
   results in order, and releasing held keys when a person takes over. They appear under our own names and
   in our own format ([F-5](handover/findings-and-sources.md#f-5-third-party-teardowns)).
 - **Third-party code** only under MIT, BSD or Apache 2.0 licences (D-2), each listed in
-  [`THIRD_PARTY.md`](../THIRD_PARTY.md).
+  [`THIRD_PARTY.md`](../THIRD_PARTY.md): the official Anthropic SDK, an HTTP client, a WebSocket
+  library and PyYAML on the Python side; a WebSocket library and the chromedp DevTools client on the Go
+  side. The macOS helper uses only Apple's system frameworks.
+- **Our own test material.** The web pages in `bench/fixtures/web/`, the bench tasks and the red-team
+  cases in `tests/redteam/` were written for this project and hold only synthetic data. No real screen
+  content is in the repo (R-8): images are allowed only under `assets/` and `bench/fixtures/`, and
+  `make lint` checks this.
+- **Our own measurements.** Every speed, success or cost figure in these docs comes from this
+  project's bench on those synthetic pages ([Bench](bench.md)). The docs make no numeric comparison
+  with other products.
 
 ## What it deliberately does not use
 
@@ -49,11 +62,18 @@ our own protocol, and keeping private-protocol code out of every contributor's v
 that, and lets anyone audit the project's origins from this repo alone. Risk R-7 requires a legal opinion
 before the repo is made public.
 
+## Open before the repo goes public
+
+- A legal opinion (R-7).
+- The mascot's provenance and licence (owner).
+- A check of `THIRD_PARTY.md` against the final dependency set of the release.
+
 ## Brand assets
 
 The mascot and the images derived from it are described in
-[`assets/brand/README.md`](../assets/brand/README.md). Where the mascot image came from and the licence it
-is used under are still to be recorded there before the repo goes public.
+[`assets/brand/README.md`](../assets/brand/README.md). The mascot was provided by the owner. Where it was
+made and the licence it is used under are **pending owner confirmation**, and must be recorded there
+before the repo goes public. The derived images add only the palette and a CC0 font.
 
 ## For contributors
 

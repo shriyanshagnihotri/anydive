@@ -1,4 +1,4 @@
-"""Offline link checker for README.md and docs/ (A-11).
+"""Offline link checker for README.md, docs/ and examples/ (A-11).
 
 Checks every relative link and image in Markdown files: the target file or directory must exist in the
 repo, and a ``#fragment`` pointing into a Markdown file must match one of its headings (GitHub's anchor
@@ -6,7 +6,7 @@ rules) or an explicit ``<a id="...">``. External links (http, https, mailto) are
 
 Usage, from anywhere in the repo:
 
-    python3 docs/tools/check_links.py              # README.md and docs/**/*.md
+    python3 docs/tools/check_links.py              # README.md, docs/**/*.md, examples/**/*.md
     python3 docs/tools/check_links.py FILE.md ...  # only these files
 
 Exit status 1 when any link is broken. Standard library only.
@@ -129,6 +129,7 @@ def check_link(source: Path, target: str) -> str | None:
 def default_files() -> list[Path]:
     files = [ROOT / "README.md"]
     files += sorted((ROOT / "docs").rglob("*.md"))
+    files += sorted((ROOT / "examples").rglob("*.md"))
     return [f for f in files if f.is_file()]
 
 

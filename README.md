@@ -2,91 +2,213 @@
   <img src="assets/brand/header.png" alt="AnyDive: operate desktop and browser apps from a text instruction" width="800">
 </p>
 
-AnyDive is an open-source agent that operates desktop and browser apps from a text instruction, with any
-capable model behind it. It is designed to plan several actions per model turn, check each step
-independently of the model that acted, and record a trace of every run.
+AnyDive is an open-source agent that operates macOS apps and a Chromium browser from a text or voice
+instruction. It plans several actions per model turn, checks the result by reading the screen back
+rather than trusting the model, and records a trace of every run.
+
+```text
+$ anydive run --target browser --start-url http://127.0.0.1:8765/form.html \
+    --assert 'text_visible:Order confirmed' \
+    "Order 3 Pro seats for Ana Lima, email ana.lima@example.test. Accept the terms and submit the order."
+run on browser (Ctrl-C stops)
+instruction r1 (api)
+step   1  Clicking
+step   2  Typing 8 characters
+...
+  approval needed: purchase: Clicking
+  reason: purchase: the control is labelled 'Submit order submit' (submit order)
+  Approve? [y/N] (30 s) y
+  approved
+step  11  Clicking
+step  12  Finishing
+check text_visible: pass
+
+success: Order confirmed (ORD-9348): Ana Lima, 3 Pro seats, terms accepted; password field left blank.
+run 20261220-230104-fcff2c: 5 steps, $0.0347, burst gap 3301 ms
+```
+
+Typed text is never printed, only its length. The submit click waited for a human yes because the
+default policy treats it as a purchase.
 
 ## Status
 
-**Pre-release. AnyDive cannot run a task yet.** Version 0.1 is being built in the open.
+**Pre-release, private.** Version 0.1 is being built and the repo is not public yet. Interfaces, flags
+and defaults can still change.
 
-What exists on `main` today:
+What works on `main`:
 
-- The contracts every component builds against: the wire protocol, command set, result codes and trace
-  schema in [`proto/`](proto/README.md), with generated Go, Python and Swift types.
-- A mock executor, a mock brain and a conformance kit that checks an executor against the protocol.
-- The configuration loader ([Configuration](docs/configuration.md)).
+- **Browser target.** Headless (or headed) Chromium driven over the DevTools Protocol, with DOM, text
+  and URL readback, including the form a control submits to.
+- **macOS target.** A Swift helper for capture, input, accessibility readback and the stop key, on
+  several displays; capture follows the window being acted on. An overlay shows the pointer, step
+  captions, a pause pill when you take over, and approval and hand-off cards. Pointing marks can be
+  drawn from a test harness; runs do not send them yet.
+- **Voice and summon (macOS 26 or later).** Hold right ⌥ to talk, with on-device transcription, or press
+  ⌥Space to type an instruction into a prompt.
+- **Planners.** Claude by default. Optional: a fast planner (Qwen first, Claude on doubt), a fast
+  executor model for named steps, verify-and-repair when the planner says it is done, success checks
+  derived from the instruction, and a second-model judge.
+- **Safety gate.** Policy files, approvals, capture exclusions, no typing of secrets, a model risk check
+  and a red-team suite.
+- **Traces.** Every run is stored in SQLite, with optional frame recording, a redacted export and a
+  one-page HTML report.
+- **Surfaces.** The `anydive` command (`doctor`, `executor`, `run`, `trace`, `bench`, `mcp serve`,
+  `voice`), an MCP server and a Claude Code plugin.
 
-Being built now: the executor, the macOS and browser targets, the agent loop with a Claude planner, and
-the bench harness. After that: model routing, the safety gate, traces and verification, and the
-command-line tool and MCP server. Progress is on the [status board](docs/status/README.md).
+Measured on the browser bench suite (gate G-1, [report](docs/gates/g1.md)): 220 of 220 runs succeeded,
+with a median gap of 1717 ms between action bursts, using the fast planner with Claude as fallback. The
+macOS half of G-1 has not been run yet. Progress is on the [status board](docs/status/README.md).
 
-## Quick start
+## Quick start: browser
 
-> **Coming in 0.1.** None of the commands in this section work yet. They are placeholders that will be
-> filled in, and tested, as the components merge.
+This runs a task against a test page on your own machine, in a headless Chromium. You need Git, Go,
+[uv](https://docs.astral.sh/uv/), Google Chrome or Chromium, and an Anthropic API key. On macOS,
+`make build` also builds the Swift helper, so you need Xcode or its command-line tools as well.
 
-<!-- TODO(A-11): replace with tested steps once A-2, A-3, A-4, A-5 and A-10 merge. -->
+1. Clone, build the executor and install the `anydive` command:
 
-### macOS
+   ```sh
+   git clone git@github.com:shriyanshagnihotri/anydive.git
+   cd anydive
+   make build                          # bin/anydive-executor (and bin/anydive-shim on macOS)
+   uv tool install --editable ./brain  # puts `anydive` on your PATH
+   ```
 
-Planned: install, grant screen recording and accessibility permission to the executor, set
-`ANTHROPIC_API_KEY`, then run one instruction with the `anydive` command.
+2. Put your key in a file only you can read. AnyDive reads keys from the environment only, never from
+   its config file, and never prints them:
 
-### Browser in a container
+   ```sh
+   mkdir -p ~/.anydive && chmod 700 ~/.anydive
+   printf 'ANTHROPIC_API_KEY=...\n' > ~/.anydive/env && chmod 600 ~/.anydive/env
+   ```
 
-Planned: start the executor and a headless Chromium in a container, point the brain at it, and run one
-instruction against a web page.
+3. Check the machine, then start a headless browser executor in the background:
 
-### What you can run today
+   ```sh
+   anydive --env-file ~/.anydive/env doctor --target browser
+   anydive executor start --target browser    # add --headed to watch the window
+   ```
 
-Contributors can build and test what has merged:
+   Before the executor is started, `doctor` reports `fail executor`. No other line should say `fail`.
 
-```sh
-make setup        # needs Go, uv, and Swift on macOS
-make test
-make conformance  # the conformance kit against the mock executor
-```
+4. Serve the test pages that ship with the repo, in a second terminal:
 
-See the [contributor guide](docs/contributing.md).
+   ```sh
+   python3 -m http.server 8765 --bind 127.0.0.1 --directory bench/fixtures/web
+   ```
+
+5. Run a task:
+
+   ```sh
+   anydive --env-file ~/.anydive/env run --target browser --max-cost 0.50 \
+     --start-url http://127.0.0.1:8765/form.html \
+     --assert 'text_visible:Order confirmed' \
+     "Order 3 Pro seats for Ana Lima, email ana.lima@example.test. Accept the terms and submit the order."
+   ```
+
+   When it asks `Approve? [y/N]` before submitting the order, type `y`. Any other answer, or no answer
+   within 30 seconds, is a deny. A successful run ends with `success:` and exit status 0. It costs a
+   few US cents.
+
+6. Look at what happened, and stop the executor when you are done:
+
+   ```sh
+   anydive trace show last
+   anydive trace export last --html -o run.html
+   anydive executor stop --target browser
+   ```
+
+## Quick start: macOS
+
+The macOS target operates the apps on your desktop, so try it with stock apps and files you do not mind
+changing. It needs macOS 14 or later, and macOS 26 or later for voice.
+
+1. Follow steps 1 and 2 of the browser quick start.
+2. Grant the permissions. macOS gives them to the app you run AnyDive from, such as your terminal, not
+   to AnyDive itself:
+
+   ```sh
+   bin/anydive-shim --setup            # Accessibility, then Screen Recording
+   bin/anydive-shim --setup --voice    # the same, plus Microphone for voice
+   ```
+
+   It opens the right System Settings pane and waits for each switch. Quit and reopen your terminal
+   afterwards: macOS applies Screen Recording only after a restart.
+3. Check the machine and start the executor:
+
+   ```sh
+   anydive --env-file ~/.anydive/env doctor --target macos
+   anydive executor start --target macos
+   ```
+
+4. Run a task. The overlay shows the pointer and each step:
+
+   ```sh
+   anydive --env-file ~/.anydive/env run --target macos --max-cost 0.50 \
+     "Open TextEdit, create a new document and type: Hello from AnyDive"
+   ```
+
+   Move the mouse or type to take over: the run pauses. Press Escape twice to stop it. Approvals appear
+   as a card at the top of the screen: `⌥⏎` allows, `⌥⌫` denies.
+5. Talk to it, or summon it (macOS 26 or later):
+
+   ```sh
+   anydive --env-file ~/.anydive/env voice
+   ```
+
+   Hold right ⌥, say a task and release. Hold it again during a run to correct it. Press ⌥Space to type
+   an instruction instead. Audio is transcribed on the Mac and never leaves it.
+
+More in [macOS target](docs/targets/macos.md).
 
 ## Safety
 
 AnyDive moves a real mouse and keyboard, so safety is enforced by local code, not left to the model.
-The design for 0.1:
 
-- A policy file decides which apps and domains a run may touch, and which actions need a human to approve.
-  A timeout is a deny.
+- A policy file decides which apps and sites a run may touch, which actions need a human yes (submitting
+  a form, sending a message, deleting, paying, changing permissions, leaving the allowlist) and which are
+  never allowed. A timeout is a deny. Unattended runs, including every MCP run, deny anything that needs
+  a person unless the policy preapproves it.
 - Text on the screen is treated as data. It can never change the policy or approve an action.
-- Touching the mouse or keyboard pauses the agent; a stop key ends the run.
-- The agent never types passwords or keys.
-- Frames stay in memory and are discarded unless you turn recording on.
+- The agent never types passwords, keys or tokens. On macOS, sign-in, 2FA and captchas are handed back
+  to you with a card.
+- Moving the mouse or typing pauses the agent. Escape twice stops it.
+- Apps listed for exclusion, such as password managers, never appear in captured frames.
+- Frames stay in memory unless you turn recording on. Trace exports are redacted by default.
 - No telemetry, no accounts, no hosted service.
 
-The safety gate has not merged yet. Until it has, do not point AnyDive at anything you care about. More in
-[Policy and safety](docs/policy.md).
+The rules and their limits are in [Policy and safety](docs/policy.md), and the threat model in
+[Safety](docs/safety.md). Do not point AnyDive at real accounts, payment pages or production systems.
 
 ## Model support
 
-Planned for 0.1. Nothing below has been benchmarked yet; the [bench](docs/bench.md) will report speed,
-success and cost per model.
+Models are named as `provider:model`, per role, in `$ANYDIVE_HOME/anydive.toml`. With only
+`ANTHROPIC_API_KEY` set, every role uses Claude. See [Configuration](docs/configuration.md).
 
-| Provider | How | Role | State |
+| Provider | Models in the registry | Used for | Measured on the browser suite |
 | --- | --- | --- | --- |
-| Anthropic (Claude) | Anthropic API, with its computer use tool | Planner, and the default for every role | Planned |
-| Models on OpenRouter, for example Qwen | OpenRouter's OpenAI-compatible API | Cheaper steps, second-model judge | Planned |
-| OpenAI | OpenAI API | Optional, off by default | Planned |
+| Anthropic | `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-opus-5-5` | Planner (default), gate risk check, easy steps, judge | Sonnet alone: 89 % success over 44 runs, median burst gap 3121 ms |
+| OpenRouter | `qwen/qwen4-35b-a3b`, `qwen/qwen3.8-flash`, `deepseek/deepseek-v4.1-flash-1214` and others | Fast planner and executor model; planner on its own | Qwen4 alone: 79 % over 66 runs, 1417 ms. With Claude as fallback: 220/220, 1717 ms |
+| OpenRouter, Decisions API | `typesafe/jev-1.16` | Judge for checks the readback cannot decide | |
+| OpenAI | `gpt-5.5` | Optional, disabled by default (D-5) | Not measured |
 
-Models are chosen per role in `anydive.toml` as `provider:model`. With only `ANTHROPIC_API_KEY` set,
-every role uses Claude. See [Configuration](docs/configuration.md).
+The first two measurements are from [ADR-0015](docs/adr/0015-non-claude-planners-judge-router.md), the
+third from [G-1](docs/gates/g1.md). They are this project's own bench runs on synthetic pages, not a
+comparison with any other product. Model names and prices change; the registry is
+[`brain/anydive/providers/models.toml`](brain/anydive/providers/models.toml).
 
 ## Documentation
 
 - [Architecture](docs/architecture.md): components and one run end to end.
+- Targets: [browser](docs/targets/browser.md) and [macOS](docs/targets/macos.md).
 - [Configuration](docs/configuration.md): environment variables and `anydive.toml`.
-- [Contracts](docs/contracts.md): the shared interfaces and how to change them.
-- [Contributor guide](docs/contributing.md): setup, path ownership, pull requests.
+- [CLI reference](docs/cli.md): every command and option.
+- [Policy and safety](docs/policy.md), and the [threat model](docs/safety.md).
+- [Traces](docs/traces.md) and [Bench](docs/bench.md).
+- [Add a provider or a target](docs/extending.md).
+- [Contributor guide](docs/contributing.md) and [Contracts](docs/contracts.md).
 - [Provenance](docs/provenance.md): what AnyDive is built from, and what it deliberately does not use.
+- [Examples](examples/README.md): a web form, a desktop note, and an MCP call from another agent.
 - [All docs](docs/README.md).
 
 ## Provenance
