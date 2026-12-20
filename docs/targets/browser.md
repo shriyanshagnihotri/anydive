@@ -62,6 +62,13 @@ bin/anydive-executor --target browser --addr 127.0.0.1:7879 --target-opt headles
   plans on the previous run's last page.
 - **Dialogs, downloads and new tabs** follow ADR-0011: downloads are denied unless `download-dir` is
   set.
+- **Device pixel ratio.** The page keeps the window's own device pixel ratio: 1 headless, 2 for a
+  headed window on a Retina screen. The display is described in native pixels with that scale
+  (2560x1600 at scale 2 for the default 1280x800 viewport), so frames and input agree; the core maps
+  frame pixels to CSS points. Forcing ratio 1 on a Retina window made Chromium switch ratios for
+  every screenshot, and canvas apps such as Excalidraw then drew at twice the coordinates.
+  Screenshots and pointer events never overlap either, in case the ratios still differ (a window
+  moved to another screen).
 - **Headed window in the background.** Chromium starts with background throttling off
   (`--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding`,
   `--disable-background-timer-throttling`, `--disable-features=CalculateNativeWinOcclusion`) and its

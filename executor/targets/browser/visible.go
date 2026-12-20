@@ -12,7 +12,7 @@ import (
 
 // visibleWait bounds how long ensureVisible waits for a shown window to
 // render again.
-const visibleWait = time.Second
+const visibleWait = 3 * time.Second
 
 // ensureVisible brings a hidden headed window back before input. Chromium
 // stops rendering a page whose window is minimized or whose app is hidden,

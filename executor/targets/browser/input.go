@@ -147,6 +147,8 @@ func (t *Target) mouse(ctx context.Context, typ input.DispatchMouseEventType, b 
 	if edit != nil {
 		edit(&p)
 	}
+	t.shotMu.Lock()
+	defer t.shotMu.Unlock()
 	_, err := cdp.Call(ctx, t.tab, input.DispatchMouseEvent, p)
 	return err
 }
@@ -168,6 +170,8 @@ func (t *Target) wheel(ctx context.Context, dx, dy float64) error {
 	t.mu.Lock()
 	x, y := t.mouseX, t.mouseY
 	t.mu.Unlock()
+	t.shotMu.Lock()
+	defer t.shotMu.Unlock()
 	_, err := cdp.Call(ctx, t.tab, dispatchWheel, wheelParams{
 		Type: input.DispatchMouseEventTypeMouseWheel, X: x, Y: y, DeltaX: dx, DeltaY: dy, Modifiers: t.heldMods(),
 	})

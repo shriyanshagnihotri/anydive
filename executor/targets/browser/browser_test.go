@@ -84,8 +84,10 @@ var testPages = map[string]string{
   });
   c.addEventListener('pointermove', e => { log(e); if (down && (e.buttons & 1)) add(e); });
   c.addEventListener('pointerup', e => { log(e); down = false; ending = true; });
+  window.__ratios = [devicePixelRatio];
   const frame = () => {
     frames++;
+    if (!__ratios.includes(devicePixelRatio)) __ratios.push(devicePixelRatio);
     if (stroke) {
       for (; drawn + 1 < stroke.length - 1; drawn++) {
         g.beginPath(); g.moveTo(...stroke[drawn]); g.lineTo(...stroke[drawn + 1]); g.stroke();

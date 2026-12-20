@@ -67,6 +67,19 @@ type Target struct {
 
 	// inputMu serialises input so mouse and key state stay consistent.
 	inputMu sync.Mutex
+	// shotMu keeps screenshots and pointer events apart. When the window's
+	// real device pixel ratio differs from the emulated one, Chromium
+	// switches to the real ratio while it takes a screenshot, and a pointer
+	// event dispatched then is scaled by the ratio between them. start
+	// emulates the real ratio so this does not happen; the lock covers a
+	// window moved to a screen with another ratio.
+	shotMu sync.Mutex
+
+	// ratio is the device pixel ratio the page is emulated at: the window's
+	// own (2 on a Retina screen, 1 headless). nativeW x nativeH is the size
+	// of a viewport screenshot, the display's native pixels.
+	ratio            float64
+	nativeW, nativeH int
 
 	mu             sync.Mutex
 	held           []string // keys held by hold, in order
@@ -182,7 +195,11 @@ func (t *Target) start(parent context.Context) error {
 	c := chromedp.FromContext(t.ctx)
 	t.tab, t.brw = c.Target, c.Browser
 
+	t.ratio = t.windowRatio(sctx)
 	if err := t.setViewport(sctx); err != nil {
+		return err
+	}
+	if err := t.measureNative(sctx); err != nil {
 		return err
 	}
 	// A headed window we launched starts in front, once, so it renders from
@@ -210,7 +227,7 @@ func (t *Target) setViewport(ctx context.Context) error {
 	_, err := cdp.Call(ctx, t.tab, emulation.SetDeviceMetricsOverride, emulation.SetDeviceMetricsOverrideParams{
 		Width:             int64(t.opts.Width),
 		Height:            int64(t.opts.Height),
-		DeviceScaleFactor: 1,
+		DeviceScaleFactor: t.ratio,
 		Mobile:            false,
 	})
 	if err != nil {
@@ -224,7 +241,8 @@ func (t *Target) Describe(context.Context) (targets.Capabilities, error) {
 	return targets.Capabilities{
 		Target: Name,
 		Displays: []proto.Display{{
-			ID: DisplayID, Width: int64(t.opts.Width), Height: int64(t.opts.Height), Scale: 1, Primary: true,
+			ID: DisplayID, Width: int64(t.nativeW), Height: int64(t.nativeH),
+			Scale: float64(t.nativeW) / float64(t.opts.Width), Primary: true,
 		}},
 		Commands: []proto.CommandType{
 			proto.CommandTypeMove, proto.CommandTypeClick, proto.CommandTypeDrag, proto.CommandTypeScroll,

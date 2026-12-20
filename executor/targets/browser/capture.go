@@ -111,6 +111,8 @@ func (t *Target) screenshot(ctx context.Context, clip *page.Viewport) ([]byte, e
 	}
 	speed := true
 	p.OptimizeForSpeed = &speed
+	t.shotMu.Lock()
+	defer t.shotMu.Unlock()
 	res, err := cdp.Call(sctx, t.tab, page.CaptureScreenshot, p)
 	if err != nil {
 		return nil, err
