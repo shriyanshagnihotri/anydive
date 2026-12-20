@@ -122,6 +122,8 @@ class PlannedCommand:
     command: Command
     call_id: str | None = None
     rationale: str = ""
+    #: The model's own words before this call in the turn, if any (for the step label).
+    note: str = ""
 
 
 # --- Router -----------------------------------------------------------------------------------

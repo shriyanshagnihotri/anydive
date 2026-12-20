@@ -48,6 +48,7 @@ from anydive.proto import (
     InstructionBody,
     InstructionSource,
     MessageType,
+    OverlayBody,
     ProtoModel,
     ReadbackBody,
     ReadyBody,
@@ -320,6 +321,15 @@ class ExecutorClient:
     def readback(self, command_id: str) -> asyncio.Future[ReadbackBody] | None:
         """The future of an inspect command's readback, if one was submitted."""
         return self._readbacks.get(command_id)
+
+    async def show_label(self, label: str | None, *, clear: bool = False) -> None:
+        """Set the overlay's step label (C-1 ``overlay``); ``clear`` removes it and any strokes.
+        A no-op when the target has no overlay. Never raises for a closed session."""
+        if self.closed or self.hello is None or not self.hello.capabilities.overlay:
+            return
+        body = OverlayBody(label=label, clear=clear or None)
+        with contextlib.suppress(ExecutorDisconnected, ConnectionClosed):
+            await self._send(MessageType.OVERLAY, body)
 
     async def request_approval(
         self, command_id: str, summary: str, timeout_s: int, action_class: str | None = None

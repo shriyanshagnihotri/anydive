@@ -245,7 +245,7 @@ class ClaudePlanner:
                         if pre is not None:
                             yield _withdrawn(pre, event.call_id)
                     for command in plan.commands:
-                        yield PlannedCommand(command, event.call_id, name)
+                        yield PlannedCommand(command, event.call_id, name, note="".join(text))
                 elif event.kind is ModelEventKind.TEXT:
                     text.append(event.text)
                 elif event.kind is ModelEventKind.ERROR:
