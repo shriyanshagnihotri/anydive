@@ -107,7 +107,8 @@ This runs a task against a test page on your own machine, in a headless Chromium
    ```
 
    When it asks `Approve? [y/N]` before submitting the order, type `y`. Any other answer, or no answer
-   within 30 seconds, is a deny. A successful run ends with `success:` and exit status 0. It costs a
+   within the policy's `approval_timeout_s` (30 seconds by default), is a deny. Without a terminal
+   (stdin not a TTY) every approval is denied; see `anydive run --help` for `--approve`. A successful run ends with `success:` and exit status 0. It costs a
    few US cents.
 
 6. Look at what happened, and stop the executor when you are done:

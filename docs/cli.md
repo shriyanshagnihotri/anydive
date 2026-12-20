@@ -61,7 +61,9 @@ usage: anydive executor [-h] [--target {macos,browser,fake}] [--port PORT] [--he
                         {start,stop,status}
 
 Manage a local anydive-executor in the background. Its log is in
-$ANYDIVE_HOME/executor/<target>.log.
+$ANYDIVE_HOME/executor/<target>.log. For the browser target, ANYDIVE_CHROME (or CHROME) names the
+browser binary and is passed as --target-opt chrome=<path>; an explicit --target-opt chrome=...
+wins.
 
 positional arguments:
   {start,stop,status}
@@ -72,7 +74,8 @@ options:
   --port PORT           loopback port (default 7878 macos, 7879 browser)
   --headed              browser: show the window
   --target-opt KEY=VALUE
-                        passed through
+                        passed to the executor's --target-opt (repeatable), e.g.
+                        chrome=/path/to/chrome
   --executor-bin EXECUTOR_BIN
                         path to anydive-executor
   --json
@@ -110,8 +113,13 @@ options:
                         default: the executor started for --target
   --run-id RUN_ID       name the run (default: time and a random suffix)
   --approve {auto,terminal,overlay,none}
-                        who answers approvals: auto = terminal for browser, overlay for macos;
-                        none = every 'ask' is denied
+                        who answers a policy 'ask' (C-8): terminal = a y/N prompt on this
+                        terminal, waiting the policy's approval_timeout_s (30 s by default); with
+                        no terminal (stdin not a TTY) every ask is denied and the reason says so;
+                        overlay = the executor's approval card (macOS); none = no one is asked and
+                        every ask is denied at once (CI); auto (default) = terminal for browser,
+                        overlay for macos. No answer in time is always a deny. To let an action
+                        through without asking, preapprove it in the policy (--policy)
   --json                print the outcome as JSON
   -q, --quiet           no live step lines
 
@@ -268,20 +276,22 @@ options:
 ## `anydive voice`
 
 ```text
-usage: python -m anydive.voice.live [-h] [--executor-url EXECUTOR_URL] [--model MODEL]
-                                    [--target {macos,browser}] [--start-url START_URL]
-                                    [--max-steps MAX_STEPS] [--max-minutes MAX_MINUTES]
-                                    [--max-cost MAX_COST] [--hotkey HOTKEY] [--hands-free]
-                                    [--summon-key SUMMON_KEY] [--locale LOCALE] [--shim SHIM]
-                                    [--input-file INPUT_FILE] [--once] [--listen-only]
-                                    [--trace TRACE] [-v]
+usage: anydive voice [-h] [--executor-url EXECUTOR_URL] [--model MODEL] [--target {macos,browser}]
+                     [--start-url START_URL] [--max-steps MAX_STEPS] [--max-minutes MAX_MINUTES]
+                     [--max-cost MAX_COST] [--hotkey HOTKEY] [--hands-free]
+                     [--summon-key SUMMON_KEY] [--locale LOCALE] [--shim SHIM]
+                     [--input-file INPUT_FILE] [--once] [--listen-only] [--trace TRACE] [-v]
 
-Talk to the agent (ADR-0014). Developer entry point until A-10's CLI. Shows the mic pill. Hold
-right Option (or click the pill) and say a task; it runs. While it runs, hold the key again to
-correct it. Ctrl-C quits. Keys come from the environment only: ( set -a; . ~/.anydive/env; set +a;
-cd brain && \ uv run python -m anydive.voice.live --executor-url ws://127.0.0.1:7878/v0/session )
-Each run's outcome is printed as JSON (no secrets). The microphone is open only while you hold the
-key, after a click, or in hands-free mode.
+Talk to the agent by voice (ADR-0014). Run it as ``anydive voice``.
+
+Shows the mic pill. Hold right Option (or click the pill) and say a task; it runs. While it
+runs, hold the key again to correct it. Ctrl-C quits. Keys come from the environment or
+--env-file, never from flags:
+
+    anydive --env-file ~/.anydive/env voice --executor-url ws://127.0.0.1:7878/v0/session
+
+Each run's outcome is printed as JSON (no secrets). The microphone is open only while you
+hold the key, after a click, or in hands-free mode.
 
 options:
   -h, --help            show this help message and exit

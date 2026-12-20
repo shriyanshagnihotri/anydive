@@ -14,9 +14,9 @@ from typing import Any
 
 from anydive.cli import codes
 from anydive.cli import executor as lifecycle
-from anydive.cli.approval import Approver, TerminalApprover
+from anydive.cli.approval import Approver, NoTerminalApprover, TerminalApprover
 from anydive.cli.assertions import BadAssertion, parse_assertion
-from anydive.cli.doctor import Status, render, run_checks
+from anydive.cli.doctor import Status, chrome_from_env, render, run_checks
 from anydive.cli.paths import find_bench_dir, find_binary
 from anydive.cli.policy import PolicyUnavailable
 from anydive.cli.progress import Listener, LivePrinter
@@ -96,6 +96,12 @@ def cmd_executor(args: argparse.Namespace) -> int:
         opts[key] = value
     if args.target == "browser":
         opts.setdefault("headless", "false" if args.headed else "true")
+        named = chrome_from_env()
+        if named is not None and "chrome" not in opts:
+            if not Path(named[1]).is_file():
+                _err(f"{named[0]} is {named[1]}, which is not a file; fix or unset it")
+                return codes.USAGE
+            opts["chrome"] = named[1]
     try:
         started = lifecycle.start(cfg, args.target, binary, port=args.port, target_opts=opts)
     except RuntimeError as exc:
@@ -132,9 +138,9 @@ def _approver(args: argparse.Namespace) -> Approver | None:
     mode = args.approve
     if mode == "auto":
         mode = "terminal" if args.target == "browser" else "overlay"
-    if mode == "terminal" and sys.stdin.isatty():
-        return TerminalApprover()
-    return None
+    if mode != "terminal":
+        return None
+    return TerminalApprover() if sys.stdin.isatty() else NoTerminalApprover()
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -262,7 +268,14 @@ def cmd_bench(args: argparse.Namespace) -> int:
         return codes.USAGE
     if str(bench_dir) not in sys.path:
         sys.path.insert(0, str(bench_dir))
-    bench = importlib.import_module("anydive_bench.__main__")
+    try:
+        bench = importlib.import_module("anydive_bench.__main__")
+    except ImportError as exc:  # a dependency missing from this install
+        _err(
+            f"the bench cannot start: {exc}. Reinstall with `uv tool install --editable ./brain` "
+            "from a current checkout"
+        )
+        return codes.USAGE
     bench_args = _rest(args.bench_args) or ["--help"]
     try:
         return int(bench.main(bench_args))

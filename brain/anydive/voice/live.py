@@ -1,10 +1,10 @@
-"""Talk to the agent (ADR-0014). Developer entry point until A-10's CLI.
+"""Talk to the agent by voice (ADR-0014). Run it as ``anydive voice``.
 
 Shows the mic pill. Hold right Option (or click the pill) and say a task; it runs. While it
-runs, hold the key again to correct it. Ctrl-C quits. Keys come from the environment only:
+runs, hold the key again to correct it. Ctrl-C quits. Keys come from the environment or
+--env-file, never from flags:
 
-    ( set -a; . ~/.anydive/env; set +a; cd brain && \\
-      uv run python -m anydive.voice.live --executor-url ws://127.0.0.1:7878/v0/session )
+    anydive --env-file ~/.anydive/env voice --executor-url ws://127.0.0.1:7878/v0/session
 
 Each run's outcome is printed as JSON (no secrets). The microphone is open only while you
 hold the key, after a click, or in hands-free mode.
@@ -30,7 +30,11 @@ from anydive.voice.helper import SubprocessHelper, VoiceHelperError, find_helper
 
 
 def _parse(argv: Sequence[str]) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog="python -m anydive.voice.live", description=__doc__)
+    p = argparse.ArgumentParser(
+        prog="anydive voice",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     p.add_argument("--executor-url", default=None, help="default: ANYDIVE_EXECUTOR_URL / config")
     p.add_argument("--model", default=None, help="provider:model, default from config")
     p.add_argument("--target", default="macos", choices=["macos", "browser"])

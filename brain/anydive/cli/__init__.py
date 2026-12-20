@@ -70,8 +70,15 @@ def _run_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> Non
         "--approve",
         choices=["auto", "terminal", "overlay", "none"],
         default="auto",
-        help="who answers approvals: auto = terminal for browser, overlay for macos; "
-        "none = every 'ask' is denied",
+        help="who answers a policy 'ask' (C-8): "
+        "terminal = a y/N prompt on this terminal, waiting the policy's approval_timeout_s "
+        "(30 s by default); with no terminal (stdin not a TTY) every ask is denied and the "
+        "reason says so; "
+        "overlay = the executor's approval card (macOS); "
+        "none = no one is asked and every ask is denied at once (CI); "
+        "auto (default) = terminal for browser, overlay for macos. "
+        "No answer in time is always a deny. To let an action through without asking, "
+        "preapprove it in the policy (--policy)",
     )
     p.add_argument("--json", action="store_true", help="print the outcome as JSON")
     p.add_argument("-q", "--quiet", action="store_true", help="no live step lines")
@@ -83,14 +90,20 @@ def _executor_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -
         "executor",
         help="start, stop or check a local executor",
         description="Manage a local anydive-executor in the background. Its log is in "
-        "$ANYDIVE_HOME/executor/<target>.log.",
+        "$ANYDIVE_HOME/executor/<target>.log. For the browser target, ANYDIVE_CHROME (or "
+        "CHROME) names the browser binary and is passed as --target-opt chrome=<path>; an "
+        "explicit --target-opt chrome=... wins.",
     )
     p.add_argument("action", choices=["start", "stop", "status"])
     p.add_argument("--target", default="browser", choices=["macos", "browser", "fake"])
     p.add_argument("--port", type=int, help="loopback port (default 7878 macos, 7879 browser)")
     p.add_argument("--headed", action="store_true", help="browser: show the window")
     p.add_argument(
-        "--target-opt", action="append", default=[], metavar="KEY=VALUE", help="passed through"
+        "--target-opt",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="passed to the executor's --target-opt (repeatable), e.g. chrome=/path/to/chrome",
     )
     p.add_argument("--executor-bin", help="path to anydive-executor")
     p.add_argument("--json", action="store_true")

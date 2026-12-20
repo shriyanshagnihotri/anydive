@@ -219,12 +219,27 @@ def _permissions(target: str | None, runner: Runner) -> Check:
     return Check("macos permissions", Status.OK, shown)
 
 
+#: Variables naming the browser binary; ``executor start --target browser`` passes the first
+#: one set to the executor as ``--target-opt chrome=<path>``.
+CHROME_VARS = ("ANYDIVE_CHROME", "CHROME")
+
+
+def chrome_from_env(env: Mapping[str, str] | None = None) -> tuple[str, str] | None:
+    """``(variable, path)`` of the first browser variable that is set, or None."""
+    source = os.environ if env is None else env
+    for name in CHROME_VARS:
+        value = source.get(name)
+        if value:
+            return name, value
+    return None
+
+
 def find_chrome() -> str | None:
-    """A Chromium-family browser on this machine, or None."""
-    for name in ("CHROME", "ANYDIVE_CHROME"):
-        value = os.environ.get(name)
-        if value and Path(value).is_file():
-            return value
+    """A Chromium-family browser on this machine, or None. A browser variable that is set
+    wins; when it names no file, nothing is found (the executor would fail the same way)."""
+    named = chrome_from_env()
+    if named is not None:
+        return named[1] if Path(named[1]).is_file() else None
     for path in CHROME_PATHS:
         if Path(path).is_file():
             return path
@@ -237,6 +252,14 @@ def find_chrome() -> str | None:
 
 def _browser(target: str | None) -> Check:
     chrome = find_chrome()
+    named = chrome_from_env()
+    if named is not None and chrome is None:
+        return Check(
+            "browser",
+            _need(target, "browser"),
+            f"{named[0]} is {named[1]}, which is not a file",
+            f"fix or unset {named[0]}",
+        )
     if chrome is None:
         return Check(
             "browser",
@@ -244,7 +267,8 @@ def _browser(target: str | None) -> Check:
             "no Chrome or Chromium found",
             "install Chrome, or use the container in docker/executor-browser",
         )
-    return Check("browser", Status.OK, chrome)
+    via = f" (from {named[0]}, passed to the executor)" if named is not None else ""
+    return Check("browser", Status.OK, chrome + via)
 
 
 def render(checks: list[Check], color: bool = False) -> str:

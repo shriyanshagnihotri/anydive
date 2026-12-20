@@ -143,7 +143,7 @@ Read by other parts of AnyDive, not by the configuration loader:
 | `ANYDIVE_EXECUTOR_BIN` | `anydive` CLI | Path to `anydive-executor`, if not in the checkout's `bin/` or on `PATH` |
 | `ANYDIVE_SHIM` | macOS target, `anydive voice` | Path to `anydive-shim` |
 | `ANYDIVE_BENCH_DIR` | `anydive bench` | The bench package directory, if not in the checkout |
-| `ANYDIVE_CHROME` | `anydive doctor` only | Chrome binary for the doctor's check. The browser target does not read it; pass `--target-opt chrome=PATH` to the executor instead |
+| `ANYDIVE_CHROME` (or `CHROME`) | `anydive doctor`, `anydive executor start --target browser` | Chrome binary. The doctor checks it is a file; `executor start` passes it as `--target-opt chrome=PATH`. An explicit `--target-opt chrome=...` wins. The executor binary itself does not read it |
 | `ANYDIVE_PLAN_LOG` | Fast planner | File to append each handover reason to (diagnostics) |
 | `ANYDIVE_CHAIN_LOG` | Named-step executor | File to append each step's grounding and check to (diagnostics) |
 | `ANYDIVE_FAST_RETURN` | Fast planner | `0` keeps Claude planning once it has taken over, instead of handing back to the fast model after a clean Claude turn |

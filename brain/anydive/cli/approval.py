@@ -3,8 +3,9 @@
 The macOS target shows approval cards on its overlay; the browser target has none, so an
 ``ask`` there would wait for the executor's timeout and deny. :class:`ApprovingGate` wraps the
 policy gate (A-7) and answers ``ask`` itself through an :class:`Approver`; the loop then sees
-only allow or deny. :class:`TerminalApprover` asks on the controlling terminal. No answer within
-the timeout is a deny (C-8). Screen text never reaches the prompt as an instruction.
+only allow or deny. :class:`TerminalApprover` asks on the controlling terminal; with no terminal,
+:class:`NoTerminalApprover` denies at once and says why. No answer within the policy's
+``approval_timeout_s`` is a deny (C-8). Screen text never reaches the prompt as an instruction.
 """
 
 from __future__ import annotations
@@ -27,8 +28,14 @@ __all__ = [
     "ApprovalRequest",
     "Approver",
     "ApprovingGate",
+    "NoTerminalApprover",
     "TerminalApprover",
 ]
+
+#: Seconds to wait for an answer when the policy names no ``approval_timeout_s`` (C-8 default).
+DEFAULT_TIMEOUT_S = 30.0
+#: Why an ``ask`` is denied when stdin is not a terminal.
+NO_TERMINAL = "no terminal to ask; use --approve none or a policy preapproval"
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,10 +52,12 @@ class ApprovalRequest:
 
 @dataclass(frozen=True, slots=True)
 class ApprovalAnswer:
-    """The human's decision. ``by`` names who answered: ``terminal`` or ``timeout``."""
+    """The human's decision. ``by`` names who answered: ``terminal``, ``timeout`` or
+    ``unavailable``; ``detail`` says why when nobody could be asked."""
 
     allow: bool
     by: str
+    detail: str = ""
 
 
 class Approver(Protocol):
@@ -69,7 +78,7 @@ class ApprovingGate:
         inner: Gate,
         approver: Approver,
         *,
-        timeout_s: float = 30.0,
+        timeout_s: float | None = None,
         record: ApprovalRecorder | None = None,
         on_answer: Callable[[ApprovalRequest, ApprovalAnswer], None] | None = None,
     ) -> None:
@@ -78,6 +87,16 @@ class ApprovingGate:
         self._timeout = timeout_s
         self._record = record
         self._on_answer = on_answer
+
+    @property
+    def timeout_s(self) -> float:
+        """The explicit timeout, else the policy's ``approval_timeout_s``, else 30 s."""
+        if self._timeout is not None:
+            return self._timeout
+        configured = getattr(self.policy, "approval_timeout_s", None)
+        if isinstance(configured, int | float) and configured > 0:
+            return float(configured)
+        return DEFAULT_TIMEOUT_S
 
     @property
     def policy(self) -> object | None:
@@ -106,7 +125,7 @@ class ApprovingGate:
             action_class=decision.action_class,
             reason=decision.reason,
             summary=label_for(cmd.note, cmd.command, []) or str(cmd.command.type),
-            timeout_s=self._timeout,
+            timeout_s=self.timeout_s,
         )
         asked = time.monotonic_ns() // 1000
         try:
@@ -119,9 +138,24 @@ class ApprovingGate:
             self._on_answer(request, answer)
         verdict = GateVerdict.ALLOW if answer.allow else GateVerdict.DENY
         why = "approved" if answer.allow else "denied"
-        return GateDecision(
-            verdict, f"{why} by {answer.by}: {decision.reason}", decision.action_class
+        detail = f"{answer.detail} ({decision.reason})" if answer.detail else decision.reason
+        return GateDecision(verdict, f"{why} by {answer.by}: {detail}", decision.action_class)
+
+
+class NoTerminalApprover:
+    """Denies every ``ask`` at once because stdin is not a terminal (fail closed, C-8)."""
+
+    def __init__(self, out: TextIO | None = None) -> None:
+        self._out = out or sys.stderr
+
+    async def approve(self, request: ApprovalRequest) -> ApprovalAnswer:
+        """Deny, and say why on stderr."""
+        what = request.action_class or "action"
+        self._out.write(
+            f"\n  approval needed: {what}: {request.summary}\n  denied: {NO_TERMINAL}\n"
         )
+        self._out.flush()
+        return ApprovalAnswer(allow=False, by="unavailable", detail=NO_TERMINAL)
 
 
 class TerminalApprover:
