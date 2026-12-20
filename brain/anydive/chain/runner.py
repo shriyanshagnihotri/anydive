@@ -76,8 +76,17 @@ class Actuator(Protocol):
     async def inspect(self, args: InspectArgs, frame: FrameBody | None = None) -> ReadbackBody: ...
 
     async def act(
-        self, ctype: CommandType, args: dict[str, Any], frame: FrameBody | None, note: str
-    ) -> ResultBody: ...
+        self,
+        ctype: CommandType,
+        args: dict[str, Any],
+        frame: FrameBody | None,
+        note: str,
+        *,
+        secure: bool | None = None,
+    ) -> ResultBody:
+        """Send one command. ``secure`` (text only): whether the field is secure, None when
+        not known; the trace keeps typed text only when it is known not to be (C-7)."""
+        ...
 
     async def wait_frame(self, after: FrameBody | None, within_s: float) -> None: ...
 
@@ -154,10 +163,10 @@ class ChainRunner:
 
     async def run(self, steps: Sequence[Step], io: Actuator, run_id: str = "") -> ChainReport:
         report = ChainReport(steps)
-        for step in steps:
+        for i, step in enumerate(steps):
             t0 = time.monotonic()
             try:
-                note, how = await self._step(step, io)
+                note, how = await self._step(step, io, last=i == len(steps) - 1)
             except _Stop as stop:
                 ms = (time.monotonic() - t0) * 1000
                 report.outcomes.append(StepOutcome(step, False, stop.note, ms=ms))
@@ -170,18 +179,22 @@ class ChainRunner:
 
     # --- one step -----------------------------------------------------------------------------
 
-    async def _step(self, step: Step, io: Actuator) -> tuple[str, str]:
+    async def _step(self, step: Step, io: Actuator, *, last: bool = False) -> tuple[str, str]:
         how = ""
+        secure = False
         if step.action == "press" and not step.target:
             await self._do(io, CommandType.PRESS, {"keys": to_w3c_keys(step.text)}, None, step)
         else:
             frame, target, how = await self._ground(step, io)
             await self._act(step, io, frame, target)
+            secure = "secure" in target.states
         expect = step.expect
-        if expect is None and step.action == "type":
+        # a secure field's value is never read back, so typing into one is not checked by value
+        if expect is None and step.action == "type" and not secure:
             expect = Expect(value=step.text)
         if expect is None:
-            await io.wait_frame(io.latest_frame(), self._t.react_s)
+            if not last:  # after the last step the loop's settle waits for the screen
+                await io.wait_frame(io.latest_frame(), self._t.react_s)
             return "done", how
         return await self._check(step, expect, io), how
 
@@ -273,7 +286,10 @@ class ChainRunner:
         click = {"x": x, "y": y, "button": "left", "count": count}
         await self._do(io, CommandType.CLICK, click, frame, step)
         if step.action == "type":
-            await self._do(io, CommandType.TEXT, {"text": step.text}, None, step)
+            # a DOM-grounded field says whether it is secure; a model-pointed one does not
+            secure = None if target.role == "model" else "secure" in target.states
+            text = {"text": step.text}
+            await self._do(io, CommandType.TEXT, text, None, step, secure=secure)
             if role == "combobox":
                 await self._do(io, CommandType.PRESS, {"keys": ["Enter"]}, None, step)
         elif step.action == "press":
@@ -286,8 +302,14 @@ class ChainRunner:
         args: dict[str, Any],
         frame: FrameBody | None,
         step: Step,
+        *,
+        secure: bool | None = None,
     ) -> None:
-        result = await io.act(ctype, args, frame, step.describe())
+        note = step.describe()
+        if ctype is CommandType.TEXT:
+            result = await io.act(ctype, args, frame, note, secure=secure)
+        else:
+            result = await io.act(ctype, args, frame, note)
         if result.status is not ResultStatus.SUCCEEDED:
             raise _Stop(
                 "action_failed",

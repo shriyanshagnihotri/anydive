@@ -49,4 +49,6 @@ async def test_real_runs_default_to_the_sqlite_store(mock_bin: Path, tmp_path: P
     assert trace.run is not None and str(trace.run.outcome) == "impossible"
     assert show_run("last", tmp_path).run_id == outcome.run_id
     assert "typed-secret-value" not in "\n".join(export_jsonl(outcome.run_id, tmp_path))
-    assert "typed-secret-value" in "\n".join(export_jsonl(outcome.run_id, tmp_path, redact=False))
+    # the store itself never held the typed text: only its length (C-7, A-6.9)
+    raw = "\n".join(export_jsonl(outcome.run_id, tmp_path, redact=False))
+    assert "typed-secret-value" not in raw and "text_length" in raw

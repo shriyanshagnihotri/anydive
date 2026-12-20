@@ -9,7 +9,7 @@ result on Claude's next turn, next to the new screenshot.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -35,6 +35,8 @@ class StepPlanner(ClaudePlanner):
         target: str = "macos",
         checked: bool = False,
         keep_frames: int = 3,
+        system: str | None = None,
+        tools: Sequence[Mapping[str, Any]] | None = None,
         **kw: Any,
     ) -> None:
         super().__init__(
@@ -42,8 +44,10 @@ class StepPlanner(ClaudePlanner):
             model,
             target=target,
             keep_frames=keep_frames,
-            system=system_prompt(target, checked=checked) + STEPS_PROMPT,
-            tools=[*planner_tools(), PLAN_STEPS_TOOL],
+            system=system
+            if system is not None
+            else system_prompt(target, checked=checked) + STEPS_PROMPT,
+            tools=list(tools) if tools is not None else [*planner_tools(), PLAN_STEPS_TOOL],
             **kw,
         )
         self._steps: tuple[str, list[Step]] | None = None

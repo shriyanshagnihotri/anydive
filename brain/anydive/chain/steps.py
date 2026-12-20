@@ -8,6 +8,7 @@ without another Claude call.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal
@@ -159,7 +160,7 @@ step the executor could not run. You alone decide when the task is done (finish)
 
 def parse_steps(tool_input: Mapping[str, Any]) -> list[Step] | str:
     """Steps from a ``plan_steps`` call, or an error message for the model."""
-    raw = tool_input.get("steps")
+    raw = _decoded(tool_input.get("steps"))
     if not isinstance(raw, list) or not raw:
         return "plan_steps needs a non-empty list of steps"
     if len(raw) > MAX_STEPS:
@@ -174,18 +175,24 @@ def parse_steps(tool_input: Mapping[str, Any]) -> list[Step] | str:
 
 
 def _one(item: Any) -> Step | str:
+    item = _decoded(item)
     if not isinstance(item, Mapping):
         return "must be an object"
     action = item.get("action")
     if action not in _ACTIONS:
         return f"action must be one of {sorted(_ACTIONS)}"
-    target = _text(item.get("target"))
-    text = item.get("text")
+    # Fast models name fields loosely (A-6.9): take the obvious aliases, never guess a value.
+    target = _text(_first(item, "target", "label", "name", "control", "element"))
+    near = _text(item.get("near")) or None
+    if not target and near and action in ("click", "type"):
+        target, near = near, None  # the label went into near
+    text = _first(item, "text", "value", "key", "keys")
     text = text if isinstance(text, str) else ""
+    keys = ", ".join(sorted(item)) or "none"
     if action in ("click", "type") and not target:
-        return f"{action} needs the control's label in target"
+        return f"{action} needs the control's label in target (got {keys})"
     if action in ("type", "press") and not text:
-        return f"{action} needs text"
+        return f"{action} needs text (got {keys})"
     expect = _expect(item.get("expect"))
     if isinstance(expect, str):
         return expect
@@ -193,15 +200,19 @@ def _one(item: Any) -> Step | str:
         action=action,
         target=target,
         role=_text(item.get("role")) or None,
-        near=_text(item.get("near")) or None,
+        near=near,
         text=text,
         expect=expect,
     )
 
 
 def _expect(raw: Any) -> Expect | str | None:
-    if raw is None:
+    if raw is None or raw == "":
         return None
+    decoded = _decoded(raw)
+    if isinstance(decoded, str):  # a bare string is the text that must be visible
+        return Expect(text_visible=decoded.strip()) if decoded.strip() else None
+    raw = decoded
     if not isinstance(raw, Mapping):
         return "expect must be an object"
     given = {k: v for k, v in raw.items() if v is not None}
@@ -220,6 +231,24 @@ def _expect(raw: Any) -> Expect | str | None:
         if key == "value":
             return Expect(value=value)
     return f"unknown or empty expect {key!r}"
+
+
+def _decoded(value: Any) -> Any:
+    """``value``, or the JSON it holds when a model sent an object or list as a string."""
+    if isinstance(value, str) and value.strip()[:1] in ("{", "["):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value
+    return value
+
+
+def _first(item: Mapping[str, Any], *keys: str) -> Any:
+    for key in keys:
+        value = item.get(key)
+        if value not in (None, ""):
+            return value
+    return None
 
 
 def _text(value: Any) -> str:

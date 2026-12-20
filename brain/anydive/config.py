@@ -115,6 +115,12 @@ class LoopConfig:
     route_easy: bool = False
     #: Fast model that carries out the steps the planner names (A-6.8). None: off.
     executor_model: ModelRef | None = None
+    #: Fast model that plans first; Claude takes over on doubt (A-6.9). None: off.
+    fast_planner: ModelRef | None = None
+    #: Repair episodes after a ``done`` whose checks did not pass (A-6.9). 0: none.
+    max_repairs: int = 2
+    #: Derive success criteria from the instruction when no assertions are given (A-6.9).
+    derive_checks: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,6 +201,13 @@ def _positive_int(section: Mapping[str, Any], name: str, default: int) -> int:
     return value
 
 
+def _count(section: Mapping[str, Any], name: str, default: int) -> int:
+    value = section.get(name, default)
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise ConfigError(f"{name} must be a whole number of 0 or more, got {value!r}")
+    return value
+
+
 def _bool(section: Mapping[str, Any], name: str, default: bool = False) -> bool:
     value = section.get(name, default)
     if not isinstance(value, bool):
@@ -272,6 +285,9 @@ def load_config(env: Mapping[str, str] | None = None, config_file: Path | None =
             keep_frames=_positive_int(loop_section, "keep_frames", 3),
             route_easy=_bool(loop_section, "route_easy"),
             executor_model=_optional_model(loop_section, "executor_model", available),
+            fast_planner=_optional_model(loop_section, "fast_planner", available),
+            max_repairs=_count(loop_section, "max_repairs", 2),
+            derive_checks=_bool(loop_section, "derive_checks", True),
         ),
     )
     _validate(config)

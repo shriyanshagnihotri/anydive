@@ -115,9 +115,28 @@ async def test_a_frame_from_before_the_change_does_not_end_the_wait() -> None:
     assert client.latest_frame().frame_id == "f3"
 
 
-async def test_the_wait_for_a_post_change_frame_is_bounded() -> None:
+async def test_no_frame_at_all_ends_the_wait_after_settle_s() -> None:
+    # frames come only on change: none for settle_s means the click changed nothing visible
     client = StubClient(captured_at_us=800)
     took = await settle(client, (command("c1", CommandType.CLICK), done("c1", 900)))
+    assert SETTLE_S * 0.9 <= took < SETTLE_S + 0.1
+
+
+async def test_the_wait_for_a_post_change_frame_is_bounded() -> None:
+    client = StubClient(captured_at_us=800)
+    stop = asyncio.Event()
+
+    async def frames() -> None:  # only frames captured before the change keep coming
+        n = 2
+        while not stop.is_set():
+            await asyncio.sleep(SETTLE_S / 2)
+            client.frames.add(frame(f"f{n}", f"h{n}").model_copy(update={"captured_at_us": 850}))
+            n += 1
+
+    feeder = asyncio.create_task(frames())
+    took = await settle(client, (command("c1", CommandType.CLICK), done("c1", 900)))
+    stop.set()
+    await feeder
     assert 3 * SETTLE_S * 0.9 <= took < 3 * SETTLE_S + 0.2
 
 

@@ -82,7 +82,12 @@ def caption_for(command: Command) -> str:
         case CommandType.RELEASE:
             return "Releasing " + _keys([args.get("key", "")])
         case CommandType.TEXT:
-            n = len(str(args.get("text", "")))
+            # Traced rows keep only the length of typed text (C-7, ADR-0019).
+            n = (
+                int(args["text_length"])
+                if "text_length" in args
+                else len(str(args.get("text", "")))
+            )
             return f"Typing {n} character{'s' if n != 1 else ''}"
         case CommandType.LAUNCH:
             if args.get("app"):

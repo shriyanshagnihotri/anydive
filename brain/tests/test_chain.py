@@ -99,6 +99,26 @@ def test_parse_steps_rejects_bad_input(raw: Mapping[str, Any]) -> None:
     assert isinstance(parse_steps(raw), str)
 
 
+def test_parse_steps_takes_json_strings_and_obvious_aliases() -> None:
+    steps = parse_steps(
+        {
+            "steps": json.dumps(
+                [
+                    {"action": "click", "label": "Next", "expect": '{"text_visible": "Step 2"}'},
+                    {"action": "type", "name": "Email", "value": "a@b.test", "expect": ""},
+                    {"action": "press", "key": "Enter", "expect": "Thanks"},
+                ]
+            )
+        }
+    )
+    assert isinstance(steps, list)
+    assert steps[0] == Step("click", "Next", expect=Expect(text_visible="Step 2"))
+    assert steps[1] == Step("type", "Email", text="a@b.test")
+    assert steps[2] == Step("press", text="Enter", expect=Expect(text_visible="Thanks"))
+    error = parse_steps({"steps": [{"action": "click", "where": "x"}]})
+    assert error == "step 1: click needs the control's label in target (got action, where)"
+
+
 def test_plan_steps_tool_schema_names_the_tool() -> None:
     assert PLAN_STEPS_TOOL["name"] == "plan_steps"
     assert PLAN_STEPS_TOOL["input_schema"]["properties"]["steps"]["maxItems"] == MAX_STEPS
@@ -167,6 +187,7 @@ class FakePage:
     ) -> None:
         self.nodes, self.text, self.url = nodes, text, url
         self.acts: list[tuple[CommandType, dict[str, Any]]] = []
+        self.secure: list[bool | None] = []
         self.frame = frame("f1")
         self._on_act, self._fail = on_act, fail or set()
         self._n = 1
@@ -201,9 +222,17 @@ class FakePage:
         )
 
     async def act(
-        self, ctype: CommandType, args: dict[str, Any], frame: FrameBody | None, note: str
+        self,
+        ctype: CommandType,
+        args: dict[str, Any],
+        frame: FrameBody | None,
+        note: str,
+        *,
+        secure: bool | None = None,
     ) -> ResultBody:
         self.acts.append((ctype, args))
+        if ctype is CommandType.TEXT:
+            self.secure.append(secure)
         if ctype in self._fail:
             return ResultBody(
                 id="x",
@@ -260,6 +289,13 @@ async def test_chain_runs_all_steps_and_checks_them() -> None:
     assert page.acts[0] == (CommandType.CLICK, {"x": 110, "y": 25, "button": "left", "count": 1})
     assert page.acts[1] == (CommandType.TEXT, {"text": "Ada"})
     assert "All 2 steps ran" in report.text()
+    assert page.secure == [False]  # a DOM field not marked secure
+
+
+async def test_chain_tells_the_loop_when_it_types_into_a_secure_field() -> None:
+    page = FakePage([node("textbox", "Password", 10, 10, 200, 30, states=("secure",))])
+    report = await ChainRunner(timings=QUICK).run([Step("type", "Password", text="pw")], page)
+    assert report.done == 1 and page.secure == [True]
 
 
 async def test_chain_stops_when_an_expectation_fails() -> None:

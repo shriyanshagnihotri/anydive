@@ -60,6 +60,7 @@ from anydive.loop.client import (
     TakeoverEvent,
     connect_with_retry,
 )
+from anydive.loop.criteria import ClaudeConfirm, CriteriaDeriver
 from anydive.loop.metrics import MetricsRecorder, RunMetrics
 from anydive.loop.narrate import label_for
 from anydive.loop.trace import TraceWriter
@@ -71,6 +72,7 @@ from anydive.proto import (
     FrameBody,
     InspectArgs,
     InstructionSource,
+    ModelRole,
     ReadbackBody,
     ResultBody,
     ResultStatus,
@@ -87,6 +89,8 @@ _VERSION: Final = "0.1.0"
 _MAX_MODEL_ERRORS: Final = 3
 _MAX_IDLE_TURNS: Final = 3
 _STOP_WAIT_S: Final = 30.0
+#: C-7 role of a repair turn (A-6.9); ``planner`` until RFC 0005 adds ``repair`` to ModelRole.
+REPAIR_ROLE: Final = "repair" if "repair" in {r.value for r in ModelRole} else "planner"
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,6 +134,10 @@ class RunOutcome:
     error: str | None = None
     reconnects: int = 0
     takeovers: int = 0
+    #: Success criteria Claude derived because none were supplied (A-6.9).
+    derived: tuple[Assertion, ...] = ()
+    #: Repair episodes after a ``done`` whose checks did not pass (A-6.9).
+    repairs: int = 0
 
     @property
     def success(self) -> bool:
@@ -196,6 +204,10 @@ class AgentLoop:
         route_easy: bool = False,
         chain: ChainRunner | None = None,
         executor_locator: object | None = None,
+        max_repairs: int = 2,
+        deriver: CriteriaDeriver | None = None,
+        confirm: ClaudeConfirm | None = None,
+        score_assertions: Sequence[Assertion] = (),
     ) -> None:
         self.planner = planner
         self.run_id = run_id or uuid.uuid4().hex[:12]
@@ -224,6 +236,17 @@ class AgentLoop:
         self._frames_seen: set[str] = set()
         self._reports_seen = 0
         self._judge_calls = 0
+        self._checks_run = 0
+        self._assertions: tuple[Assertion, ...] = ()
+        #: Checks that passed for a fast planner's done proposal, reused at the end (A-6.9).
+        self._verified: tuple[CheckResult, ...] | None = None
+        self._max_repairs = max_repairs
+        self._repairs = 0
+        self._deriver, self._confirm = deriver, confirm
+        self._derive: asyncio.Task[list[Assertion]] | None = None
+        self._derived: tuple[Assertion, ...] = ()
+        #: Checked at the end only so the trace has rows to score; never seen by the loop.
+        self._score = tuple(score_assertions)
         self._route_easy = route_easy
         self._chain = chain
         self._locator = executor_locator
@@ -261,6 +284,7 @@ class AgentLoop:
         events is a new instruction for this run (ADR-0014).
         """
         self._t0 = time.monotonic_ns()
+        self._assertions = tuple(assertions)
         self._trace.start()
         started_at = datetime.now(UTC).isoformat()
         self._run_row(started_at, None, Outcome.RUNNING)
@@ -269,13 +293,18 @@ class AgentLoop:
         try:
             await self._open()
             await self._new_instruction(instruction, source)
+            if not assertions and self._deriver is not None:
+                # alongside the first planner turn, so it adds nothing to the first action
+                self._derive = asyncio.create_task(self._deriver.derive(instruction))
             if start_url:
                 await self._launch(start_url)
             done = await self._drive()
             if done.outcome is Outcome.SUCCESS:
-                checks = await self._check(assertions)
+                checks = self._verified or await self._check(assertions)
                 if any(c.verdict is CheckVerdict.FAIL for c in checks):
                     done = _Finished(Outcome.FAILURE, "an assertion failed")
+                if self._score:
+                    await self._check(self._score)
         except _Finished as exc:
             done = exc
         except (ExecutorError, OSError) as exc:
@@ -283,6 +312,8 @@ class AgentLoop:
         finally:
             if listener is not None:
                 await _cancel(listener)
+            if self._derive is not None:
+                await _cancel(self._derive)
             await self._close()
         self._run_row(started_at, datetime.now(UTC).isoformat(), done.outcome)
         await self._trace.aclose()
@@ -299,6 +330,8 @@ class AgentLoop:
             error=done.error,
             reconnects=self._reconnects,
             takeovers=self._takeovers,
+            derived=self._derived,
+            repairs=self._repairs,
         )
 
     # --- driving ------------------------------------------------------------------------------
@@ -344,9 +377,17 @@ class AgentLoop:
                 if result.exception() is None and result.result().status is ResultStatus.SUCCEEDED:
                     args = turn.finish.args or {}
                     reason = str(args.get("reason", ""))
-                    if args.get("outcome") == "done":
+                    if args.get("outcome") != "done":
+                        return _Finished(Outcome.IMPOSSIBLE, reason or "impossible")
+                    if self._verified is not None or self._max_repairs == 0:
+                        # verified already, or verify-and-repair is off: the end check decides
                         return _Finished(Outcome.SUCCESS, reason or "done")
-                    return _Finished(Outcome.IMPOSSIBLE, reason or "impossible")
+                    passed, evidence = await self._verify()
+                    if passed is not False:
+                        return _Finished(Outcome.SUCCESS, reason or "done")
+                    self._start_repair(evidence)
+                    errors = idle = 0
+                    continue
             # A turn whose commands were all withdrawn (refused calls) did nothing either (A-6.7).
             idle = idle + 1 if turn.first_ready_ns is None else 0
             if idle >= _MAX_IDLE_TURNS:
@@ -376,11 +417,17 @@ class AgentLoop:
         step = TaskState(task.run_id, task.instruction, task.revision, self.step)
         async for planned in self.planner.plan(obs, step):
             await self._send(client, planned, turn)
+        role = getattr(self.planner, "turn_role", None)
+        if isinstance(role, str):  # which of two planners took the turn (A-6.9)
+            self._role = role
+        if self._repairs and self._role == "planner":
+            self._role = REPAIR_ROLE
         for command, _ in list(turn.announced.values()):
             turn.commands.append((command, await client.withdraw(command)))
         turn.announced.clear()
         await self._collect(client, turn)
         await self._run_steps(client, turn, task)
+        await self._check_done()
         if turn.commands and turn.finish is None:
             await self._settle(client, turn)
         self._previous = (turn, self._role, task.revision)
@@ -404,6 +451,88 @@ class AgentLoop:
             self._record_side_calls(self._locator, "actor", "x")
         if callable(done):
             done(report)
+
+    async def _check_done(self) -> None:
+        """Verify a fast planner's ``done`` proposal (A-6.9).
+
+        Passed: the planner finishes next turn and the run reuses these checks. Not passed:
+        Claude makes a repair. Nothing to check: the planner asks Claude to confirm.
+        """
+        take = getattr(self.planner, "take_done", None)
+        reason = take() if callable(take) else None
+        if reason is None:
+            return
+        report = self.planner.done_checked  # type: ignore[attr-defined]
+        passed, evidence = await self._verify()
+        if passed is None:
+            report(None, "")
+        elif passed:
+            report(True, "")
+        else:
+            self._start_repair(evidence)
+
+    async def _verify(self) -> tuple[bool | None, str]:
+        """Check a declared ``done``: True passed, False not passed, None nothing to check.
+
+        Supplied assertions must all pass. Derived criteria are guesses: one that does not pass
+        (after the oracle's judge) goes to one Claude confirm against the instruction, which
+        also answers when there are no criteria at all.
+        """
+        if self._assertions:
+            checks = await self._check(self._assertions)
+            if all(c.verdict is CheckVerdict.PASS for c in checks):
+                self._verified = checks
+                return True, ""
+            return False, _failing(self._assertions, checks)
+        evidence = ""
+        criteria = await self._criteria()
+        if criteria:
+            checks = await self._check(criteria, derived=True)
+            if all(c.verdict is CheckVerdict.PASS for c in checks):
+                self._verified = checks
+                return True, ""
+            evidence = _failing(criteria, checks)
+        if self._confirm is None:
+            return (False, evidence) if criteria else (None, "")
+        assert self._task is not None
+        frame = self._require_client().latest_frame()
+        lines = [evidence] if evidence else []
+        done, why = await self._confirm.confirm(self._task.instruction, frame, lines)
+        self._record_side_calls(self._confirm, "judge", "c")
+        if done:
+            self._verified = ()
+            return True, ""
+        return False, "; ".join(p for p in (evidence, f"review: {why}" if why else "") if p)
+
+    async def _criteria(self) -> tuple[Assertion, ...]:
+        """The derived criteria, once their call has finished (started at run start)."""
+        task, self._derive = self._derive, None
+        if task is not None:
+            try:
+                self._derived = tuple(await task)
+            except Exception as exc:  # no criteria: the Claude confirm still answers
+                log.warning("deriving criteria failed: %s", exc)
+            self._record_side_calls(self._deriver, "judge", "d")
+        return self._derived
+
+    def _start_repair(self, evidence: str) -> None:
+        """Hand a ``done`` whose checks did not pass to Claude for a repair, or end the run."""
+        if self._repairs >= self._max_repairs:
+            raise _Finished(
+                Outcome.FAILURE, f"verification failed after {self._repairs} repairs", evidence
+            )
+        self._repairs += 1
+        note = (
+            "The task is not finished yet: the checks of the end state did not pass "
+            f"({evidence or 'no detail'}). Look at the screen, fix what is missing, then "
+            "finish again."
+        )
+        self._trace.event(self._now_us(), "error", source="verify", detail=note[:500])
+        repair = getattr(self.planner, "repair", None)
+        if callable(repair):
+            repair(note)
+        else:
+            self._note = note
 
     def _hints(self, task: TaskState) -> dict[str, str]:
         """Router hints for the next planning step (A-6.7); none unless ``route_easy``.
@@ -442,7 +571,8 @@ class AgentLoop:
         After any command that did not succeed (a takeover or stop may still be arriving), wait
         up to ``settle_s`` for a newer frame, as before. Otherwise wait for a frame captured
         after the last change, up to ``3 * settle_s`` (A-6.8): planning on an older frame gets
-        the next click rejected as ``stale_frame``.
+        the next click rejected as ``stale_frame``. When no frame at all comes for ``settle_s``,
+        the screen did not change and the wait ends (A-6.9).
         """
         latest = client.latest_frame()
         if any(
@@ -470,9 +600,14 @@ class AgentLoop:
             left = deadline - time.monotonic()
             if left <= 0:
                 return
-            await client.frames.wait_newer(
+            newer = await client.frames.wait_newer(
                 latest.frame_id if latest else None, min(left, self._t.settle_s)
             )
+            if newer is None:
+                # The executor sends a frame only when the screen changes: none for settle_s
+                # means the action changed nothing visible, and the newest frame is current
+                # (A-6.9; waiting out 3 * settle_s here cost about 0.8 s per such turn).
+                return
             latest = client.latest_frame()
 
     async def _send(
@@ -480,7 +615,11 @@ class AgentLoop:
         client: ExecutorClient,
         planned: PlannedCommand,
         turn: _Turn,
+        *,
+        secure: bool | None = None,
     ) -> None:
+        """Send one planned command. ``secure``: whether a text command types into a secure
+        field (None: not known); it decides what the trace keeps of the text."""
         announced = turn.announced
         command = planned.command
         self._types[command.id] = command.type
@@ -499,6 +638,8 @@ class AgentLoop:
             turn.commands.append((command, await client.withdraw(command)))
             return
         future = await client.submit(command)
+        if command.type is not CommandType.STOP:
+            self._verified = None  # the screen may change after the checks passed
         await self._narrate(client, planned, turn)
         now_ns = time.monotonic_ns()
         turn.first_ready_ns = turn.first_ready_ns or now_ns
@@ -514,7 +655,7 @@ class AgentLoop:
                 "revision": command.revision,
                 "based_on_frame": command.based_on_frame,
                 "type": str(command.type),
-                "args_json": json.dumps(command.args or {}),
+                "args_json": json.dumps(_trace_args(command, secure)),
                 "announced_us": pre[1] if pre else None,
                 "ready_us": self._ns_to_us(now_ns),
             },
@@ -767,21 +908,25 @@ class AgentLoop:
         latest = client.latest_frame()
         await client.frames.wait_newer(latest.frame_id if latest else None, self._t.settle_s)
 
-    async def _check(self, assertions: Sequence[Assertion]) -> tuple[CheckResult, ...]:
+    async def _check(
+        self, assertions: Sequence[Assertion], *, derived: bool = False
+    ) -> tuple[CheckResult, ...]:
         client = self._require_client()
         out: list[CheckResult] = []
-        for i, assertion in enumerate(assertions):
+        for assertion in assertions:
             started = self._now_us()
             try:
                 check = await self._oracle.check(assertion, client)
             except ExecutorError as exc:
                 check = CheckResult(CheckVerdict.UNKNOWN, f"check failed: {exc}")
             out.append(check)
+            self._checks_run += 1
             self._record_judge_calls()
             self._trace.emit(
                 TraceKind.CHECK,
                 {
-                    "check_id": f"{self.run_id}-k{i + 1}",
+                    # derived criteria end in "d" (A-6.9)
+                    "check_id": f"{self.run_id}-k{self._checks_run}{'d' if derived else ''}",
                     "assertion_json": json.dumps(
                         {"kind": assertion.kind, **dict(assertion.params)}, sort_keys=True
                     ),
@@ -955,7 +1100,13 @@ class _LoopActuator:
         return await self._client.inspect(args, frame.frame_id if frame is not None else None)
 
     async def act(
-        self, ctype: CommandType, args: dict[str, Any], frame: FrameBody | None, note: str
+        self,
+        ctype: CommandType,
+        args: dict[str, Any],
+        frame: FrameBody | None,
+        note: str,
+        *,
+        secure: bool | None = None,
     ) -> ResultBody:
         client = self._client
         cid = client.new_id("x")
@@ -971,9 +1122,29 @@ class _LoopActuator:
             args=args,
         )
         planned = PlannedCommand(command, call_id="plan_steps", rationale="plan_steps", note=note)
-        await self._loop._send(client, planned, self._turn)
+        await self._loop._send(client, planned, self._turn, secure=secure)
         future = self._turn.commands[-1][1]
         return await asyncio.wait_for(asyncio.shield(future), self._loop._t.result_s)
 
     async def wait_frame(self, after: FrameBody | None, within_s: float) -> None:
         await self._client.frames.wait_newer(after.frame_id if after else None, within_s)
+
+
+def _failing(assertions: Sequence[Assertion], checks: Sequence[CheckResult]) -> str:
+    """The checks that did not pass, as evidence for a repair."""
+    return "; ".join(
+        f"{a.kind} {json.dumps(dict(a.params), sort_keys=True)} {c.verdict}"
+        + (f" ({c.detail})" if c.detail else "")
+        for a, c in zip(assertions, checks, strict=True)
+        if c.verdict is not CheckVerdict.PASS
+    )
+
+
+def _trace_args(command: Command, secure: bool | None) -> dict[str, Any]:
+    """The C-2 args as the trace keeps them (C-7): text typed into a field is stored as
+    ``{"text_length": n}`` unless the field is known not to be secure. Claude's own typing
+    goes to whatever has focus, which the loop cannot see, so it is stored as a length too."""
+    args = dict(command.args or {})
+    if command.type is CommandType.TEXT and secure is not False:
+        return {"text_length": len(str(args.get("text", "")))}
+    return args

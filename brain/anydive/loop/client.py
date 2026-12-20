@@ -172,6 +172,10 @@ class ExecutorClient:
         self._launches: set[str] = set()
         self._readbacks: dict[str, asyncio.Future[ReadbackBody]] = {}
         self._approvals: dict[str, asyncio.Future[ApprovalReplyBody]] = {}
+        #: Announced commands not yet readied or withdrawn, and results that arrived for them
+        #: meanwhile (skipped after a batch halt): one result per command (A-6.9).
+        self._announced: set[str] = set()
+        self._early: dict[str, ResultBody] = {}
         self._closed = asyncio.Event()
         self._ids = itertools.count(1)
         #: The highest revision this client has declared (instruction, resume or command).
@@ -297,12 +301,19 @@ class ExecutorClient:
     async def announce(self, command: Command) -> None:
         """Send a command with ``state: announced`` to reserve its place in the queue."""
         self._future(self._results, command.id)
+        self._announced.add(command.id)
         await self._send(
             MessageType.COMMAND, command.model_copy(update={"state": CommandState.ANNOUNCED})
         )
 
     async def submit(self, command: Command) -> asyncio.Future[ResultBody]:
-        """Send a command as ready and return the future of its result."""
+        """Send a command as ready and return the future of its result.
+
+        An announced command the executor already answered (skipped after its batch halted) is
+        not sent again: its future holds that result.
+        """
+        if (early := self._answered(command.id)) is not None:
+            return early
         fut = self._future(self._results, command.id)
         self.revision = max(self.revision, command.revision)
         if command.type is CommandType.INSPECT:
@@ -315,7 +326,10 @@ class ExecutorClient:
         return fut
 
     async def withdraw(self, command: Command) -> asyncio.Future[ResultBody]:
-        """Drop an announced command (RFC 0001). It is rejected with ``withdrawn``."""
+        """Drop an announced command (RFC 0001). It is rejected with ``withdrawn``, unless the
+        executor already answered it (see :meth:`submit`)."""
+        if (early := self._answered(command.id)) is not None:
+            return early
         fut = self._future(self._results, command.id)
         await self._send(
             MessageType.COMMAND,
@@ -347,6 +361,15 @@ class ExecutorClient:
         )
         await self._send(MessageType.APPROVAL_REQUEST, body)
         return await fut
+
+    def _answered(self, command_id: str) -> asyncio.Future[ResultBody] | None:
+        self._announced.discard(command_id)
+        body = self._early.pop(command_id, None)
+        if body is None:
+            return None
+        fut: asyncio.Future[ResultBody] = asyncio.get_running_loop().create_future()
+        fut.set_result(body)
+        return fut
 
     def _future[T](self, table: dict[str, asyncio.Future[T]], key: str) -> asyncio.Future[T]:
         if self.closed:
@@ -420,6 +443,8 @@ class ExecutorClient:
                     # The launch replaced the screen: frames from before it are not evidence
                     # of the new page (the executor sends one captured after it first).
                     self.frames.set_floor(body.finished_us)
+            if body.id in self._announced:
+                self._early[body.id] = body
             _resolve(self._results.pop(body.id, None), body)
             readback = self._readbacks.get(body.id)
             if readback is not None and not readback.done():

@@ -62,6 +62,8 @@ async def session(url: str) -> AsyncIterator[ExecutorClient]:
 async def seeded_run(url: str, tmp_path: Path, assertions: list[Assertion], **kw: Any) -> Any:
     """run_task with a planner that declares success at once, and the default oracle."""
     trace = tmp_path / "trace.jsonl"
+    # this planner cannot repair, so verify-and-repair (A-6.9) is off: the end check decides
+    (tmp_path / "anydive.toml").write_text("[loop]\nmax_repairs = 0\n")
     outcome = await asyncio.wait_for(
         run_task(
             "Place the order",

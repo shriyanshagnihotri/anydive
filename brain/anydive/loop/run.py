@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import uuid
 from collections.abc import Sequence
 from pathlib import Path
@@ -24,8 +25,10 @@ from anydive.interfaces import (
 from anydive.judge import is_decisions_model, make_judge
 from anydive.loop.agent import AgentLoop, Budgets, LoopTimings, RunOutcome
 from anydive.loop.client import ExecutorClient, ReconnectPolicy
+from anydive.loop.criteria import ClaudeConfirm, CriteriaDeriver
 from anydive.planner.anthropic import AnthropicProvider
 from anydive.planner.claude import ClaudePlanner
+from anydive.planner.fastfirst import FastFirstPlanner, FastPlanner
 from anydive.planner.routed import make_routed_planner
 from anydive.planner.select import make_planner
 from anydive.planner.steps import StepPlanner
@@ -71,6 +74,7 @@ async def run_task(
     voice: VoiceFront | None = None,
     instruction_source: InstructionSource = InstructionSource.API,
     recorder: FrameRecorder | None = None,
+    check_provider: Provider | None = None,
 ) -> RunOutcome:
     """Run one task against an executor and return how it ended.
 
@@ -92,12 +96,23 @@ async def run_task(
     source of ``instruction`` (ADR-0014). With a ``judge`` (given, or built when the ``judge``
     role names a Decisions API model such as ``openrouter:typesafe/jev-1.16``), the default
     oracle asks it about screen checks the readback leaves ``unknown`` (A-6.4).
+
+    A ``done`` is verified before the run succeeds, with up to ``[loop] max_repairs`` repairs
+    by Claude (A-6.9). Without ``assertions``, Claude derives success criteria at run start
+    and confirms a ``done`` they cannot settle; those calls go to ``check_provider``, which
+    defaults to the Claude provider built here (none when the caller passes ``provider``).
+    ``ANYDIVE_HIDE_ASSERTIONS=1`` (bench) keeps ``assertions`` from the loop and only checks
+    them at the end, for scoring.
     """
     cfg = config or load_config()
+    score: Sequence[Assertion] = ()
+    if os.environ.get("ANYDIVE_HIDE_ASSERTIONS") == "1":
+        assertions, score = (), assertions
     planner_ref = ModelRef.parse(model or str(cfg.models.get("planner") or DEFAULT_PLANNER))
     if provider is None:
         if planner_ref.provider == "anthropic":
             provider = AnthropicProvider(cfg.anthropic_api_key)
+            check_provider = check_provider or provider
         else:  # OpenRouter / OpenAI chat models (A-6)
             provider = make_provider(planner_ref, cfg)
     limits = budgets or Budgets()
@@ -134,15 +149,17 @@ async def run_task(
     # Claude names steps, a fast executor model carries them out (A-6.8).
     chain: ChainRunner | None = None
     locator: ModelLocator | None = None
-    exec_ref = cfg.loop.executor_model
+    fast_ref = cfg.loop.fast_planner
+    exec_ref = cfg.loop.executor_model or fast_ref
     if exec_ref is not None and planner_ref.provider == "anthropic":
-        planner = StepPlanner(
+        strong = StepPlanner(
             provider,
             planner_ref.model,
             target=target,
             checked=bool(assertions),
             keep_frames=cfg.loop.keep_frames,
         )
+        planner = strong
         info = registry.get(exec_ref)
         locator = ModelLocator(
             make_provider(exec_ref, cfg),
@@ -151,6 +168,20 @@ async def run_task(
             provider_name=exec_ref.provider,
         )
         chain = ChainRunner(locator)
+        # A fast model plans first, Claude takes over on doubt (A-6.9).
+        if fast_ref is not None:
+            fast_info = registry.get(fast_ref)
+            planner = FastFirstPlanner(
+                FastPlanner(
+                    make_provider(fast_ref, cfg),
+                    fast_ref.model,
+                    target=target,
+                    coords=fast_info.coords if fast_info is not None else "pixels",
+                    provider_name=fast_ref.provider,
+                ),
+                strong,
+                return_after_clean=os.environ.get("ANYDIVE_FAST_RETURN", "1") != "0",
+            )
     # Easy steps on another provider's model need a planner that holds both (A-6.7).
     easy_ref = cfg.models.get("easy")
     routed = False
@@ -168,6 +199,11 @@ async def run_task(
         store = sink = SqliteTraceSink.for_run(cfg.runs_dir, run_id, record=cfg.record)
     elif recorder is None and isinstance(sink, SqliteTraceSink):
         recorder = sink.recorder
+    deriver = confirm = None
+    if check_provider is not None and planner_ref.provider == "anthropic":
+        if cfg.loop.derive_checks and not assertions:
+            deriver = CriteriaDeriver(check_provider, planner_ref.model, "anthropic")
+        confirm = ClaudeConfirm(check_provider, planner_ref.model, "anthropic")
     loop = AgentLoop(
         planner,
         make_client,
@@ -186,6 +222,10 @@ async def run_task(
         reconnect=reconnect,
         interactive=interactive,
         voice=voice,
+        max_repairs=cfg.loop.max_repairs,
+        deriver=deriver,
+        confirm=confirm,
+        score_assertions=score,
     )
     try:
         return await loop.run(

@@ -149,6 +149,33 @@ async def test_session_runs_commands_and_inspect(mock_bin: Path, tmp_path: Path)
         assert client.closed
 
 
+async def test_announced_command_skipped_by_a_halt_is_not_sent_again(
+    mock_bin: Path, tmp_path: Path
+) -> None:
+    """A-6.9: after a batch halts, readying an announced command returns its skipped result
+    instead of sending it again (which the executor rejects as duplicate_id)."""
+    async with mock_executor(mock_bin, tmp_path) as url:
+        client = ExecutorClient(url, CAPTURE)
+        await client.connect()
+        stale = cmd("h1", CommandType.CLICK, {"x": 5, "y": 5}, batch="bh", based_on_frame="nope")
+        later = cmd("h2", CommandType.WAIT, {"ms": 0}, batch="bh")
+        dropped = cmd("h3", CommandType.WAIT, {"ms": 0}, batch="bh")
+        await client.announce(stale)
+        await client.announce(later)
+        await client.announce(dropped)
+        first = await asyncio.wait_for(await client.submit(stale), 2)
+        assert first.error_code is ResultErrorCode.STALE_FRAME
+        for _ in range(100):  # the skip for the announced command follows the rejection
+            if {"h2", "h3"} <= client._early.keys():
+                break
+            await asyncio.sleep(0.01)
+        second = await asyncio.wait_for(await client.submit(later), 2)
+        assert second.error_code is ResultErrorCode.BATCH_HALTED
+        gone = await asyncio.wait_for(await client.withdraw(dropped), 2)
+        assert gone.error_code is ResultErrorCode.BATCH_HALTED
+        await client.close()
+
+
 async def test_takeover_is_reported_and_resume_lifts_it(mock_bin: Path, tmp_path: Path) -> None:
     script = {"triggers": [{"on": {"command": "w1"}, "do": [{"op": "takeover", "kind": "mouse"}]}]}
     async with mock_executor(mock_bin, tmp_path, script) as url:
