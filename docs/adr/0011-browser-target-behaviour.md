@@ -1,4 +1,4 @@
-# ADR-0009: Browser target geometry, capture and page-initiated behaviour
+# ADR-0011: Browser target geometry, capture and page-initiated behaviour
 
 - Status: accepted
 - Date: 2026-12-20

@@ -6,7 +6,7 @@
 // the same numbers (D-7). Capture polls screenshots of that tab; input uses
 // DevTools input events; readback serves dom, text, accessibility and still.
 //
-// Defined behaviour for things a page can do on its own (ADR-0006):
+// Defined behaviour for things a page can do on its own (ADR-0011):
 //   - JavaScript dialogs: alert and beforeunload are accepted, confirm and
 //     prompt are dismissed. The dialog is noted in the command's result detail.
 //   - Downloads are denied unless the download-dir option is set.

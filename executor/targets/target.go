@@ -149,7 +149,7 @@ type ApprovalCard struct {
 	Deadline  time.Time
 }
 
-// Optional interfaces (ADR-0006). The core checks for each with a type
+// Optional interfaces (ADR-0007). The core checks for each with a type
 // assertion; a target that does not implement one gets the behaviour
 // described on it. None of them changes Target itself.
 

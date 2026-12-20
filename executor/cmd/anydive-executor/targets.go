@@ -1,6 +1,6 @@
 package main
 
-// Target registrations (C-4, ADR-0006). Each target package registers itself
+// Target registrations (C-4, ADR-0007). Each target package registers itself
 // by name in an init function with targets.Register; importing it here for
 // its side effect makes it available as --target <name>.
 //

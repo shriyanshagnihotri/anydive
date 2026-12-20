@@ -1,7 +1,7 @@
 # Browser target (A-4)
 
 C-4 target that drives Chromium over the DevTools protocol. Design and defined behaviour:
-[ADR-0009](../../../docs/adr/0009-browser-target-behaviour.md).
+[ADR-0011](../../../docs/adr/0011-browser-target-behaviour.md).
 
 ## Run
 
