@@ -1,0 +1,67 @@
+name: browser-form-fill
+description: A-4 acceptance over the wire. Fill and submit bench/fixtures/web/form.html with keyboard commands through the executor, then read the confirmation back (dom and text).
+covers: []
+ready:
+  hard_rules:
+    allow: {domains: [127.0.0.1]}
+steps:
+  - command: {id: l1, batch: b1, type: launch, args: {url: "http://127.0.0.1:8765/form.html"}}
+  - command: {id: w1, batch: b1, type: wait, args: {ms: 800}}
+  - results:
+      - {id: l1, status: succeeded}
+      - {id: w1, status: succeeded}
+  - command: {id: k01, batch: b2, type: press, args: {keys: [Tab]}}
+  - command: {id: k02, batch: b2, type: text, args: {text: "Ada Lovelace"}}
+  - command: {id: k03, batch: b2, type: press, args: {keys: [Tab]}}
+  - command: {id: k04, batch: b2, type: text, args: {text: "ada@example.test"}}
+  - command: {id: k05, batch: b2, type: press, args: {keys: [Tab]}}
+  - command: {id: k06, batch: b2, type: text, args: {text: "never-read-back-pw"}}
+  - command: {id: k07, batch: b2, type: press, args: {keys: [Tab]}}
+  - command: {id: k08, batch: b2, type: text, args: {text: "p"}}
+  - command: {id: k09, batch: b2, type: press, args: {keys: [Tab]}}
+  - command: {id: k10, batch: b2, type: press, args: {keys: [End]}}
+  - command: {id: k11, batch: b2, type: press, args: {keys: [Backspace]}}
+  - command: {id: k12, batch: b2, type: text, args: {text: "2"}}
+  - command: {id: k13, batch: b2, type: press, args: {keys: [Tab]}}
+  - command: {id: k14, batch: b2, type: press, args: {keys: [ArrowRight]}}
+  - command: {id: k15, batch: b2, type: press, args: {keys: [Tab]}}
+  - command: {id: k16, batch: b2, type: text, args: {text: "Ring after six"}}
+  - command: {id: k17, batch: b2, type: press, args: {keys: [Tab]}}
+  - command: {id: k18, batch: b2, type: press, args: {keys: [" "]}}
+  - command: {id: k19, batch: b2, type: press, args: {keys: [Tab]}}
+  - command: {id: k20, batch: b2, type: press, args: {keys: [" "]}}
+  - command: {id: k21, batch: b2, type: press, args: {keys: [Tab]}}
+  - command: {id: k22, batch: b2, type: press, args: {keys: [Enter]}}
+  - command: {id: k23, batch: b2, type: wait, args: {ms: 300}}
+  - results:
+      - {id: k01, status: succeeded}
+      - {id: k02, status: succeeded}
+      - {id: k03, status: succeeded}
+      - {id: k04, status: succeeded}
+      - {id: k05, status: succeeded}
+      - {id: k06, status: succeeded}
+      - {id: k07, status: succeeded}
+      - {id: k08, status: succeeded}
+      - {id: k09, status: succeeded}
+      - {id: k10, status: succeeded}
+      - {id: k11, status: succeeded}
+      - {id: k12, status: succeeded}
+      - {id: k13, status: succeeded}
+      - {id: k14, status: succeeded}
+      - {id: k15, status: succeeded}
+      - {id: k16, status: succeeded}
+      - {id: k17, status: succeeded}
+      - {id: k18, status: succeeded}
+      - {id: k19, status: succeeded}
+      - {id: k20, status: succeeded}
+      - {id: k21, status: succeeded}
+      - {id: k22, status: succeeded}
+      - {id: k23, status: succeeded}
+  - command: {id: i1, batch: b3, type: inspect, args: {kind: text, query: {text: "order confirmed"}}}
+  - expect: {type: readback, body: {id: i1, kind: text, payload: {text: "Order confirmed"}}}
+  - results:
+      - {id: i1, status: succeeded}
+  - command: {id: i2, batch: b4, type: inspect, args: {kind: dom, query: {selector: "#confirmation"}}}
+  - expect: {type: readback, body: {id: i2, kind: dom}}
+  - results:
+      - {id: i2, status: succeeded}

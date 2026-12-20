@@ -231,22 +231,43 @@ func (t *Target) Close() error {
 	return nil
 }
 
-// navigate opens url in the display tab and returns the browser's navigation
-// error text, if any. A failed load (for example an unknown host) still shows
-// Chromium's error page in the tab; it is reported in the detail, not as a
-// command failure, because the input was delivered (C-3).
+// loadWait bounds how long launch waits for the page's load event. A page
+// that loads longer still counts as launched (detail says so).
+const loadWait = 10 * time.Second
+
+// navigate opens url in the display tab, waits for its load event (bounded by
+// loadWait), and returns the browser's navigation error text, if any. A failed
+// load (for example an unknown host) still shows Chromium's error page in the
+// tab; it is reported in the detail, not as a command failure, because the
+// input was delivered (C-3).
 func (t *Target) navigate(ctx context.Context, url string) (string, error) {
+	lctx, cancel := context.WithTimeout(ctx, loadWait)
+	defer cancel()
+	// Subscribe before navigating so the load event cannot be missed.
+	loads := cdp.Events(lctx, t.tab, page.LoadEventFired)
 	res, err := cdp.Call(ctx, t.tab, page.Navigate, page.NavigateParams{URL: url})
 	if err != nil {
 		return "", fmt.Errorf("browser: navigate: %w", err)
 	}
-	if res.ErrorText != "" {
-		return "navigation error: " + res.ErrorText, nil
-	}
-	if res.IsDownload {
+	var detail string
+	switch {
+	case res.IsDownload:
 		return "navigation started a download", nil
+	case res.ErrorText != "":
+		detail = "navigation error: " + res.ErrorText
+	case res.LoaderID == "":
+		return "", nil // same-document navigation: no load event follows
 	}
-	return "", nil
+	for _, err := range loads {
+		if err != nil {
+			if ctx.Err() != nil {
+				return "", ctx.Err()
+			}
+			return joinDetail(detail, "page still loading"), nil
+		}
+		break
+	}
+	return detail, nil
 }
 
 // checkURL allows only web URLs (and file URLs when allowFile). Domain

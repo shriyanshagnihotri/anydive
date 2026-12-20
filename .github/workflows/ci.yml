@@ -134,6 +134,21 @@ jobs:
         run: |
           docker build -f docker/executor-browser/Dockerfile -t anydive-executor-browser .
           docker run --rm anydive-executor-browser --list-targets | grep -x browser
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: brain/uv.lock
+      - run: cd brain && uv sync --frozen
+      - name: Conformance kit (portable scenarios) on --target browser
+        run: |
+          (cd executor && go build -o ../bin/anydive-executor ./cmd/anydive-executor)
+          bin/anydive-executor --target browser --target-opt chrome=google-chrome --target-opt no-sandbox=true \
+            --addr 127.0.0.1:7878 --quiet &
+          for _ in $(seq 1 100); do (echo >/dev/tcp/127.0.0.1/7878) 2>/dev/null && break; sleep 0.1; done
+          tests/conformance/run.sh --executor-url ws://127.0.0.1:7878/v0/session
+          kill %1
+      - name: Form fill over the wire with dom readback (A-4 acceptance)
+        run: executor/targets/browser/testdata/e2e/run.sh bin/anydive-executor --target-opt chrome=google-chrome --target-opt no-sandbox=true
 
   hygiene:
     runs-on: ubuntu-latest

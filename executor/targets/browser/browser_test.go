@@ -16,6 +16,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/cdproto/browser"
+	"github.com/chromedp/cdproto/cdp"
+
 	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
 	"github.com/shriyanshagnihotri/anydive/executor/targets"
 )
@@ -130,25 +133,25 @@ func eventually(t *testing.T, what string, f func() bool) {
 	t.Fatalf("timed out waiting for %s", what)
 }
 
-func clickNode(t *testing.T, tg *Target, selector string) {
+func clickNode(t *testing.T, tg *Target, selector string) targets.Outcome {
 	t.Helper()
 	n := node(t, tg, selector)
 	if n.Bounds == nil {
 		t.Fatalf("%s has no bounds", selector)
 	}
 	b := n.Bounds
-	do(t, tg, proto.CommandTypeClick, &proto.ClickArgs{X: b.X + b.Width/2, Y: b.Y + b.Height/2})
+	return do(t, tg, proto.CommandTypeClick, &proto.ClickArgs{X: b.X + b.Width/2, Y: b.Y + b.Height/2})
 }
 
-func launch(t *testing.T, tg *Target, url string) {
+// launch opens url and waits until selector is in the dom readback.
+func launch(t *testing.T, tg *Target, url, selector string) targets.Outcome {
 	t.Helper()
-	do(t, tg, proto.CommandTypeLaunch, &proto.LaunchArgs{URL: &url})
-	eventually(t, "page "+url, func() bool {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		rb, err := tg.Inspect(ctx, targets.InspectRequest{Kind: proto.InspectKindDom})
-		return err == nil && len(rb.Payload.(*proto.TreePayload).Nodes) > 0
-	})
+	out := do(t, tg, proto.CommandTypeLaunch, &proto.LaunchArgs{URL: &url})
+	// launch returns after the load event; the selector proves the right page.
+	if got := inspect(t, tg, proto.InspectKindDom, sel(selector)).Payload.(*proto.TreePayload).Nodes; len(got) == 0 {
+		t.Fatalf("after launch of %s: no %s (detail %q)", url, selector, out.Detail)
+	}
+	return out
 }
 
 func payloadJSON(t *testing.T, rb targets.Readback) string {
@@ -169,7 +172,7 @@ func TestDescribeAndCapture(t *testing.T) {
 	if caps.Target != "browser" || len(caps.Displays) != 1 || caps.Displays[0].Width != 1280 || caps.Displays[0].Scale != 1 || len(caps.Commands) != 12 || len(caps.InspectKinds) != 4 {
 		t.Fatalf("caps: %+v", caps)
 	}
-	launch(t, tg, base+"/fixtures/table.html")
+	launch(t, tg, base+"/fixtures/table.html", "#next")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	frames, err := tg.StartCapture(ctx, targets.CaptureOptions{MaxFPS: 10})
@@ -199,7 +202,7 @@ func TestDescribeAndCapture(t *testing.T) {
 // with input commands only, then read the confirmation through dom readback.
 func TestFormFill(t *testing.T) {
 	tg, base := startTarget(t)
-	launch(t, tg, base+"/fixtures/form.html")
+	launch(t, tg, base+"/fixtures/form.html", "#submit")
 
 	clickNode(t, tg, "#name")
 	do(t, tg, proto.CommandTypeText, &proto.TextArgs{Text: "Ada Lovelace"})
@@ -276,7 +279,7 @@ func TestFormFill(t *testing.T) {
 
 func TestTableAndDelayed(t *testing.T) {
 	tg, base := startTarget(t)
-	launch(t, tg, base+"/fixtures/table.html")
+	launch(t, tg, base+"/fixtures/table.html", "#next")
 	clickNode(t, tg, "#next")
 	clickNode(t, tg, "#next")
 	if n := node(t, tg, "#page-indicator"); n.Name == nil || *n.Name != "Page 3 of 3" {
@@ -296,7 +299,7 @@ func TestTableAndDelayed(t *testing.T) {
 		t.Fatalf("truncation: %v %v", rb.Truncated, err)
 	}
 
-	launch(t, tg, base+"/fixtures/delayed.html?delay=300&banner=0")
+	launch(t, tg, base+"/fixtures/delayed.html?delay=300&banner=0", "#load")
 	clickNode(t, tg, "#load")
 	eventually(t, "results", func() bool {
 		rb, err := tg.Inspect(ctx, targets.InspectRequest{Kind: proto.InspectKindDom, Query: sel("#status")})
@@ -311,7 +314,7 @@ func TestTableAndDelayed(t *testing.T) {
 
 func TestScrollStillKeys(t *testing.T) {
 	tg, base := startTarget(t)
-	launch(t, tg, base+"/keys.html")
+	launch(t, tg, base+"/keys.html", "#k")
 	clickNode(t, tg, "#k")
 	out := do(t, tg, proto.CommandTypeHold, &proto.HoldArgs{Key: "shift"})
 	if len(out.HeldKeys) != 1 || out.HeldKeys[0] != "shift" {
@@ -354,6 +357,16 @@ func TestScrollStillKeys(t *testing.T) {
 	}
 
 	ctx := context.Background()
+	// A refused connection shows Chromium's error page: launch succeeds quickly
+	// with the error in the detail (loopback only, no DNS).
+	refused := "http://127.0.0.1:1/"
+	start := time.Now()
+	if d := do(t, tg, proto.CommandTypeLaunch, &proto.LaunchArgs{URL: &refused}).Detail; !strings.Contains(d, "navigation error") {
+		t.Fatalf("refused launch detail %q", d)
+	}
+	if el := time.Since(start); el > 3*time.Second {
+		t.Fatalf("launch of a refused URL took %v", el)
+	}
 	bad := "javascript:alert(1)"
 	if _, err := tg.Do(ctx, targets.Command{Type: proto.CommandTypeLaunch, Args: &proto.LaunchArgs{URL: &bad}}); targets.CodeOf(err) != proto.ResultErrorCodeTargetError {
 		t.Fatalf("javascript: URL: %v", err)
@@ -377,34 +390,58 @@ func TestScrollStillKeys(t *testing.T) {
 
 func TestDialogsPopupsDownloads(t *testing.T) {
 	tg, base := startTarget(t)
-	launch(t, tg, base+"/dialog.html")
+	launch(t, tg, base+"/dialog.html", "#tell")
 	n := node(t, tg, "#ask")
 	out := do(t, tg, proto.CommandTypeClick, &proto.ClickArgs{X: n.Bounds.X + 10, Y: n.Bounds.Y + 10})
 	eventually(t, "confirm dismissed", func() bool {
 		return bodyData(t, tg, "answer") == "false"
 	})
-	notes := out.Detail + tg.takeNotes()
-	if !strings.Contains(notes, "confirm dialog") || !strings.Contains(notes, "dismissed") {
-		t.Errorf("confirm note: %q", notes)
-	}
+	// The page sees the answer before the target's handler writes its note.
+	eventually(t, "confirm note", func() bool {
+		return strings.Contains(out.Detail+"|"+tg.peekNotes(), `confirm dialog "Proceed?" dismissed`)
+	})
+	tg.takeNotes()
 	n = node(t, tg, "#tell")
 	do(t, tg, proto.CommandTypeClick, &proto.ClickArgs{X: n.Bounds.X + 10, Y: n.Bounds.Y + 10})
 	eventually(t, "alert accepted", func() bool { return bodyData(t, tg, "told") == "yes" })
 
-	launch(t, tg, base+"/popup.html")
-	clickNode(t, tg, "#dl")
-	eventually(t, "download denied note", func() bool { return strings.Contains(tg.peekNotes(), "denied") })
+	launch(t, tg, base+"/popup.html", "#dl")
+	// Wait on the CDP event itself (subscribed before the click), then on the
+	// note the target's own listener wrote for that same event.
+	ectx, ecancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer ecancel()
+	downloads := cdp.Events(ectx, tg.brw, browser.DownloadWillBegin)
+	click := clickNode(t, tg, "#dl")
+	for ev, err := range downloads {
+		if err != nil {
+			t.Fatalf("no Browser.downloadWillBegin after clicking the download link: %v", err)
+		}
+		if ev.SuggestedFilename != "file.txt" {
+			t.Fatalf("download %q", ev.SuggestedFilename)
+		}
+		break
+	}
+	// The note lands in the detail of the click when the event arrives while the
+	// click is still being delivered, otherwise in the pending notes for the
+	// next command. chromedp feeds subscribers just before listeners, so allow
+	// the listener a moment after the event we saw.
+	want := `download of "file.txt" denied`
+	eventually(t, "download denied note", func() bool {
+		return strings.Contains(click.Detail+"|"+tg.peekNotes(), want)
+	})
 	tg.takeNotes()
-	clickNode(t, tg, "#open")
+	open := clickNode(t, tg, "#open")
 	eventually(t, "popup opened in display tab", func() bool {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		rb, err := tg.Inspect(ctx, targets.InspectRequest{Kind: proto.InspectKindDom, Query: sel("#page-indicator")})
 		return err == nil && len(rb.Payload.(*proto.TreePayload).Nodes) == 1
 	})
-	if notes := tg.takeNotes(); !strings.Contains(notes, "opened in the display tab") {
-		t.Errorf("popup note %q", notes)
-	}
+	// The redirect notes after its navigation's load event, which can come
+	// after the new page's dom is readable.
+	eventually(t, "popup note", func() bool {
+		return strings.Contains(open.Detail+"|"+tg.peekNotes(), "opened in the display tab")
+	})
 }
 
 func bodyData(t *testing.T, tg *Target, key string) string {

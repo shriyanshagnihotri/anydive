@@ -45,3 +45,11 @@ ANYDIVE_BROWSER_TESTS=1 go test -race ./targets/browser/  # drive headless Chrom
 `bench/fixtures/web` on loopback and touch no other network. `TestFormFill` is the A-4 acceptance
 run: it fills and submits `form.html` with input commands and reads the confirmation back
 through `dom`.
+
+Over the wire, with the executor and the mock brain (needs `cd brain && uv sync`):
+
+```bash
+make build
+tests/conformance/run.sh --executor-url ws://127.0.0.1:7878/v0/session   # with bin/anydive-executor --target browser running
+executor/targets/browser/testdata/e2e/run.sh bin/anydive-executor          # form fill + dom readback
+```

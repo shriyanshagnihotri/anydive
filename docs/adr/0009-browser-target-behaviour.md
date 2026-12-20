@@ -32,7 +32,9 @@ container image depend on these answers.
   layer that DevTools input bypasses. Moves are animated (100 ms) only when the session is
   interactive and headed. `wait` and `stop` are implemented but the core performs them itself.
 - **launch.** `url`: only `http`, `https`, `about:blank` (and `file` with `allow-file=true`); other
-  schemes fail with `target_error`. Domain allowlisting stays in the core (ADR-0002 check 6). A
+  schemes fail with `target_error`. `launch` returns after the page's load event, waiting at most 10 s (a
+  slower page still succeeds, with `page still loading` in the detail), so the next command sees
+  the new page. Domain allowlisting stays in the core (ADR-0002 check 6). A
   navigation error (unknown host, refused) still shows Chromium's error page and is reported in
   the result detail with status `succeeded`: the input was delivered (C-3); the oracle judges the
   page. `app`: the browser is the only app and is already in front, so it succeeds with a detail
