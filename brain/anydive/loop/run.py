@@ -90,8 +90,9 @@ async def run_task(
     function-tool planner.
     ``time_limit_s`` and ``max_steps`` override the matching ``budgets`` fields. The C-7 trace
     goes to ``trace``; else, given ``trace_path``, to a JSON-lines file there; else to A-8's
-    SQLite store at ``$ANYDIVE_HOME/runs/<run_id>/trace.db``, which also keeps the frames the
-    executor sent when ``ANYDIVE_RECORD=1`` (A-8.2). A caller that supplies its own ``trace``
+    SQLite store at ``$ANYDIVE_HOME/runs/<run_id>/trace.db``. With ``ANYDIVE_RECORD=1`` (A-8.2) the
+    frames the executor sent are kept: by the store, or for a trace file in ``frames/`` beside it.
+    A caller that supplies its own ``trace``
     and wants frames recorded passes ``recorder`` (e.g. the ``recorder`` of a
     :class:`~anydive.trace.SqliteTraceSink` opened with ``record=True``, which then fills
     ``stored_path``); a supplied :class:`~anydive.trace.SqliteTraceSink` with a recorder is used
@@ -168,8 +169,13 @@ async def run_task(
 
     sink = trace
     file_sink = None
+    own_recorder: FrameRecorder | None = None
     if sink is None and trace_path is not None:
         file_sink = sink = JsonLinesTraceSink(trace_path)
+        if cfg.record and recorder is None:  # frames beside the trace file (bench, ADR-0008)
+            from anydive.trace.recorder import FrameRecorder
+
+            recorder = own_recorder = FrameRecorder(trace_path.parent)
     models = {role: str(ref) for role, ref in cfg.models.items()} | {"planner": str(planner_ref)}
     registry = load_registry(cfg.home)
     planner: Planner = make_planner(
@@ -270,6 +276,8 @@ async def run_task(
     finally:
         if file_sink is not None:
             file_sink.close()
+        if own_recorder is not None:
+            own_recorder.close()
         if store is not None:
             await store.aclose()
 

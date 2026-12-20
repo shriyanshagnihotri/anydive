@@ -13,6 +13,7 @@ call with timing and token counts, every command and result, approvals, and veri
 - Frames are not stored unless the run opts into recording with `anydive run --record` or
   `ANYDIVE_RECORD=1` (D-11). Then
   each frame the executor sends goes to `frames/` in the run directory, up to 256 MiB per run.
+  With `trace_path`, `frames/` sits beside the JSON-lines file (bench runs: `ANYDIVE_RECORD=1`).
   Only frames the executor sent are kept, so windows excluded from capture never appear. Audio is
   never recorded.
 

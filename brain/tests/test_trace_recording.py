@@ -165,3 +165,33 @@ async def test_run_task_records_through_a_caller_supplied_store(
     assert TraceKind.COMMAND in seen
     stored = [f.stored_path for f in load_trace("own", tmp_path).frames if f.stored_path]
     assert stored and all((tmp_path / "runs" / "own" / p).is_file() for p in stored)
+
+
+@pytest.mark.parametrize("record", [True, False])
+async def test_run_task_with_a_trace_file_records_frames_beside_it(
+    mock_bin: Path, tmp_path: Path, record: bool
+) -> None:
+    # The bench writes JSON-lines traces; ANYDIVE_RECORD=1 keeps frames next to them.
+    env = {"ANYDIVE_HOME": str(tmp_path)} | ({"ANYDIVE_RECORD": "1"} if record else {})
+    trace_path = tmp_path / "bench" / "r1" / "trace.jsonl"
+    provider = ScriptedProvider(
+        turn(("t1", "key", {"text": "Return"})),
+        turn(("t2", "finish", {"outcome": "impossible", "reason": "done"})),
+    )
+    async with mock_executor(mock_bin, tmp_path) as url:
+        await asyncio.wait_for(
+            run_task(
+                "Press return",
+                load_config(env=env),
+                executor_url=url,
+                provider=provider,
+                run_id="r1",
+                trace_path=trace_path,
+                time_limit_s=30,
+                budgets=Budgets(max_steps=5),
+                timings=LoopTimings(settle_s=0.1),
+            ),
+            30,
+        )
+    frames = list((trace_path.parent / "frames").glob("*.png"))
+    assert bool(frames) is record
