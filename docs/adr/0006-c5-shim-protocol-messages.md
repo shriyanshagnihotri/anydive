@@ -62,6 +62,7 @@ D-7). The helper adds the display's global origin. Numbers are JSON numbers; fra
   in points. It blocks until the input was posted. Types: `move`, `click`, `drag`, `scroll`,
   `press`, `hold`, `release`, `text`, `launch`. `wait`, `stop` and `inspect` are handled by Go.
   Defaults: `move` lasts `duration_ms`, else 100 ms when `interactive` (default true), else 0;
+  `click` first moves the pointer (60 ms when interactive, else instantly) if it is elsewhere;
   `drag` lasts `duration_ms`, else 300 ms; positive `dy` scrolls down and positive `dx` right
   (content moves up or left); `text` is typed as Unicode, with `\n` as Return and `\t` as Tab.
   The Go side sends `text` in chunks of at most 32 characters and checks for cancellation between

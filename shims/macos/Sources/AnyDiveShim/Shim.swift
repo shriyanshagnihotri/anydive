@@ -8,6 +8,11 @@ import ShimKit
 final class Shim: @unchecked Sendable {
   let server: RPCServer
   let capture: Capture
+  let input = Input()
+  let tap = EventTap()
+  private var takeoverThrottle = TakeoverThrottle()
+  private let safety = DispatchQueue(label: "anydive.safety")
+  private let inputQueue = DispatchQueue(label: "anydive.input")
   private let control = DispatchQueue(label: "anydive.control")
   private let captureQueue = DispatchQueue(label: "anydive.capture")
 
@@ -26,13 +31,53 @@ final class Shim: @unchecked Sendable {
       capture.stop()
       return Empty()
     }
+    server.register("input.do", queue: inputQueue) { [input] (params: InputParams, id) in
+      try input.perform(params, request: id)
+    }
+    server.register("cancel", queue: control) { [input] (params: CancelParams, _) -> Empty in
+      input.abort(request: .int(params.request), reason: .target("cancelled"))
+      return Empty()
+    }
+    server.register("release_all", queue: control) { [input] (params: ReleaseAllParams, _) in
+      ReleaseAllResult(released: input.releaseAll(extra: params.keys ?? []))
+    }
+    tap.onHuman = { [weak self] kind in self?.humanInput(kind) }
+    tap.onStopKey = { [weak self] in self?.stopKeyPressed() }
+  }
+
+  /// Installs the event tap, retrying every two seconds until Input Monitoring is granted.
+  func startTap() {
+    if tap.start() { return }
+    log("warn", "event tap unavailable: grant Input Monitoring; retrying")
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.startTap() }
+  }
+
+  /// Human input: abort and release at once, then report (C-1 rule 5, at most one per second).
+  private func humanInput(_ kind: EventTap.TakeoverKindName) {
+    input.abort(request: nil, reason: .takeover("human input"))
+    safety.async { [self] in
+      guard takeoverThrottle.shouldReport(atNs: DispatchTime.now().uptimeNanoseconds) else {
+        return
+      }
+      _ = input.releaseAll(reason: .takeover("human input"))
+      server.notify("takeover", TakeoverNotice(kind: kind == .mouse ? .mouse : .keyboard))
+    }
+  }
+
+  private func stopKeyPressed() {
+    safety.async { [self] in
+      _ = input.releaseAll(reason: .takeover("stop key"))
+      server.notify("stop_key", Empty())
+    }
   }
 
   /// Describes displays, permissions and supported commands.
   static func describe() -> DescribeResult {
     DescribeResult(
       shimVersion: ShimKit.shimVersion, protocol: c5ProtocolVersion, displays: Displays.all(),
-      permissions: PermissionCheck.current(), commands: [], inspectKinds: [])
+      permissions: PermissionCheck.current(),
+      commands: [.move, .click, .drag, .scroll, .press, .hold, .release, .text, .launch],
+      inspectKinds: [])
   }
 
   /// Sends a diagnostic to Go.
@@ -42,6 +87,7 @@ final class Shim: @unchecked Sendable {
 
   /// Called when stdin closes: stop capture and release all input before the process exits.
   func shutdown() {
+    _ = input.releaseAll()
     capture.stop()
   }
 }
