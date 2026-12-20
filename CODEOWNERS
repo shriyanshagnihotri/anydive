@@ -1,0 +1,16 @@
+# Path ownership per agent (D-13). Labels, not people: every path has one owning agent.
+# Format: path  @owner  # agent
+*                                   @shriyanshagnihotri  # A-0
+/.github/                           @shriyanshagnihotri  # A-0
+/docs/adr/ /docs/status/ /docs/handover/ /docs/gates/  @shriyanshagnihotri  # A-0
+/proto/ /tools/codegen/ /mocks/ /tests/conformance/   @shriyanshagnihotri  # A-1
+/executor/                          @shriyanshagnihotri  # A-2
+/executor/targets/macos/ /shims/macos/                @shriyanshagnihotri  # A-3
+/executor/targets/browser/ /docker/executor-browser/  @shriyanshagnihotri  # A-4
+/brain/anydive/loop/ /brain/anydive/planner/          @shriyanshagnihotri  # A-5
+/brain/anydive/providers/ /brain/anydive/router/ /brain/anydive/judge/  @shriyanshagnihotri  # A-6
+/brain/anydive/safety/ /policy/ /tests/redteam/       @shriyanshagnihotri  # A-7
+/brain/anydive/trace/ /brain/anydive/verify/          @shriyanshagnihotri  # A-8
+/bench/                             @shriyanshagnihotri  # A-9
+/brain/anydive/cli/ /brain/anydive/mcp/ /plugin/      @shriyanshagnihotri  # A-10
+/README.md /docs/ /assets/ /examples/                 @shriyanshagnihotri  # A-11

@@ -1,0 +1,79 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: executor/go.mod
+          cache: false
+      - run: make lint-go
+      - run: make test-go
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: brain/uv.lock
+      - run: cd brain && uv sync --frozen
+      - run: make lint-py
+      - run: make test-py
+
+  swift:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: make lint-swift
+      - run: make test-swift
+
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [go, python]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: executor/go.mod
+          cache: false
+      - uses: astral-sh/setup-uv@v5
+      - run: cd brain && uv sync --frozen
+      - name: Generated code is fresh
+        run: make gen-check
+      - name: Conformance kit
+        run: make conformance
+      - name: End to end (no permissions)
+        run: make e2e
+
+  hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: No images outside assets/ and bench/fixtures/ (R-8)
+        run: .github/scripts/check-images.sh
+      - name: Secret scan (D-12)
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --redact --no-banner

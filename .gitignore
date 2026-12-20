@@ -1,0 +1,32 @@
+# Build
+/bin/
+/dist/
+*.test
+coverage.*
+# Go
+executor/vendor/
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+# Swift
+shims/macos/.build/
+shims/macos/.swiftpm/
+*.xcodeproj/
+# Runtime data (D-11, R-8): never commit runs or recordings
+.anydive/
+runs/
+*.sqlite3
+trace.db
+# Secrets (D-12)
+.env
+.env.*
+!.env.example
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

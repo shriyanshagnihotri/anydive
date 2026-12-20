@@ -1,0 +1,73 @@
+# AnyDive top-level build (A-0.2). Targets: setup gen lint test conformance e2e.
+SHELL := /bin/bash
+UNAME := $(shell uname -s)
+GO_DIRS := executor
+PY := cd brain && uv run --frozen
+
+.PHONY: help setup gen gen-check lint lint-go lint-py lint-swift test test-go test-py test-swift conformance e2e build clean check-images
+
+help:
+	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-14s %s\n", $$1, $$2}'
+
+setup: ## Install toolchains' dependencies (Go modules, Python venv via uv)
+	cd executor && go mod download
+	cd brain && uv sync --frozen
+
+gen: ## Regenerate Go, Python and Swift types from proto/ (A-1)
+	@if [ -x tools/codegen/gen.sh ]; then tools/codegen/gen.sh; else echo "gen: no generator yet (A-1.2)"; fi
+
+gen-check: gen ## Fail when generated code is out of date
+	@git diff --exit-code -- executor/internal/proto brain/anydive/proto shims/macos/Sources/Proto \
+		|| (echo "generated code is stale: run 'make gen' and commit" && exit 1)
+
+lint: lint-go lint-py lint-swift check-images ## Lint and format-check all languages
+
+lint-go:
+	@test -z "$$(gofmt -l $(GO_DIRS))" || (gofmt -l $(GO_DIRS) && echo "gofmt: files above need formatting" && exit 1)
+	cd executor && go vet ./...
+
+lint-py:
+	$(PY) ruff check .
+	$(PY) ruff format --check .
+	$(PY) mypy anydive tests
+
+lint-swift:
+ifeq ($(UNAME),Darwin)
+	swift format lint --strict --recursive shims/macos/Sources shims/macos/Tests
+else
+	@echo "lint-swift: skipped (not macOS)"
+endif
+
+check-images: ## R-8: no images outside assets/ and bench/fixtures/
+	@.github/scripts/check-images.sh
+
+test: test-go test-py test-swift ## Unit tests for all languages
+
+test-go:
+	cd executor && go test -race ./...
+
+test-py:
+	$(PY) pytest
+
+test-swift:
+ifeq ($(UNAME),Darwin)
+	cd shims/macos && swift test
+else
+	@echo "test-swift: skipped (not macOS)"
+endif
+
+conformance: ## Run the conformance kit (A-1.5)
+	@if [ -x tests/conformance/run.sh ]; then tests/conformance/run.sh; else echo "conformance: kit not present yet (A-1.5)"; fi
+
+e2e: ## End-to-end checks that need no OS permissions
+	@if [ -x tests/e2e.sh ]; then tests/e2e.sh; else echo "e2e: nothing yet"; fi
+
+build: ## Build the executor and shim binaries into bin/
+	mkdir -p bin
+	cd executor && go build -o ../bin/ ./cmd/...
+ifeq ($(UNAME),Darwin)
+	cd shims/macos && swift build -c release && cp .build/release/anydive-shim ../../bin/
+endif
+
+clean:
+	rm -rf bin shims/macos/.build
