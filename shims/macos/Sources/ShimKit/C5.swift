@@ -365,17 +365,25 @@ public struct OverlayParams: Codable, Equatable, Sendable {
   public var strokes: [OverlayStroke]?
   public var clear: Bool?
   public var approval: ApprovalCard?
+  /// Removes the approval card for this command id without a notification (Go gave up waiting).
+  public var cancelApproval: String?
 
   /// Creates overlay params.
   public init(
     display: String? = nil, label: String? = nil, strokes: [OverlayStroke]? = nil,
-    clear: Bool? = nil, approval: ApprovalCard? = nil
+    clear: Bool? = nil, approval: ApprovalCard? = nil, cancelApproval: String? = nil
   ) {
     self.display = display
     self.label = label
     self.strokes = strokes
     self.clear = clear
     self.approval = approval
+    self.cancelApproval = cancelApproval
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case display, label, strokes, clear, approval
+    case cancelApproval = "cancel_approval"
   }
 }
 

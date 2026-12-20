@@ -11,6 +11,8 @@ final class Shim: @unchecked Sendable {
   let input = Input()
   let tap = EventTap()
   let inspector: Inspector
+  /// Touched only on the main thread.
+  let overlay = Overlay()
   private let inspectQueue = DispatchQueue(label: "anydive.inspect")
   private var takeoverThrottle = TakeoverThrottle()
   private let safety = DispatchQueue(label: "anydive.safety")
@@ -46,6 +48,15 @@ final class Shim: @unchecked Sendable {
     }
     server.register("release_all", queue: control) { [input] (params: ReleaseAllParams, _) in
       ReleaseAllResult(released: input.releaseAll(extra: params.keys ?? []))
+    }
+    server.register("overlay.update", queue: .main) { [overlay] (params: OverlayParams, _) in
+      try overlay.update(params)
+      return Empty()
+    }
+    overlay.onDecision = { server.notify("approval", $0) }
+    overlay.onCardVisible = { [tap] visible in tap.setSuspended(visible) }
+    input.onPointer = { [overlay] x, y in
+      DispatchQueue.main.async { overlay.addTrailPoint(x: x, y: y) }
     }
     tap.onHuman = { [weak self] kind in self?.humanInput(kind) }
     tap.onStopKey = { [weak self] in self?.stopKeyPressed() }

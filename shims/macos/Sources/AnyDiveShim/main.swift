@@ -32,7 +32,10 @@ let writer = LineWriter { data in
   }
 }
 let shim = Shim(writer: writer)
-DispatchQueue.main.async { shim.startTap() }
+DispatchQueue.main.async {
+  shim.overlay.prepare()
+  shim.startTap()
+}
 
 let reader = Thread {
   while let line = readLine(strippingNewline: true) {
