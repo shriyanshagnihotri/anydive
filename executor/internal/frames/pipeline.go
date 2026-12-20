@@ -38,6 +38,9 @@ type Config struct {
 	Start time.Time
 	// Send delivers a frame to the brain. An error stops the pipeline.
 	Send func(proto.FrameBody) error
+	// FirstFrame numbers the first frame FirstFrame+1, so frame ids stay
+	// unique when a session moves to another display with a new pipeline.
+	FirstFrame int
 }
 
 // Info describes a sent frame.
@@ -92,6 +95,7 @@ func New(cfg Config) *Pipeline {
 		lastChange: make([]uint64, g.tiles()),
 		changeCh:   make(chan struct{}),
 		frames:     map[string]Info{},
+		n:          cfg.FirstFrame,
 	}
 }
 

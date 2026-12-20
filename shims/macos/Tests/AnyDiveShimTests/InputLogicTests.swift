@@ -102,6 +102,23 @@ import Testing
     #expect(results == [false, false, true])
   }
 
+  @Test func deliberateMoveOnADisplayLeftOfThePrimaryCounts() {
+    // A secondary display at x = -2048: every coordinate is negative (the owner's layout).
+    var f = MouseMotionFilter()
+    let results = [(-851.0, 635.0, 0), (-855, 636, 8), (-860, 637, 16)].map {
+      f.moved(x: $0.0, y: $0.1, atNs: UInt64($0.2) * 1_000_000)
+    }
+    #expect(results == [false, false, true])
+  }
+
+  @Test func moveAcrossTheBoundaryBetweenDisplaysCounts() {
+    var f = MouseMotionFilter()
+    let results = [(3.0, 500.0, 0), (-1, 500, 8), (-5, 500, 16)].map {
+      f.moved(x: $0.0, y: $0.1, atNs: UInt64($0.2) * 1_000_000)
+    }
+    #expect(results == [false, false, true])
+  }
+
   @Test func travelOutsideTheWindowDoesNotAccumulate() {
     var f = MouseMotionFilter()
     let results = [(0.0, 0), (4, 10), (8, 400)].map {

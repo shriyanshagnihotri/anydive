@@ -241,23 +241,23 @@ func TestOverlayForMapsAction(t *testing.T) {
 	}
 }
 
-func TestLocalBoundsClipsToDisplay(t *testing.T) {
+func TestLocalBoundsPicksTheDisplayHoldingMostOfTheWindow(t *testing.T) {
 	tg := &Target{}
+	// The owner's layout: @2x primary at the origin, @1x secondary to its left.
 	tg.desc.Displays = []DisplayGeometry{
-		{ID: "1", X: 0, Y: 0, WidthPoints: 1440, HeightPoints: 900, Primary: true},
-		{ID: "2", X: -1920, Y: 0, WidthPoints: 1920, HeightPoints: 1080},
+		{ID: "3", X: 0, Y: 0, WidthPoints: 2048, HeightPoints: 1152, Scale: 2, Primary: true},
+		{ID: "5", X: -2048, Y: 0, WidthPoints: 2048, HeightPoints: 1152, Scale: 1},
 	}
-	got := tg.localBounds(pointBox{X: -100, Y: 50, Width: 600, Height: 400})
-	if got == nil || got.X != 0 || got.Y != 50 || got.Width != 500 || got.Height != 400 {
-		t.Fatalf("primary: %+v", got)
+	id, got := tg.localBounds(pointBox{X: -100, Y: 50, Width: 600, Height: 400})
+	if id != "3" || got == nil || got.X != 0 || got.Y != 50 || got.Width != 500 || got.Height != 400 {
+		t.Fatalf("mostly primary: %s %+v", id, got)
 	}
-	tg.display = "2"
-	got = tg.localBounds(pointBox{X: -100, Y: 50, Width: 600, Height: 400})
-	if got == nil || got.X != 1820 || got.Width != 100 {
-		t.Fatalf("second display: %+v", got)
+	id, got = tg.localBounds(pointBox{X: -900, Y: 50, Width: 600, Height: 400})
+	if id != "5" || got == nil || got.X != 1148 || got.Width != 600 {
+		t.Fatalf("secondary: %s %+v", id, got)
 	}
-	if tg.localBounds(pointBox{X: 100, Y: 50, Width: 600, Height: 400}) != nil {
-		t.Fatal("a window on another display has no bounds")
+	if id, got := tg.localBounds(pointBox{X: 5000, Y: 50, Width: 600, Height: 400}); id != "" || got != nil {
+		t.Fatal("a window on no display has no bounds")
 	}
 }
 

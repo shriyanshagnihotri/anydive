@@ -122,6 +122,12 @@ type session struct {
 	approvals   map[string]bool // approval.request ids being answered
 
 	action actionState // worker goroutine only (RFC 0002)
+	// follow moves capture to the display of the action window (RFC 0003);
+	// true unless ready named a display. capCancel ends the current capture.
+	follow    bool
+	capOpts   targets.CaptureOptions
+	capCancel context.CancelFunc
+	pipeDone  <-chan struct{}
 }
 
 func newSession(srv *Server, conn *websocket.Conn, id string) *session {
@@ -443,6 +449,10 @@ func (s *session) onReady(in inbound) bool {
 		s.protoError(proto.ProtocolErrorCodeBadMessage, "unknown display "+*c.Display, in.Seq)
 		return true
 	}
+	follow := c.Display == nil
+	if follow {
+		disp = s.windowDisplay(disp)
+	}
 	s.mu.Lock()
 	if s.ready {
 		s.mu.Unlock()
@@ -450,6 +460,7 @@ func (s *session) onReady(in inbound) bool {
 		return true
 	}
 	s.ready, s.capture, s.rules, s.display = true, c, b.HardRules, disp
+	s.follow = follow
 	s.interactive = b.Interactive == nil || *b.Interactive
 	s.pipe = frames.New(s.srv.frameConfig(disp, c, s.start, s.sendFrame))
 	s.mu.Unlock()
@@ -458,19 +469,20 @@ func (s *session) onReady(in inbound) bool {
 	if ex := b.HardRules.ExcludeFromCapture; ex != nil {
 		opts.ExcludeApps, opts.ExcludeWindows = ex.Apps, ex.Windows
 	}
-	raw, err := s.srv.tgt.StartCapture(s.ctx, opts)
+	cctx, cancel := context.WithCancel(s.ctx)
+	raw, err := s.srv.tgt.StartCapture(cctx, opts)
 	if err != nil {
+		cancel()
 		s.log.Error("start capture failed", "code", targets.CodeOf(err))
 		s.protoError(proto.ProtocolErrorCodeInternal, "target could not start capture", in.Seq)
 		s.end(endError) // a session without frames cannot run anything
 		return false
 	}
-	go func() {
-		defer s.guard("frames")
-		if err := s.pipe.Run(s.ctx, raw); err != nil {
-			s.log.Warn("frame pipeline stopped", "err", err)
-		}
-	}()
+	s.mu.Lock()
+	s.capOpts, s.capCancel = opts, cancel
+	pipe := s.pipe
+	s.mu.Unlock()
+	s.pipeDone = s.runPipe(cctx, pipe, raw)
 	return true
 }
 

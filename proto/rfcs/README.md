@@ -43,3 +43,4 @@ decides within the session that receives the RFC.
 | --- | --- | --- | --- |
 | [0001](0001-withdraw-announced-command.md) | Withdraw an announced command | accepted | 0.1.0 |
 | [0002](0002-action-window-on-results.md) | Action window on results | accepted | 0.1.1 |
+| [0003](0003-capture-follows-action-window.md) | Capture follows the action window | accepted | 0.1.2 |

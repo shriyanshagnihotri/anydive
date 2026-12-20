@@ -121,12 +121,20 @@ Signing and notarisation are release tasks (A-0.7). In development:
   result. If another app comes to the front on its own between two commands, the next pointer or
   key command is refused as `stale_frame` ("window changed: ...") instead of landing in the wrong
   app (RFC 0002).
+- **Several displays.** Unless the brain names a display in `ready`, the executor captures the
+  display that holds the action window and moves capture when the window moves to another
+  display (RFC 0003). Frames say which display they show; frame ids keep counting, and a command
+  planned on a frame of the previous display is refused as `stale_frame`. Displays left of or
+  above the primary have negative global origins and may have a different scale; commands are
+  always in frame pixels of the captured display, and the helper adds the display's origin.
+  Taking over with the mouse or keyboard works on every display.
 - **Secure fields.** Password fields are reported as `secure` and their value is never read.
 - **Frames stay in memory.** Neither the helper nor the target writes images to disk.
 
 ## Overlay
 
-A transparent window on each display that ignores clicks shows what the agent is doing:
+A transparent window on each display that ignores clicks shows what the agent is doing. Actions
+are drawn on the captured display, which is the one holding the action window:
 
 - Before every command, a glowing ghost pointer glides to the target (150 to 250 ms), with a
   fading trail behind it. Clicks add a ripple (two for a double-click), drags a dashed path,

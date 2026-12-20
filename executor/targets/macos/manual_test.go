@@ -114,13 +114,14 @@ func TestManualTextEdit(t *testing.T) {
 // takeover and no key may stay held.
 func TestManualTakeover(t *testing.T) {
 	tg := realTarget(t)
+	wait := takeoverWait(t)
 	do(t, tg, proto.CommandTypeHold, &proto.HoldArgs{Key: "shift"})
-	t.Log("move the mouse now")
+	t.Logf("move the mouse now (on any display, within %v)", wait)
 	done := make(chan time.Time, 1)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), wait)
 		defer cancel()
-		_, err := tg.Do(ctx, targets.Command{ID: "slow", Type: proto.CommandTypeMove, Args: &proto.MoveArgs{X: 400, Y: 400, DurationMs: ptr[int64](15000)}})
+		_, err := tg.Do(ctx, targets.Command{ID: "slow", Type: proto.CommandTypeMove, Args: &proto.MoveArgs{X: 400, Y: 400, DurationMs: ptr(wait.Milliseconds() - 1000)}})
 		if err == nil {
 			t.Error("the move finished without a takeover")
 		}
@@ -130,7 +131,7 @@ func TestManualTakeover(t *testing.T) {
 	select {
 	case tk := <-tg.HumanInput():
 		at = tk.At
-	case <-time.After(20 * time.Second):
+	case <-time.After(wait):
 		t.Fatal("no takeover seen")
 	}
 	stopped := <-done
@@ -239,4 +240,19 @@ func TestManualOverlayNotCaptured(t *testing.T) {
 		}
 	}
 	t.Logf("%d frames before and %d during overlay activity, region unchanged", len(before), len(during))
+}
+
+// takeoverWait is how long TestManualTakeover waits for the human: 20 s, or
+// ANYDIVE_TAKEOVER_WAIT (a Go duration, at most 2m) when the person is told
+// to move through a relay that takes a while.
+func takeoverWait(t *testing.T) time.Duration {
+	v := os.Getenv("ANYDIVE_TAKEOVER_WAIT")
+	if v == "" {
+		return 20 * time.Second
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d < 5*time.Second || d > 2*time.Minute {
+		t.Fatalf("ANYDIVE_TAKEOVER_WAIT %q: want a duration from 5s to 2m", v)
+	}
+	return d
 }

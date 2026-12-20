@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://anydive.invalid/proto/common.schema.json",
-  "x-anydive-version": "0.1.1",
+  "x-anydive-version": "0.1.2",
   "title": "Common",
   "description": "Shared definitions used by C-1, C-2, C-3 and C-7. Coordinates are frame pixels (D-7).",
   "$defs": {

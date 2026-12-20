@@ -82,6 +82,13 @@ func (s *session) noteWindow(ctx context.Context, t proto.CommandType, pipe *fra
 		return nil
 	}
 	s.action.window = &w
+	s.followWindow(w)
+	s.mu.Lock()
+	pipe, current := s.pipe, s.display.ID
+	s.mu.Unlock()
+	if w.Display != "" && w.Display != current {
+		w.Bounds = nil // on a display the frames do not show
+	}
 	return s.windowBody(&w, pipe)
 }
 

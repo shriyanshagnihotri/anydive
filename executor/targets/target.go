@@ -230,9 +230,10 @@ type Window struct {
 	PID int64
 	// Title of the focused window; empty when unknown.
 	Title string
-	// Bounds in display points of the session's display; nil when the
-	// window is not on it.
-	Bounds *proto.Region
+	// Display is the id of the display holding most of the window; empty
+	// when unknown. Bounds are in display points of that display.
+	Display string
+	Bounds  *proto.Region
 	// ActivatedAt is when App came to the front; zero when unknown.
 	ActivatedAt time.Time
 }

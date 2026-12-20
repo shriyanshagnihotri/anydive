@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://anydive.invalid/proto/c2/args.schema.json",
-  "x-anydive-version": "0.1.1",
+  "x-anydive-version": "0.1.2",
   "title": "CommandArgs",
   "description": "C-2 argument objects, one per command type. Coordinates are frame pixels of the command's based_on_frame (D-7).",
   "$defs": {

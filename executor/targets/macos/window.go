@@ -38,31 +38,32 @@ func (t *Target) ActionWindow(ctx context.Context) (targets.Window, error) {
 		w.ActivatedAt = asked.Add(-time.Duration(*r.ActivatedMsAgo) * time.Millisecond)
 	}
 	if r.Bounds != nil {
-		w.Bounds = t.localBounds(*r.Bounds)
+		w.Display, w.Bounds = t.localBounds(*r.Bounds)
 	}
 	return w, nil
 }
 
-// localBounds converts global points to points of the captured display,
-// clipped to it; nil when the window is not on that display.
-func (t *Target) localBounds(b pointBox) *proto.Region {
+// localBounds finds the display holding most of the window and returns its
+// id and the window in that display's points, clipped to it. The id is empty
+// when the window is on no known display.
+func (t *Target) localBounds(b pointBox) (string, *proto.Region) {
 	t.mu.Lock()
-	id := t.display
-	displays := t.desc.Displays
+	displays := append([]DisplayGeometry(nil), t.desc.Displays...)
 	t.mu.Unlock()
-	var d *DisplayGeometry
-	for i := range displays {
-		if displays[i].ID == id || (id == "" && displays[i].Primary) {
-			d = &displays[i]
+	best, bestArea := -1, 0.0
+	var box [4]float64
+	for i, d := range displays {
+		x0, y0 := math.Max(b.X, d.X), math.Max(b.Y, d.Y)
+		x1, y1 := math.Min(b.X+b.Width, d.X+d.WidthPoints), math.Min(b.Y+b.Height, d.Y+d.HeightPoints)
+		if x1-x0 < 1 || y1-y0 < 1 {
+			continue
+		}
+		if area := (x1 - x0) * (y1 - y0); area > bestArea {
+			best, bestArea, box = i, area, [4]float64{x0 - d.X, y0 - d.Y, x1 - x0, y1 - y0}
 		}
 	}
-	if d == nil {
-		return nil
+	if best < 0 {
+		return "", nil
 	}
-	x0, y0 := math.Max(b.X, d.X), math.Max(b.Y, d.Y)
-	x1, y1 := math.Min(b.X+b.Width, d.X+d.WidthPoints), math.Min(b.Y+b.Height, d.Y+d.HeightPoints)
-	if x1-x0 < 1 || y1-y0 < 1 {
-		return nil
-	}
-	return &proto.Region{X: int64(x0 - d.X), Y: int64(y0 - d.Y), Width: int64(x1 - x0), Height: int64(y1 - y0)}
+	return displays[best].ID, &proto.Region{X: int64(box[0]), Y: int64(box[1]), Width: int64(box[2]), Height: int64(box[3])}
 }

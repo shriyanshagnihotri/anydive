@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://anydive.invalid/proto/c1/ready.schema.json",
-  "x-anydive-version": "0.1.1",
+  "x-anydive-version": "0.1.2",
   "title": "ReadyBody",
   "description": "brain to executor. Answers hello, picks a version and starts capture. Nothing but ready or stop may precede it (not_ready).",
   "type": "object",
@@ -53,7 +53,7 @@
         },
         "display": {
           "$ref": "../common.schema.json#/$defs/Id",
-          "description": "Display to capture. Default the primary display."
+          "description": "Display to capture. When absent, the executor captures the display that holds the action window (else the primary) and follows the window to another display; frame.display says which (RFC 0003)."
         }
       }
     },
