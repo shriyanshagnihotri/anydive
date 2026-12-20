@@ -73,6 +73,7 @@ def helper_args(
     hands_free: bool = False,
     locale: str | None = None,
     input_file: Path | None = None,
+    summon_key: str | None = None,
 ) -> list[str]:
     """Command-line arguments for ``anydive-shim --voice``."""
     args = ["--voice"]
@@ -84,6 +85,8 @@ def helper_args(
         args += ["--locale", locale]
     if input_file is not None:
         args += ["--input-file", str(input_file)]
+    if summon_key:
+        args += ["--summon-key", summon_key]
     return args
 
 

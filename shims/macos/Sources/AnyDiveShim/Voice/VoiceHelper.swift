@@ -24,6 +24,8 @@ struct VoiceOptions {
   var handsFree = false
   var locale: String?
   var inputFile: URL?
+  /// The summon prompt's key combination; nil turns the prompt off (`--summon-key off`).
+  var summonKey: SummonKey? = .standard
 
   init(arguments: [String]) {
     func value(_ flag: String) -> String? {
@@ -36,6 +38,9 @@ struct VoiceOptions {
     handsFree = arguments.contains("--hands-free")
     locale = value("--locale")
     inputFile = value("--input-file").map { URL(fileURLWithPath: $0) }
+    if let name = value("--summon-key") {
+      summonKey = name == "off" ? nil : SummonKey(parsing: name)
+    }
   }
 }
 
@@ -54,6 +59,17 @@ enum VoiceMain {
           "hotkey_unavailable",
           "unknown --hotkey; use one of right_option, "
             + "right_command, right_control, right_shift"))
+      exit(2)
+    }
+    if let index = arguments.firstIndex(of: "--summon-key"),
+      index + 1 >= arguments.count
+        || (arguments[index + 1] != "off" && SummonKey(parsing: arguments[index + 1]) == nil)
+    {
+      send(
+        .error(
+          "hotkey_unavailable",
+          "unknown --summon-key; use modifiers and a key, for example option+space or "
+            + "control+shift+k, or off"))
       exit(2)
     }
     guard #available(macOS 26.0, *) else {
@@ -95,6 +111,8 @@ final class VoiceHelper {
   private let pill = VoicePill()
   private let mic = Microphone()
   private let keyTap: TalkKeyTap
+  private let summonTap: SummonKeyTap?
+  private let prompt = SummonPrompt()
   private var engine: SpeechEngine?
   private var model: PillModel
   private var meter = LevelMeter()
@@ -120,6 +138,7 @@ final class VoiceHelper {
     self.options = options
     self.send = send
     keyTap = TalkKeyTap(key: options.key)
+    summonTap = options.summonKey.map { SummonKeyTap(key: $0, ignoring: options.key.deviceMask) }
     mic.inputFile = options.inputFile
     model = PillModel(key: options.key)
   }
@@ -136,6 +155,7 @@ final class VoiceHelper {
           "no Accessibility permission: hold-to-talk is off, "
             + "click the pill instead"))
     }
+    startSummon()
     mic.onBlock = { [weak self] buffer, level in
       DispatchQueue.main.async { MainActor.assumeIsolated { self?.block(buffer, level: level) } }
     }
@@ -170,12 +190,51 @@ final class VoiceHelper {
       model.phase = .sent
       model.sentAsRevision = command.as == "revision"
       settleLater()
+    case "summon":
+      summon()
+      return
     case "quit":
       mic.stop()
       exit(0)
     default:
       return
     }
+    render()
+  }
+
+  // MARK: summon prompt
+
+  private func startSummon() {
+    prompt.onSend = { [weak self] text in self?.typed(text) }
+    guard let summonTap else { return }
+    summonTap.onSummon = { [weak self] in
+      MainActor.assumeIsolated { self?.summon() }
+    }
+    if !summonTap.start() {
+      send(.error("hotkey_unavailable", "no Accessibility permission: the summon key is off"))
+    }
+  }
+
+  /// Opens the prompt, or closes it when it is already open.
+  private func summon() {
+    if prompt.isShown {
+      prompt.dismiss()
+    } else {
+      prompt.show(running: model.running)
+    }
+  }
+
+  /// Sends typed text like a final utterance, as `typed` (the brain sends it with source text).
+  private func typed(_ text: String) {
+    utterance += 1
+    var event = VoiceEvent(event: "typed")
+    event.utterance = utterance
+    event.text = text
+    send(event)
+    model.text = text
+    model.phase = .sent
+    model.sentAsRevision = model.running
+    settleLater(after: 4)
     render()
   }
 

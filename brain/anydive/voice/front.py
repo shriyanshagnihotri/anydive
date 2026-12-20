@@ -1,6 +1,7 @@
 """``VoiceSession``: the C-6 ``VoiceFront`` on top of the voice helper (ADR-0014).
 
-It turns the helper's final transcripts into ``InstructionEvent`` values with ``source`` voice:
+It turns the helper's final transcripts into ``InstructionEvent`` values with ``source`` voice,
+and text typed in the summon prompt (``typed``, ADR-0013) into ones with ``source`` text:
 - when no run is active, a final utterance is a new instruction;
 - during a run, it is a revision: the current instruction plus what the user then said.
 
@@ -127,7 +128,7 @@ class VoiceSession:
             log.warning("voice: %s: %s", message.get("code"), message.get("detail"))
         if self._on_message is not None:
             self._on_message(message)
-        if kind != "final":
+        if kind not in ("final", "typed"):
             return
         said = str(message.get("text") or "").strip()
         if not said or is_filler(said):
@@ -140,7 +141,8 @@ class VoiceSession:
             text = said
             kind_sent = "instruction"
         self._revision += 1
-        await self._queue.put(InstructionEvent(self._revision, InstructionSource.VOICE, text))
+        source = InstructionSource.TEXT if kind == "typed" else InstructionSource.VOICE
+        await self._queue.put(InstructionEvent(self._revision, source, text))
         await self._link.send(
             {"cmd": "sent", "utterance": message.get("utterance"), "as": kind_sent}
         )

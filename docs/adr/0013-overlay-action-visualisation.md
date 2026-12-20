@@ -49,8 +49,18 @@ The person watching should never wonder what the agent is doing. The overlay, an
 around it, behave as follows on macOS. Every overlay window is excluded from capture, so frames
 stay clean. Items marked *planned* are not built yet.
 
-1. **Summon** (*planned*). A global hotkey opens a small floating prompt near the pointer, on
-   the display the pointer is on. Typing and voice both feed it, and Esc dismisses it.
+1. **Summon** (built). `⌥Space` opens a small prompt near the pointer, on the display the
+   pointer is on. The key is configurable with `--summon-key` (for example `control+shift+k`)
+   and can be turned off with `off`. Enter sends the text, and Esc or the key again closes the
+   prompt. When no run is active the text starts a task; during a run it is a revision. It
+   takes the same path as a spoken instruction (ADR-0014), with `source: text`.
+   - The prompt lives in the voice helper, `anydive-shim --voice`, so it needs macOS 26.
+   - An active HID tap consumes the key, so neither apps nor the takeover tap see it. Pressing
+     it while holding the talk key does nothing.
+   - The prompt never activates the helper, so the front app and the action window stay as
+     they were. Typing in the prompt during a run is human input, so it pauses the run like
+     any key press, and the revision applies when the run resumes.
+   - The voice pill shows the sent text marked `New task` or `Revision sent`.
 2. **Live presence while running.** The ghost pointer glides to each target; it never jumps.
    A click adds a ripple. A caption beside the pointer names the step, for example
    `Clicking Save`. The action window has a soft cyan outline with its name. All of it stays
@@ -64,9 +74,9 @@ stay clean. Items marked *planned* are not built yet.
    captcha), a card says what to do and which key continues, for example
    `Your turn: sign in, then press ⌥⏎ to continue`. The agent never types credentials.
    Approvals use the same card: the action text, plus one key to approve and one to deny.
-5. **Interruptible.** When the user takes the mouse or keyboard, on any display, the agent stops
-   at once. *Planned:* the pill shows `Paused, you're driving`, then `Resuming` when the run
-   continues. Voice interruption is also *planned*.
+5. **Interruptible** (built). When the user takes the mouse or keyboard, on any display, the
+   agent stops at once. The label pill shows `Paused, you're driving`, then `Resuming` when the
+   run continues. Speaking with the talk key revises the instruction mid-run (ADR-0014).
 6. **Onboarding.** `anydive-shim --setup` is one guided flow with one step per permission:
    it opens the System Settings page, detects when the permission is granted, and moves on.
    The only extra step is a single restart.

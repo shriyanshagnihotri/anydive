@@ -196,13 +196,18 @@ and is never written to disk.
 | Hold right ⌥ and speak, then release | The pill listens and shows a level meter and your words as you speak. When you release, the text goes to the agent: a new task when idle, a revision during a run |
 | Tap right ⌥ briefly | Cancels the utterance |
 | Double-tap right ⌥ | Turns hands-free on or off. The mic stays open and each pause of 0.8 s ends an utterance |
+| Press ⌥Space | Opens a prompt near the pointer, on that display. Type and press Enter: the text goes to the agent like a spoken instruction (a new task when idle, a revision during a run). Esc or ⌥Space again closes it |
 | Click the pill | Starts listening. It ends after 0.8 s of silence or on a second click. During a run a click is human input, so the run pauses briefly first. Use the key mid-run |
 
 The talk key is consumed by the voice helper, so it never counts as a takeover and does not work
 as a modifier while voice is on. Pick another one with `--hotkey right_command`,
 `right_control` or `right_shift`. Other options: `--hands-free` to start in hands-free mode, and
 `--locale en-GB` to choose the speech model's language. The default is the system locale.
-`--input-file x.wav` plays a file instead of the mic. It is for tests.
+`--input-file x.wav` plays a file instead of the mic. It is for tests. `--summon-key` changes the
+prompt's key, for example `control+shift+k` (modifiers: control, option, command, shift; at
+least one of the first three), or turns it off with `off`. The prompt key is consumed like the
+talk key, and the prompt never brings the helper to the front, so the action window stays as it
+was. Typing in it mid-run is human input and pauses the run, like any key press.
 
 Permission: Microphone, granted to the same app as the others.
 

@@ -83,6 +83,8 @@ This is a private, versioned channel between two AnyDive processes, not a contra
 | helper to brain | `error` | `code` (`unsupported`, `mic_denied`, `no_input`, `assets`, `hotkey_unavailable`, `engine`), `detail` |
 | brain to helper | `run` | `state`: `idle` or `running`, `label` (optional short task name) |
 | brain to helper | `sent` | `utterance`, `as`: `instruction` or `revision` |
+| helper to brain | `typed` | `utterance`, `text`: text sent from the summon prompt (ADR-0013); handled like `final`, with source `text` |
+| brain to helper | `summon` | none: opens the summon prompt (test aid) |
 | brain to helper | `quit` | none |
 
 **Listening.** The mic is open only while the person asks for it:

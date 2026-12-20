@@ -40,6 +40,9 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     p.add_argument("--max-cost", type=float, default=0.50, help="USD per run")
     p.add_argument("--hotkey", default="right_option", help="right_option|right_command|...")
     p.add_argument("--hands-free", action="store_true", help="start with the mic open")
+    p.add_argument(
+        "--summon-key", default=None, help="prompt key, e.g. option+space (default) or off"
+    )
     p.add_argument("--locale", default=None, help="speech model language, e.g. en-GB")
     p.add_argument("--shim", default=None, help="path to anydive-shim (default: as the executor)")
     p.add_argument("--input-file", type=Path, default=None, help="test aid: play a file as mic")
@@ -70,6 +73,8 @@ class Console:
         elif kind == "final":
             text = message.get("text") or "(nothing heard)"
             self._line(f"heard: {text}  [{message.get('final_ms')} ms after you stopped]")
+        elif kind == "typed":
+            self._line(f"typed: {message.get('text', '')}")
         elif kind == "error":
             self._line(f"voice: {message.get('code')}: {message.get('detail')}")
 
@@ -133,6 +138,7 @@ async def amain(args: argparse.Namespace) -> int:
             hands_free=args.hands_free,
             locale=args.locale,
             input_file=args.input_file,
+            summon_key=args.summon_key,
         ),
     )
     await link.start()
