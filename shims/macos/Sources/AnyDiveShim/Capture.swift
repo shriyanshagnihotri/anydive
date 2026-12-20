@@ -217,7 +217,8 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
         WindowRef(id: $0.windowID, title: $0.title, pid: $0.owningApplication?.processID ?? -1)
       },
       excludeApps: params.excludeApps ?? [], excludeWindows: params.excludeWindows ?? [],
-      ownPID: ProcessInfo.processInfo.processIdentifier)
+      ownPID: ProcessInfo.processInfo.processIdentifier,
+      companionPIDs: companionPIDs(among: content.applications.map(\.processID)))
     if plan.needsWindowFilter {
       // Include-list: apps launched after this filter stay invisible until the next refresh,
       // so an excluded app can never leak in between.
@@ -232,6 +233,19 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
         plan.excludedPIDs.contains($0.processID)
       },
       exceptingWindows: [])
+  }
+
+  /// Other processes running this same binary, such as `anydive-shim --voice` (ADR-0014).
+  static func companionPIDs(among pids: [pid_t]) -> Set<Int32> {
+    let own = getpid()
+    guard let mine = executablePath(of: own) else { return [] }
+    return Set(pids.filter { $0 != own && executablePath(of: $0) == mine })
+  }
+
+  private static func executablePath(of pid: pid_t) -> String? {
+    var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+    guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+    return String(cString: buffer)
   }
 
   static func shareableContent() throws -> SCShareableContent {

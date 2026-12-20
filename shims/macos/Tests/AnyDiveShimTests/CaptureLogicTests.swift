@@ -24,6 +24,14 @@ import Testing
     #expect(!plan.needsWindowFilter)
   }
 
+  @Test func excludesCompanionHelperProcesses() {
+    let plan = planExclusions(
+      apps: apps, windows: windows, excludeApps: [], excludeWindows: [], ownPID: 99,
+      companionPIDs: [77])
+    #expect(plan.excludedPIDs == [77, 99])
+    #expect(!plan.needsWindowFilter)
+  }
+
   @Test func matchesAppsByNameOrBundleID() {
     let plan = planExclusions(
       apps: apps, windows: windows, excludeApps: ["1Password", "com.apple.mail"],

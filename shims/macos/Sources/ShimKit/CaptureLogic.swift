@@ -45,13 +45,15 @@ public struct ExclusionPlan: Equatable, Sendable {
 }
 
 /// Matches apps by exact name or bundle id and windows by exact title. The helper's own
-/// process is always excluded, so overlay windows never reach a frame (DR-6).
+/// process is always excluded, so overlay windows never reach a frame (DR-6). So are
+/// `companionPIDs`: other processes running the helper binary, such as the voice helper's mic
+/// pill (ADR-0014).
 public func planExclusions(
   apps: [AppRef], windows: [WindowRef], excludeApps: [String], excludeWindows: [String],
-  ownPID: Int32
+  ownPID: Int32, companionPIDs: Set<Int32> = []
 ) -> ExclusionPlan {
   let appNames = Set(excludeApps)
-  var pids: Set<Int32> = [ownPID]
+  var pids: Set<Int32> = companionPIDs.union([ownPID])
   for app in apps where appNames.contains(app.name) || appNames.contains(app.bundleID) {
     pids.insert(app.pid)
   }
