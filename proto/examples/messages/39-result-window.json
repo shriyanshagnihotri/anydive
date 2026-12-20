@@ -1,0 +1,25 @@
+{
+  "v": 0,
+  "type": "result",
+  "session": "01JFQ8Z6T0",
+  "seq": 40,
+  "ts_us": 1000,
+  "body": {
+    "id": "c-0040",
+    "status": "succeeded",
+    "started_us": 302000,
+    "finished_us": 342000,
+    "queue_wait_us": 1000,
+    "held_modifiers": [],
+    "window": {
+      "app": "TextEdit",
+      "title": "note.txt",
+      "bounds": {
+        "x": 120,
+        "y": 64,
+        "width": 900,
+        "height": 640
+      }
+    }
+  }
+}

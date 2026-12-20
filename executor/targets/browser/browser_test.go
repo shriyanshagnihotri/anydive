@@ -474,3 +474,15 @@ func contains(xs []string, s string) bool {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func TestActionWindowIsTheTab(t *testing.T) {
+	tg, base := startTarget(t)
+	launch(t, tg, base+"/fixtures/table.html", "#next")
+	w, err := tg.ActionWindow(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.App != "Chromium" || w.Bounds == nil || w.Bounds.Width != 1280 {
+		t.Fatalf("window %+v", w)
+	}
+}

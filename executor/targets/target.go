@@ -213,6 +213,30 @@ type PhaseObserver interface {
 	CommandPhase(ctx context.Context, id string, phase Phase) error
 }
 
+// WindowTracker is implemented by targets that know which app and window
+// input lands in (RFC 0002). The core asks before and after each input
+// command: before, to refuse a command when another app came to the front on
+// its own; after, to report the action window on the result. Calls must be
+// fast (the core bounds them to a few hundred milliseconds). Targets without
+// it report no window and are never refused for a focus change.
+type WindowTracker interface {
+	ActionWindow(ctx context.Context) (Window, error)
+}
+
+// Window is the frontmost app and its focused window.
+type Window struct {
+	// App is the application name; PID identifies it.
+	App string
+	PID int64
+	// Title of the focused window; empty when unknown.
+	Title string
+	// Bounds in display points of the session's display; nil when the
+	// window is not on it.
+	Bounds *proto.Region
+	// ActivatedAt is when App came to the front; zero when unknown.
+	ActivatedAt time.Time
+}
+
 // ConnectionDropper is implemented by scripted targets that simulate a lost
 // network. Whenever a value arrives on the channel the core ends the current
 // session as on a disconnect (releasing all input) and drops the brain's

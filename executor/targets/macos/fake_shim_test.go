@@ -115,6 +115,9 @@ func (f *fakeShim) handle(id int64, method string, params json.RawMessage) {
 		if p.Approval != nil {
 			f.notify("approval", map[string]any{"command_id": p.Approval.CommandID, "decision": "allow", "by": "overlay"})
 		}
+	case "window":
+		f.reply(id, map[string]any{"pid": 42, "app": "TextEdit", "title": "note.txt",
+			"bounds": map[string]any{"x": 100, "y": 50, "width": 600, "height": 400}, "activated_ms_ago": 2000})
 	case "cancel":
 		var p cancelParams
 		_ = json.Unmarshal(params, &p)

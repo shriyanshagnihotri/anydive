@@ -75,3 +75,14 @@ func (g *guarded) Phase(ctx context.Context, id string, p targets.Phase) error {
 	_, err := safe(g, "CommandPhase", func() (none, error) { return none{}, o.CommandPhase(ctx, id, p) })
 	return err
 }
+
+// actionWindow asks a WindowTracker target for the action window; ok is false
+// when the target has none or the call failed.
+func (g *guarded) actionWindow(ctx context.Context) (targets.Window, bool) {
+	w, ok := g.t.(targets.WindowTracker)
+	if !ok {
+		return targets.Window{}, false
+	}
+	v, err := safe(g, "ActionWindow", func() (targets.Window, error) { return w.ActionWindow(ctx) })
+	return v, err == nil && v.App != ""
+}

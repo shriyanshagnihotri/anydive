@@ -282,6 +282,7 @@ func (s *session) execute(e *queue.Entry, picked time.Time) {
 			s.srv.releaseAll("interrupted " + string(e.Cmd.Type))
 		}
 	}
+	res.Window = s.noteWindow(s.ctx, e.Cmd.Type, pipe)
 	readyAt := e.ReadyAt
 	if readyAt.IsZero() {
 		readyAt = start
@@ -329,6 +330,10 @@ func (s *session) classify(ctx context.Context, err error) (proto.ResultStatus, 
 			return failed, codePtr(proto.ResultErrorCodeTimeout), strPtr("deadline_ms passed while running"), false
 		}
 	}
+	var wc errWindowChanged
+	if errors.As(err, &wc) {
+		return proto.ResultStatusRejected, codePtr(proto.ResultErrorCodeStaleFrame), strPtr(clip(wc.Error(), 1999)), false
+	}
 	var et errText
 	if errors.As(err, &et) {
 		return failed, codePtr(proto.ResultErrorCodeSuperseded), strPtr(et.Error()), false
@@ -370,6 +375,9 @@ func isInput(t proto.CommandType) bool {
 // perform does the command: the core handles wait, stop and text chunking;
 // everything else goes to the target with coordinates mapped (D-7).
 func (s *session) perform(ctx context.Context, e *queue.Entry, pipe *frames.Pipeline) (*proto.ReadbackBody, error) {
+	if err := s.checkWindow(ctx, e.Cmd.Type); err != nil {
+		return nil, err
+	}
 	switch a := e.Args.(type) {
 	case *proto.WaitArgs:
 		return nil, s.wait(ctx, a, pipe)

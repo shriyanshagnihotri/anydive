@@ -120,6 +120,8 @@ type session struct {
 	tkDone      chan struct{}
 	lastWritten time.Time
 	approvals   map[string]bool // approval.request ids being answered
+
+	action actionState // worker goroutine only (RFC 0002)
 }
 
 func newSession(srv *Server, conn *websocket.Conn, id string) *session {

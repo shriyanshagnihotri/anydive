@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://anydive.invalid/proto/c1/result.schema.json",
-  "x-anydive-version": "0.1.0",
+  "x-anydive-version": "0.1.1",
   "title": "ResultBody",
   "description": "executor to brain. Exactly one per accepted command id, in queue order. Timing fields are on the executor clock and present once execution started.",
   "type": "object",
@@ -42,6 +42,10 @@
         "$ref": "../common.schema.json#/$defs/KeyName"
       },
       "description": "Every key the executor holds down after this command (from hold). Empty after stop, disconnect or takeover."
+    },
+    "window": {
+      "$ref": "../common.schema.json#/$defs/ActionWindow",
+      "description": "The action window after this command, when the target can tell (RFC 0002)."
     }
   },
   "allOf": [

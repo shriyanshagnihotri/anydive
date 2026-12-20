@@ -42,3 +42,4 @@ decides within the session that receives the RFC.
 | RFC | Title | Status | Version |
 | --- | --- | --- | --- |
 | [0001](0001-withdraw-announced-command.md) | Withdraw an announced command | accepted | 0.1.0 |
+| [0002](0002-action-window-on-results.md) | Action window on results | accepted | 0.1.1 |
