@@ -12,6 +12,9 @@ if arguments.contains("--version") {
   print(shimVersion)
   exit(0)
 }
+if arguments.contains("--draw") || arguments.contains("--render-marks") {
+  MarkHarness.run(arguments: arguments)
+}
 if arguments.contains("--voice") && !arguments.contains("--permissions")
   && !arguments.contains("--setup")
 {

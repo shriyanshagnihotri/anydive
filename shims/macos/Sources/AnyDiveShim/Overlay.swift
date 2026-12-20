@@ -36,11 +36,13 @@ final class Overlay {
       view.label = ""
       view.strokes = []
       view.trail = []
+      view.marks = []
       entry.actions.clear()
       followWindow(false)
     }
     if let label = params.label { view.label = label }
     if let strokes = params.strokes { view.strokes = strokes }
+    if let marks = params.marks { view.marks = MarkLayout.drawable(marks) }
     view.needsDisplay = true
     if let id = params.cancelApproval, card?.card.commandId == id { dismissCard() }
     if let approval = params.approval { show(approval, on: display) }
@@ -176,6 +178,7 @@ final class OverlayView: NSView {
   var label = ""
   var strokes: [OverlayStroke] = []
   var trail: [(point: OverlayPoint, at: Date)] = []
+  var marks: [OverlayMark] = []
 
   override var isFlipped: Bool { true }
 
@@ -183,6 +186,7 @@ final class OverlayView: NSView {
     NSColor.clear.set()
     dirtyRect.fill()
     for stroke in strokes { draw(stroke.points, kind: stroke.kind ?? .ink) }
+    MarkPainter(size: (bounds.width, bounds.height)).draw(marks)
     if trail.count > 1 { draw(trail.map(\.point), kind: .trail) }
     drawLabel()
   }

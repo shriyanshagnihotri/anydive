@@ -40,7 +40,7 @@ D-7). The helper adds the display's global origin. Numbers are JSON numbers; fra
 | `input.do` | `{id, display?, type, args, interactive?}` | `{held_keys: [key], detail?}` |
 | `cancel` | `{request: <rpc id of an input.do>}` | `{}` |
 | `inspect` | `{id, kind, display?, region?, query?, max_nodes?}` | `{kind, payload, truncated}` |
-| `overlay.update` | `{display?, label?, strokes?, clear?, approval?, cancel_approval?, action?}` | `{}` |
+| `overlay.update` | `{display?, label?, strokes?, clear?, approval?, cancel_approval?, action?, marks?}` | `{}` |
 | `release_all` | `{keys?: [key]}` | `{released: [key]}` |
 | `window` | `{}` | `{pid, app, title?, bounds?, activated_ms_ago?}` (RFC 0002; bounds in global points) |
 
@@ -91,6 +91,9 @@ D-7). The helper adds the display's global origin. Numbers are JSON numbers; fra
   a notification, for when Go stopped waiting. The pointer trail shows the last second of the
   helper's own pointer moves. `action` (added by ADR-0013) is
   `{kind, points?, button?, count?, dx?, dy?, caption?}` and animates the command about to run.
+  `marks` (ADR-0013, UX 3) is a list of `{kind, region?, text?, strokes?}` with `kind` one of
+  `point`, `ring`, `arrow`, `label` and `strokes`, `region` in display points. The list replaces
+  the marks shown; an empty list or `clear` removes them. The Go target does not send marks yet.
 - `release_all` posts key-up for every key the helper holds, for every modifier the system
   reports down, for each extra key in `keys` (Go passes what it believed held before a helper
   restart) and mouse-up for every pressed button. It also aborts a running `input.do`.

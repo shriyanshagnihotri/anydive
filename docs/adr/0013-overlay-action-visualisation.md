@@ -66,10 +66,17 @@ stay clean. Items marked *planned* are not built yet.
    `Clicking Save`. The action window has a soft cyan outline with its name. All of it stays
    visible while the user talks. It is drawn on the display that holds the action window
    (RFC 0003).
-3. **Pointing and labelling** (*planned*). This is a drawing primitive that does not act: a
-   point, ring, arrow, text label or freehand stroke list at a screen region, so the agent can
-   say "it's here". At first it is driven only from a test harness. Wiring it to the planner
-   needs a contract RFC.
+3. **Pointing and labelling** (built, not wired). The overlay can draw marks that do not act,
+   so the agent can say "it's here": a point, a glowing ring around a region, an arrow that
+   comes from the side with most room and stops at the ring, a text label in a pill above the
+   region (below it near the top edge), and freehand strokes. They use the brand cyan glow on
+   deep blue.
+   - Marks travel as C-5 `overlay.update` `marks` (ADR-0006). Up to 16 are shown, and labels
+     are one line of at most 80 characters.
+   - Two test harnesses drive them: `anydive-shim --render-marks file.json --out x.png` renders
+     offscreen (`TestMarksRenderOffscreen`), and `anydive-shim --draw file.json` shows them on
+     screen.
+   - Nothing in the session core or the planner sends marks. That needs a contract RFC.
 4. **Hand-off card** (*planned*). When the agent needs the human (sign-in, password, 2FA,
    captcha), a card says what to do and which key continues, for example
    `Your turn: sign in, then press ⌥⏎ to continue`. The agent never types credentials.

@@ -156,6 +156,24 @@ the windows are marked not shareable. When the policy asks for approval, a small
 countdown appears; no answer before the countdown ends is a deny. While the card is shown, moving
 the mouse to click it does not pause the run.
 
+### Pointing and labelling (harness only)
+
+The overlay can also draw marks that do not act: a point, a ring, an arrow, a label and freehand
+strokes at a region (ADR-0013). Nothing sends them during a run yet. Try them with a file such
+as:
+
+```json
+{"marks": [
+  {"kind": "ring", "region": {"x": 200, "y": 150, "width": 160, "height": 40}, "text": "Save"},
+  {"kind": "arrow", "region": {"x": 200, "y": 150, "width": 160, "height": 40}}
+]}
+```
+
+```bash
+bin/anydive-shim --render-marks marks.json --out marks.png --size 1280x800  # offscreen
+bin/anydive-shim --draw marks.json --seconds 6       # on the main display; add "display" for another
+```
+
 ## Manual checks
 
 With the permissions granted, from the repo root:

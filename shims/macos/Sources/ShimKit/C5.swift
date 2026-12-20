@@ -370,12 +370,14 @@ public struct OverlayParams: Codable, Equatable, Sendable {
   public var cancelApproval: String?
   /// The command about to run, animated by the overlay (ADR-0013).
   public var action: OverlayAction?
+  /// Pointing and labelling marks (ADR-0013, UX 3); replaces the marks shown. Empty removes them.
+  public var marks: [OverlayMark]?
 
   /// Creates overlay params.
   public init(
     display: String? = nil, label: String? = nil, strokes: [OverlayStroke]? = nil,
     clear: Bool? = nil, approval: ApprovalCard? = nil, cancelApproval: String? = nil,
-    action: OverlayAction? = nil
+    action: OverlayAction? = nil, marks: [OverlayMark]? = nil
   ) {
     self.display = display
     self.label = label
@@ -384,10 +386,11 @@ public struct OverlayParams: Codable, Equatable, Sendable {
     self.approval = approval
     self.cancelApproval = cancelApproval
     self.action = action
+    self.marks = marks
   }
 
   enum CodingKeys: String, CodingKey {
-    case display, label, strokes, clear, approval, action
+    case display, label, strokes, clear, approval, action, marks
     case cancelApproval = "cancel_approval"
   }
 }
