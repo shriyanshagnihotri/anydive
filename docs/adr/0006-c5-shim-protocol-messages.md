@@ -40,7 +40,7 @@ D-7). The helper adds the display's global origin. Numbers are JSON numbers; fra
 | `input.do` | `{id, display?, type, args, interactive?}` | `{held_keys: [key], detail?}` |
 | `cancel` | `{request: <rpc id of an input.do>}` | `{}` |
 | `inspect` | `{id, kind, display?, region?, query?, max_nodes?}` | `{kind, payload, truncated}` |
-| `overlay.update` | `{display?, label?, strokes?, clear?, approval?, cancel_approval?}` | `{}` |
+| `overlay.update` | `{display?, label?, strokes?, clear?, approval?, cancel_approval?, action?}` | `{}` |
 | `release_all` | `{keys?: [key]}` | `{released: [key]}` |
 
 - `Display` is `{id, x, y, width_points, height_points, width_pixels, height_pixels, scale,
@@ -88,7 +88,8 @@ D-7). The helper adds the display's global origin. Numbers are JSON numbers; fra
   (the human is expected to click), but the stop key still works. A new card replaces the old
   one, which ends deny by `timeout`. `cancel_approval` (a command id) removes that card without
   a notification, for when Go stopped waiting. The pointer trail shows the last second of the
-  helper's own pointer moves.
+  helper's own pointer moves. `action` (added by ADR-0013) is
+  `{kind, points?, button?, count?, dx?, dy?, caption?}` and animates the command about to run.
 - `release_all` posts key-up for every key the helper holds, for every modifier the system
   reports down, for each extra key in `keys` (Go passes what it believed held before a helper
   restart) and mouse-up for every pressed button. It also aborts a running `input.do`.

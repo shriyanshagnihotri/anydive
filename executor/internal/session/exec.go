@@ -386,6 +386,7 @@ func (s *session) perform(ctx context.Context, e *queue.Entry, pipe *frames.Pipe
 	if err != nil {
 		return nil, err
 	}
+	s.showAction(args)
 	out, err := s.srv.tgt.Do(ctx, s.targetCommand(e, args))
 	if err != nil {
 		return nil, err
@@ -467,6 +468,7 @@ func (s *session) wait(ctx context.Context, a *proto.WaitArgs, pipe *frames.Pipe
 // typeText sends text in chunks of at most 32 characters; a newer revision
 // interrupts it between chunks (C-2).
 func (s *session) typeText(ctx context.Context, e *queue.Entry, text string) error {
+	s.showAction(&proto.TextArgs{Text: text})
 	runes := []rune(text)
 	for i := 0; i < len(runes); i += textChunk {
 		s.mu.Lock()

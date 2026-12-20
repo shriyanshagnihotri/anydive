@@ -117,6 +117,19 @@ type overlayParams struct {
 	Clear          bool            `json:"clear,omitempty"`
 	Approval       *approvalCard   `json:"approval,omitempty"`
 	CancelApproval string          `json:"cancel_approval,omitempty"`
+	Action         *overlayAction  `json:"action,omitempty"`
+}
+
+// overlayAction is the command about to run (ADR-0013): points are display
+// points, like strokes. The caption never contains typed text.
+type overlayAction struct {
+	Kind    string         `json:"kind"`
+	Points  []overlayPoint `json:"points,omitempty"`
+	Button  string         `json:"button,omitempty"`
+	Count   int            `json:"count,omitempty"`
+	Dx      int64          `json:"dx,omitempty"`
+	Dy      int64          `json:"dy,omitempty"`
+	Caption string         `json:"caption,omitempty"`
 }
 
 type releaseAllParams struct {

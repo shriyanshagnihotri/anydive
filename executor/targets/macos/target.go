@@ -221,8 +221,14 @@ func (t *Target) HumanInput() <-chan targets.Takeover { return t.human }
 // Overlay updates the label, strokes and approval card.
 func (t *Target) Overlay(ctx context.Context, upd targets.OverlayUpdate) error {
 	t.mu.Lock()
-	p := overlayParams{Display: t.display, Label: upd.Label, Clear: upd.Clear}
+	display := t.display
 	t.mu.Unlock()
+	return t.call(ctx, "overlay.update", overlayFor(display, upd), nil)
+}
+
+// overlayFor maps a core overlay update to C-5 overlay.update params.
+func overlayFor(display string, upd targets.OverlayUpdate) overlayParams {
+	p := overlayParams{Display: display, Label: upd.Label, Clear: upd.Clear}
 	for _, s := range upd.Strokes {
 		os := overlayStroke{Kind: s.Kind}
 		for _, pt := range s.Points {
@@ -233,7 +239,14 @@ func (t *Target) Overlay(ctx context.Context, upd targets.OverlayUpdate) error {
 	if c := upd.Approval; c != nil {
 		p.Approval = &approvalCard{CommandID: c.CommandID, Summary: c.Summary, TimeoutMs: max(time.Until(c.Deadline).Milliseconds(), 0)}
 	}
-	return t.call(ctx, "overlay.update", p, nil)
+	if a := upd.Action; a != nil {
+		oa := &overlayAction{Kind: string(a.Kind), Button: string(a.Button), Count: a.Count, Dx: a.Dx, Dy: a.Dy, Caption: a.Caption}
+		for _, pt := range a.Points {
+			oa.Points = append(oa.Points, overlayPoint{X: float64(pt.X), Y: float64(pt.Y)})
+		}
+		p.Action = oa
+	}
+	return p
 }
 
 // Approve waits for the human's answer to the card shown through Overlay. The

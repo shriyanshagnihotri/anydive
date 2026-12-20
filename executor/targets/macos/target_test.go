@@ -2,6 +2,7 @@ package macos
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"image"
 	"os"
@@ -225,3 +226,17 @@ func TestFindShimPrefersExplicitPath(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func TestOverlayForMapsAction(t *testing.T) {
+	p := overlayFor("3", targets.OverlayUpdate{Action: &targets.OverlayAction{
+		Kind: targets.ActionClick, Points: []proto.Point{{X: 12, Y: 34}}, Button: proto.MouseButtonLeft, Count: 2, Caption: "Double-click",
+	}})
+	raw, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"display":"3","action":{"kind":"click","points":[{"x":12,"y":34}],"button":"left","count":2,"caption":"Double-click"}}`
+	if string(raw) != want {
+		t.Fatalf("got  %s\nwant %s", raw, want)
+	}
+}

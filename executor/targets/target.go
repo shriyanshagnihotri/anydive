@@ -140,6 +140,34 @@ type OverlayUpdate struct {
 	Strokes  []proto.Stroke
 	Clear    bool
 	Approval *ApprovalCard
+	// Action, when set, shows the command the core is about to run: a ghost
+	// pointer travelling to its points, a click ripple, a drag path, a scroll
+	// mark or a caption (ADR-0013). Targets without it simply ignore it.
+	Action *OverlayAction
+}
+
+// OverlayActionKind says how an OverlayAction is drawn.
+type OverlayActionKind string
+
+// Overlay action kinds (ADR-0013).
+const (
+	ActionMove   OverlayActionKind = "move"
+	ActionClick  OverlayActionKind = "click"
+	ActionDrag   OverlayActionKind = "drag"
+	ActionScroll OverlayActionKind = "scroll"
+	// ActionKey covers press, hold, release, text and launch: a caption only.
+	ActionKey OverlayActionKind = "key"
+)
+
+// OverlayAction is the core's own visualisation of one command. Points are
+// display points. Caption never contains typed text (ADR-0013).
+type OverlayAction struct {
+	Kind    OverlayActionKind
+	Points  []proto.Point
+	Button  proto.MouseButton
+	Count   int
+	Dx, Dy  int64
+	Caption string
 }
 
 // ApprovalCard is an approval request shown on the overlay.
