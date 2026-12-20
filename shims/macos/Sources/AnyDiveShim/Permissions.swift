@@ -15,7 +15,8 @@ enum PermissionCheck {
       postEvents: CGPreflightPostEventAccess())
   }
 
-  /// Shows the system prompts for every missing permission. Development aid only.
+  /// Shows the system prompts for the missing permissions AnyDive needs (Input Monitoring is not
+  /// one of them: the event tap is authorised by Accessibility). Development aid only.
   static func request() -> Permissions {
     let state = current()
     if !state.screenRecording { _ = CGRequestScreenCaptureAccess() }
@@ -23,7 +24,6 @@ enum PermissionCheck {
       let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
       _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
     }
-    if !state.inputMonitoring { _ = CGRequestListenEventAccess() }
     if !state.postEvents { _ = CGRequestPostEventAccess() }
     return current()
   }

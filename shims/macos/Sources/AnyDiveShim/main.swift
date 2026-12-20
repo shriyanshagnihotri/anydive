@@ -12,8 +12,14 @@ if arguments.contains("--version") {
   print(shimVersion)
   exit(0)
 }
-if arguments.contains("--request-permissions") {
-  let state = PermissionCheck.request()
+if arguments.contains("--setup") {
+  exit(Setup.run())
+}
+if arguments.contains("--permissions") || arguments.contains("--request-permissions") {
+  // --permissions only reads the state; --request-permissions also shows the system prompts.
+  let state =
+    arguments.contains("--request-permissions")
+    ? PermissionCheck.request() : PermissionCheck.current()
   let encoder = JSONEncoder()
   encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
   if let data = try? encoder.encode(state), let text = String(data: data, encoding: .utf8) {

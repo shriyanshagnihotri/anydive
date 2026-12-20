@@ -2,9 +2,9 @@
 
 package macos
 
-// Manual checks on a real Mac (A-3 acceptance). They need Screen Recording,
-// Accessibility and Input Monitoring for the process that runs them (the
-// terminal app), so they are excluded unless built with -tags needs_permission:
+// Manual checks on a real Mac (A-3 acceptance). They need Accessibility and
+// Screen Recording for the app that runs them (the terminal app; see
+// bin/anydive-shim --setup), so they are excluded unless built with -tags needs_permission:
 //
 //	make -C . build   # builds bin/anydive-shim
 //	ANYDIVE_SHIM=$PWD/bin/anydive-shim go test -tags needs_permission -run Manual -v ./executor/targets/macos
@@ -114,9 +114,6 @@ func TestManualTextEdit(t *testing.T) {
 // takeover and no key may stay held.
 func TestManualTakeover(t *testing.T) {
 	tg := realTarget(t)
-	if !tg.Permissions().InputMonitoring {
-		t.Skip("Input Monitoring missing: see docs/targets/macos.md")
-	}
 	do(t, tg, proto.CommandTypeHold, &proto.HoldArgs{Key: "shift"})
 	t.Log("move the mouse now")
 	done := make(chan time.Time, 1)

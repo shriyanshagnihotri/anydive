@@ -84,7 +84,8 @@ public struct Permissions: Codable, Equatable, Sendable {
   public var screenRecording: Bool
   /// Accessibility, needed for readback and for posting input.
   public var accessibility: Bool
-  /// Input Monitoring, needed for the event tap (takeover and stop key).
+  /// Input Monitoring. Reported for diagnostics only: the event tap is an active pass-through
+  /// tap authorised by Accessibility, so Input Monitoring is not required.
   public var inputMonitoring: Bool
   /// Permission to post synthetic events.
   public var postEvents: Bool

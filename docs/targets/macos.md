@@ -25,41 +25,72 @@ or `.build/debug` in a source checkout, then `PATH`.
 
 ## Permissions
 
-macOS asks for three permissions. Each one is granted to the app that starts the executor,
-usually your terminal (Terminal, iTerm, or your editor's terminal), not to `anydive-shim` itself,
-because macOS attributes a helper's requests to the app that launched it.
+AnyDive needs two permissions. macOS grants them to the app that started the executor (the
+"responsible" app: your terminal, editor or agent host, for example Terminal or Orca Agents),
+not to `anydive-shim` itself.
 
 | Permission | System Settings, Privacy & Security | What needs it | Without it |
 | --- | --- | --- | --- |
+| Accessibility | Accessibility | Posting input, `accessibility` and `text` readback, watching for your input (takeover and stop key) | `permission_missing` from input and readback; no takeover |
 | Screen Recording | Screen & System Audio Recording | Frames and `still` readback | `permission_missing` from capture and `inspect still` |
-| Accessibility | Accessibility | Posting input, `accessibility` and `text` readback | `permission_missing` from input and readback |
-| Input Monitoring | Input Monitoring | Detecting human input (takeover) and the stop key | No takeover and no stop key. Do not run unattended without it |
 
-To grant them:
+Input Monitoring is not needed. The helper watches human input with an active pass-through event
+tap, which Accessibility authorises: it returns every event unchanged, never delays it beyond
+copying a few fields, and re-enables itself if macOS disables it. `describe` still reports
+`input_monitoring` for diagnostics.
 
-1. Open System Settings, then Privacy & Security.
-2. For each of the three sections above, click the add button (+) and choose your terminal app
-   from Applications (for example `/System/Applications/Utilities/Terminal.app`), or turn on
-   its switch if it is already listed.
-3. Quit and reopen the terminal. Screen Recording in particular only applies after a restart.
+### Guided setup
 
-You can also let macOS show its prompts: from the same terminal run
+From the terminal or app you will run AnyDive from:
 
 ```bash
-bin/anydive-shim --request-permissions
+bin/anydive-shim --setup
 ```
 
-It prints the current state as JSON and opens the prompts for anything missing. It never changes
-a setting by itself.
+It names the app macOS will attribute the permissions to, then for Accessibility and then Screen
+Recording: shows the system prompt, opens the exact System Settings pane and waits until you turn
+the switch on (it checks from a fresh process each second, up to 5 minutes). It says when that
+app must be quit and reopened (Screen Recording applies only after a restart). It never changes a
+setting itself.
 
-Check the state at any time:
+```text
+AnyDive needs two macOS permissions: Accessibility and Screen Recording.
+macOS grants them to the app that started this helper: Terminal
+Input Monitoring is not needed.
+
+[1/2 Accessibility] already granted.
+[2/2 Screen & System Audio Recording] needed to see the screen (frames and still readback).
+  System Settings is open at Privacy & Security, Screen & System Audio Recording.
+  Turn on Terminal there (use + to add it if it is not listed).
+  Waiting for the grant... granted.
+
+Quit and reopen Terminal before running AnyDive:
+macOS applies Screen Recording to an app only after it restarts.
+```
+
+`bin/anydive-shim --permissions` prints the current state as JSON without prompting, and
+`--request-permissions` only shows the prompts. Over the protocol:
 
 ```bash
 echo '{"jsonrpc":"2.0","id":1,"method":"describe"}' | bin/anydive-shim
 ```
 
-`permissions` in the reply lists `screen_recording`, `accessibility`, `input_monitoring` and
-`post_events`. `anydive doctor` will report the same once it exists (A-10).
+### Plan: a signed AnyDive Helper.app (release, A-0)
+
+Today the permissions belong to whichever app launches AnyDive, so switching terminals means
+granting again, and the prompts name that app rather than AnyDive. For releases:
+
+1. Ship the helper as `AnyDive Helper.app` (bundle id `dev.anydive.helper`, `LSUIElement` true,
+   so it has no Dock icon),
+   with `anydive-shim` as its main executable and an icon from `assets/brand`.
+2. Sign with a Developer ID certificate and the hardened runtime, notarise and staple. A stable
+   signature keeps the grants across updates.
+3. Have the executor start the helper through Launch Services (`open -a "AnyDive Helper" --args
+   ...` or `NSWorkspace.openApplication`) with its stdin and stdout on a Unix socket instead of
+   pipes, so macOS treats the helper as its own responsible app and the grants attach to AnyDive
+   itself, whatever terminal runs the executor.
+4. `--setup` then names "AnyDive Helper" and the doctor (A-10) checks the helper's grants.
+5. Keep the pipe mode for development builds; the C-5 messages do not change.
 
 ## Running unsigned in development
 
@@ -71,8 +102,7 @@ Signing and notarisation are release tasks (A-0.7). In development:
 - If you start the executor some other way (a launch agent, an IDE run configuration), that
   process is the one that needs the permissions. If you granted a binary directly, macOS may drop
   the grant after a rebuild changes its signature; grant it again, or reset with
-  `tccutil reset ScreenCapture`, `tccutil reset Accessibility` or `tccutil reset ListenEvent`
-  and grant again.
+  `tccutil reset ScreenCapture` or `tccutil reset Accessibility` and grant again.
 
 ## Safety behaviour
 
@@ -121,7 +151,7 @@ ANYDIVE_SHIM=$PWD/bin/anydive-shim go -C executor test -tags needs_permission -r
   checks that the captured pixels there do not change. Only region hashes are compared, in
   memory. It moves no pointer and types nothing.
 - `TestManualTakeover` holds Shift and starts a slow pointer move; move the mouse yourself. The
-  move must stop within 100 ms and no key may stay held.
+  move must stop within 100 ms and no key may stay held. It needs only Accessibility.
 
 All are skipped, with the missing permission named, when a permission is not granted.
 

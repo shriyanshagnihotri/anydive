@@ -62,10 +62,10 @@ final class Shim: @unchecked Sendable {
     tap.onStopKey = { [weak self] in self?.stopKeyPressed() }
   }
 
-  /// Installs the event tap, retrying every two seconds until Input Monitoring is granted.
+  /// Installs the event tap, retrying every two seconds until Accessibility is granted.
   func startTap() {
     if tap.start() { return }
-    log("warn", "event tap unavailable: grant Input Monitoring; retrying")
+    log("warn", "event tap unavailable: grant Accessibility; retrying")
     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.startTap() }
   }
 
