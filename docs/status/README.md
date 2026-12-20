@@ -17,6 +17,7 @@ A-0 refreshes this table when merging.
 | A-7 | Safety | W-2 | waiting on G-1 | | |
 | A-8 | Verify and trace | W-2 | waiting on G-1 | | |
 | A-10 | Surfaces | W-2 | waiting on G-1 | | |
+| A-13 | Voice | 0.1 (ADR-0014) | in progress | ADR-0014 | voice helper, `anydive.voice` |
 
 ## Gates
 
