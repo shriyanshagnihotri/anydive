@@ -13,6 +13,9 @@ final class ActionView: NSView {
   private let ghost = CAShapeLayer()
   private let pill = CALayer()
   private let pillText = CATextLayer()
+  private let frameRing = CAShapeLayer()
+  private let windowTag = CALayer()
+  private let windowTagText = CATextLayer()
   private var ghostAt: OverlayPoint?
   private var hideWork: DispatchWorkItem?
   private var captionWork: DispatchWorkItem?
@@ -32,6 +35,7 @@ final class ActionView: NSView {
     wantsLayer = true
     root.isGeometryFlipped = true
     root.masksToBounds = false
+    setUpOutline()
     setUpGhost()
     setUpPill()
   }
@@ -44,6 +48,7 @@ final class ActionView: NSView {
   /// Sets the backing scale for crisp text after the window moves to a screen.
   func setScale(_ scale: CGFloat) {
     pillText.contentsScale = scale
+    windowTagText.contentsScale = scale
     root.contentsScale = scale
   }
 
@@ -91,7 +96,65 @@ final class ActionView: NSView {
     captionWork?.cancel()
     ghost.opacity = 0
     pill.opacity = 0
+    frameRing.opacity = 0
+    windowTag.opacity = 0
     ghostAt = nil
+  }
+
+  // MARK: Action window outline
+
+  private func setUpOutline() {
+    frameRing.fillColor = nil
+    frameRing.strokeColor = Self.cyan
+    frameRing.lineWidth = 3
+    frameRing.shadowColor = Self.cyan
+    frameRing.shadowOpacity = 0.9
+    frameRing.shadowRadius = 10
+    frameRing.shadowOffset = .zero
+    frameRing.opacity = 0
+    frameRing.zPosition = 1
+    root.addSublayer(frameRing)
+    windowTag.backgroundColor = Self.deepBlue.copy(alpha: 0.92)
+    windowTag.borderColor = Self.cyan
+    windowTag.borderWidth = 1
+    windowTag.cornerRadius = 9
+    windowTag.opacity = 0
+    windowTag.zPosition = 2
+    windowTagText.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+    windowTagText.fontSize = 12
+    windowTagText.foregroundColor = CGColor(gray: 1, alpha: 1)
+    windowTagText.alignmentMode = .center
+    windowTagText.truncationMode = .end
+    windowTag.addSublayer(windowTagText)
+    root.addSublayer(windowTag)
+  }
+
+  /// Outlines the action window (display points) with its name above it; nil hides it.
+  func outline(_ rect: CGRect?, label: String) {
+    guard let rect, rect.width > 4, rect.height > 4 else {
+      fadeOut(frameRing, duration: 0.3)
+      fadeOut(windowTag, duration: 0.3)
+      return
+    }
+    let ring = rect.insetBy(dx: -3, dy: -3)
+    frameRing.path = CGPath(roundedRect: ring, cornerWidth: 11, cornerHeight: 11, transform: nil)
+    frameRing.removeAnimation(forKey: "fade")
+    frameRing.opacity = 0.9
+    guard !label.isEmpty else {
+      fadeOut(windowTag, duration: 0.3)
+      return
+    }
+    let font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+    let width = min(ceil((label as NSString).size(withAttributes: [.font: font]).width) + 22, 420)
+    let height = 22.0
+    // Above the window's top-left corner, or just inside it when there is no room above.
+    let y = ring.minY - height - 4 >= 0 ? ring.minY - height - 4 : ring.minY + 6
+    let x = min(max(ring.minX, 4), max(bounds.width - width - 4, 4))
+    windowTagText.string = label
+    windowTag.frame = CGRect(x: x, y: y, width: width, height: height)
+    windowTagText.frame = CGRect(x: 6, y: 4, width: width - 12, height: 16)
+    windowTag.removeAnimation(forKey: "fade")
+    windowTag.opacity = 1
   }
 
   // MARK: Ghost pointer

@@ -40,6 +40,7 @@ let writer = LineWriter { data in
 let shim = Shim(writer: writer)
 DispatchQueue.main.async {
   shim.overlay.prepare()
+  shim.windows.start()
   shim.startTap()
 }
 

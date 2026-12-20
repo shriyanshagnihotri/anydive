@@ -1,5 +1,5 @@
 // Overlay (A-3.6): a transparent click-through window per display with the current label, a
-// pointer trail and strokes, the animated action view (ActionLayer.swift), plus a clickable approval card with a countdown. The helper's own
+// pointer trail and strokes, the animated action view and action-window outline (ActionLayer.swift), plus a clickable approval card with a countdown. The helper's own
 // windows are always excluded from capture (Capture), and sharingType is .none as a second guard.
 
 import AppKit
@@ -15,6 +15,11 @@ final class Overlay {
   var onDecision: ((ApprovalNotice) -> Void)?
   /// Called when a card appears (true) or goes away (false).
   var onCardVisible: ((Bool) -> Void)?
+  /// Reads the front window off the main thread and calls back on it (RFC 0002). During a run
+  /// (from the first action until clear) the overlay outlines that window.
+  var windowSource: ((@escaping (WindowResult?) -> Void) -> Void)?
+  private var outlineTimer: Timer?
+  private var refreshing = false
 
   /// Creates the primary display's window up front, so the helper owns a window before capture
   /// builds its first filter.
@@ -32,13 +37,55 @@ final class Overlay {
       view.strokes = []
       view.trail = []
       entry.actions.clear()
+      followWindow(false)
     }
     if let label = params.label { view.label = label }
     if let strokes = params.strokes { view.strokes = strokes }
     view.needsDisplay = true
     if let id = params.cancelApproval, card?.card.commandId == id { dismissCard() }
     if let approval = params.approval { show(approval, on: display) }
-    if let action = params.action { entry.actions.show(action, pointer: Self.pointer(on: display)) }
+    if let action = params.action {
+      entry.actions.show(action, pointer: Self.pointer(on: display))
+      followWindow(true)
+    }
+  }
+
+  /// Starts or stops outlining the front window, refreshed every 0.4 s.
+  private func followWindow(_ on: Bool) {
+    guard on else {
+      outlineTimer?.invalidate()
+      outlineTimer = nil
+      for entry in windows.values { entry.actions.outline(nil, label: "") }
+      return
+    }
+    guard outlineTimer == nil else { return }
+    let timer = Timer(timeInterval: 0.4, repeats: true) { [weak self] _ in self?.refreshOutline() }
+    RunLoop.main.add(timer, forMode: .common)
+    outlineTimer = timer
+    refreshOutline()
+  }
+
+  private func refreshOutline() {
+    guard !refreshing, let source = windowSource else { return }
+    refreshing = true
+    source { [weak self] front in
+      guard let self else { return }
+      self.refreshing = false
+      if self.outlineTimer != nil { self.drawOutline(front) }
+    }
+  }
+
+  private func drawOutline(_ front: WindowResult?) {
+    for display in Displays.all() {
+      var local: CGRect?
+      if let bounds = front?.bounds, display.globalBounds.intersects(bounds) {
+        local = CGRect(
+          x: bounds.x - display.x, y: bounds.y - display.y, width: bounds.width,
+          height: bounds.height)
+      }
+      if local == nil && windows[display.id] == nil { continue }
+      surface(for: display).actions.outline(local, label: front?.label ?? "")
+    }
   }
 
   /// The real pointer in display points, if it is on this display.

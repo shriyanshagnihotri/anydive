@@ -114,6 +114,13 @@ Signing and notarisation are release tasks (A-0.7). In development:
 - **Capture exclusions.** Apps (by name or bundle id) and windows (by exact title) listed under
   `exclude_from_capture` in the policy are removed by ScreenCaptureKit before a frame exists, so
   they never leave the machine. The overlay is always excluded.
+- **Locked screen.** While the login window is in front (screen locked, or another user's
+  session), the helper refuses every input with `target_error` "the screen is locked", so text can
+  never land in the password field.
+- **Action window.** The executor remembers the app and window it acts in and reports it on each
+  result. If another app comes to the front on its own between two commands, the next pointer or
+  key command is refused as `stale_frame` ("window changed: ...") instead of landing in the wrong
+  app (RFC 0002).
 - **Secure fields.** Password fields are reported as `secure` and their value is never read.
 - **Frames stay in memory.** Neither the helper nor the target writes images to disk.
 
@@ -126,6 +133,9 @@ A transparent window on each display that ignores clicks shows what the agent is
   scrolls a pair of chevrons in the scroll direction.
 - A caption pill next to the pointer names the step: `Double-click`, `⌘-Click`, `Pressing ⌘S`,
   `Holding ⇧`, `Opening TextEdit`. Typed text is never shown, only `Typing (17 chars)`.
+- A cyan outline glows around the action window (the front app's focused window), with its name
+  above it, for example `TextEdit — note.txt`. It follows the window as it moves or changes, from
+  the first command until the run ends.
 - The current step label from the brain sits at the top of the screen, and the brain's own
   strokes are drawn as before.
 
