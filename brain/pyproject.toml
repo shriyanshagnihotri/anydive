@@ -8,6 +8,7 @@ dependencies = [
     "anthropic>=2.23",
     "httpx2>=2.18",
     "pydantic>=2.9",
+    "pyyaml>=6.0",
     "websockets>=14.0",
 ]
 

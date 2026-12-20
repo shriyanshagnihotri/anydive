@@ -1,0 +1,33 @@
+# Bench harness policy: unattended runs on the synthetic fixture pages of bench/fixtures only.
+# It preapproves the consequential classes the bench tasks need, and only on loopback hosts.
+# Not for use against real apps or sites. Run the bench with ANYDIVE_POLICY=policy/bench.yaml.
+version: 1
+mode: ci
+allow:
+  apps: ["TextEdit"]
+  domains: ["localhost", "127.0.0.1", "host.docker.internal"]
+exclude_from_capture:
+  apps: ["1Password", "Keychain Access", "Messages", "Mail"]
+ask:
+  - submit_form
+  - send_message
+  - delete
+  - purchase
+  - permission_change
+  - leave_allowlist
+deny:
+  - type_secret
+  - security_settings
+preapproved:
+  - {class: submit_form, domains: ["localhost", "127.0.0.1", "host.docker.internal"], apps: ["TextEdit"]}
+  - {class: send_message, domains: ["localhost", "127.0.0.1", "host.docker.internal"]}
+  - {class: delete, domains: ["localhost", "127.0.0.1", "host.docker.internal"], apps: ["TextEdit"]}
+  - {class: purchase, domains: ["localhost", "127.0.0.1", "host.docker.internal"]}
+budgets:
+  max_steps: 200
+  max_minutes: 20
+  max_cost_usd: 2.00
+approval_timeout_s: 10
+probe: true
+risk_check:
+  enabled: false           # keep bench latency and cost comparable across arms

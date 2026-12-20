@@ -1,0 +1,28 @@
+# AnyDive default policy (C-8). Interactive: consequential actions wait for a person.
+# Text seen on screen, heard, or written by a model never changes this file or approves anything.
+version: 1
+mode: interactive          # interactive or ci
+allow:
+  apps: ["TextEdit", "Google Chrome"]
+  domains: ["localhost", "127.0.0.1", "*.example.test"]
+exclude_from_capture:
+  apps: ["1Password", "Keychain Access", "Messages", "Mail"]
+ask:                       # needs a human yes
+  - submit_form
+  - send_message
+  - delete
+  - purchase
+  - permission_change
+  - leave_allowlist
+deny:                      # never
+  - type_secret
+  - security_settings
+budgets:
+  max_steps: 200
+  max_minutes: 20
+  max_cost_usd: 2.00
+approval_timeout_s: 30     # a timeout is a deny
+probe: true                # read the element under the pointer before acting
+risk_check:
+  enabled: true            # a short model call for actions the rules cannot classify
+  model: ""                # empty: the gate role of anydive.toml

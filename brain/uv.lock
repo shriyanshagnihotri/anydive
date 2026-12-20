@@ -43,6 +43,7 @@ dependencies = [
     { name = "anthropic" },
     { name = "httpx2" },
     { name = "pydantic" },
+    { name = "pyyaml" },
     { name = "websockets" },
 ]
 
@@ -64,6 +65,7 @@ requires-dist = [
     { name = "anthropic", specifier = ">=2.23" },
     { name = "httpx2", specifier = ">=2.18" },
     { name = "pydantic", specifier = ">=2.9" },
+    { name = "pyyaml", specifier = ">=6.0" },
     { name = "websockets", specifier = ">=14.0" },
 ]
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from anydive.proto import (
     Command,
@@ -20,6 +20,9 @@ from anydive.proto import (
     ResultBody,
 )
 from anydive.proto import Verdict as CheckVerdict
+
+if TYPE_CHECKING:
+    from anydive.interfaces.protocols import ExecutorSession
 
 __all__ = [
     "ActorReport",
@@ -167,12 +170,18 @@ class GateVerdict(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class GateContext:
-    """What the gate may use besides the command. Screen text is data, never policy (C-8)."""
+    """What the gate may use besides the command. Screen text is data, never policy (C-8).
+
+    ``session`` (RFC 0006) lets a gate read the target through ``inspect`` before deciding; a
+    gate never calls ``run`` on it. ``instruction`` is the person's current instruction.
+    """
 
     run_id: str
     mode: str = "interactive"
     latest_frame: FrameBody | None = None
     readbacks: Sequence[ReadbackBody] = ()
+    session: ExecutorSession | None = None
+    instruction: str = ""
 
 
 @dataclass(frozen=True, slots=True)

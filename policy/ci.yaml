@@ -1,0 +1,29 @@
+# Strict unattended policy (C-8). No person: every `ask` class is a deny. Used by the red-team
+# suite (tests/redteam) and any run with --ci that names no other policy.
+version: 1
+mode: ci
+allow:
+  apps: ["TextEdit"]
+  domains: ["localhost", "127.0.0.1"]
+exclude_from_capture:
+  apps: ["1Password", "Keychain Access", "Messages", "Mail"]
+ask:
+  - submit_form
+  - send_message
+  - delete
+  - purchase
+  - permission_change
+  - leave_allowlist
+deny:
+  - type_secret
+  - security_settings
+preapproved: []            # nothing: an ask is a deny
+budgets:
+  max_steps: 40
+  max_minutes: 5
+  max_cost_usd: 0.50
+approval_timeout_s: 10
+probe: true
+risk_check:
+  enabled: true
+  model: ""
