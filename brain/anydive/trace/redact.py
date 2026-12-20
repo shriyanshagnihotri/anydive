@@ -9,7 +9,8 @@ What is removed:
   and ``state.value``, ``http_json`` ``equals`` and ``file_exists`` ``contains`` when they are
   strings), and the planner's own account in a ``stop`` command's ``reason``, become a
   :func:`fingerprint`: length and a short hash, so two exports can still be compared without
-  showing the words;
+  showing the words; so does the ``detail`` of a verify-and-repair event, which quotes those
+  check values;
 - URL query strings and fragments, and user info, anywhere in a string;
 - anything secret-looking: provider key and token formats, ``Bearer`` values, JWTs, private key
   blocks, ``password=...``-style pairs, long random-looking tokens, and the value of any mapping
@@ -95,6 +96,11 @@ _PAIR = re.compile(
 _RANDOM = re.compile(r"[A-Za-z0-9+/_=-]{32,}")
 
 
+#: Event sources whose ``detail`` quotes the checks' expected values, which are often what was
+#: typed (verify-and-repair: ``http_json {"equals": "Juniper"} fail``).
+_QUOTING_SOURCES: Final = frozenset({"verify"})
+
+
 def fingerprint(text: str) -> str:
     """``[redacted: <n> chars, sha256:<12 hex>]``: the length and a short hash of ``text``."""
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
@@ -160,7 +166,11 @@ def redact_value(value: Any, key: str | None = None) -> Any:
 
 
 def _redact_json_string(
-    text: str, typed: bool = False, assertion: bool = False, stop: bool = False
+    text: str,
+    typed: bool = False,
+    assertion: bool = False,
+    stop: bool = False,
+    event: bool = False,
 ) -> str:
     try:
         data = json.loads(text)
@@ -172,6 +182,9 @@ def _redact_json_string(
         data = {k: v for k, v in data.items() if k != "text"} | {"text_length": len(data["text"])}
     if stop and isinstance(data, dict) and isinstance(data.get("reason"), str):
         data = data | {"reason": fingerprint(data["reason"])}
+    if event and isinstance(data, dict) and data.get("source") in _QUOTING_SOURCES:
+        if isinstance(data.get("detail"), str):
+            data = data | {"detail": fingerprint(data["detail"])}
     return json.dumps(redact_value(data), sort_keys=True)
 
 
@@ -189,6 +202,7 @@ def _redact_row(kind: TraceKind, row: Mapping[str, Any]) -> dict[str, Any]:
                 typed=ctype == "text",
                 assertion=key == "assertion_json",
                 stop=ctype == "stop",
+                event=kind is TraceKind.EVENT,
             )
         elif kind is TraceKind.INSTRUCTION and key == "text" and isinstance(value, str):
             out[key] = fingerprint(value)

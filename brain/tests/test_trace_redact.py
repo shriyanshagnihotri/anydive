@@ -174,3 +174,30 @@ def test_stop_reasons_and_check_values_that_echo_typed_text_are_fingerprinted() 
         },
     )
     assert json.loads(redact_event(check).row["assertion_json"])["equals"] == 3
+
+
+def test_verify_event_details_that_quote_check_values_are_fingerprinted() -> None:
+    """G-2 follow-up: the verify note quotes the expected value ("Juniper"), which was typed."""
+    detail = 'checks did not pass (http_json {"equals": "Juniper", "pointer": "/display_name"})'
+    event = TraceEvent(
+        run_id="r",
+        kind=TraceKind.EVENT,
+        row={
+            "at_us": 1,
+            "kind": "error",
+            "detail_json": json.dumps({"source": "verify", "detail": detail}),
+        },
+    )
+    out = json.loads(redact_event(event).row["detail_json"])
+    assert out["source"] == "verify"
+    assert "Juniper" not in out["detail"] and out["detail"].startswith("[redacted: ")
+    other = TraceEvent(
+        run_id="r",
+        kind=TraceKind.EVENT,
+        row={
+            "at_us": 1,
+            "kind": "error",
+            "detail_json": json.dumps({"source": "model", "detail": "x"}),
+        },
+    )
+    assert json.loads(redact_event(other).row["detail_json"])["detail"] == "x"

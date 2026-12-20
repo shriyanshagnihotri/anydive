@@ -11,7 +11,13 @@ from a5_planner_helpers import ScriptedProvider, frame, ok, turn
 
 from anydive.config import load_config
 from anydive.interfaces import Observation, PlannedCommand, TaskState
-from anydive.planner.generic import BATCH_NOTE, GenericPlanner, generic_tools, make_input_hook
+from anydive.planner.generic import (
+    BATCH_NOTE,
+    GENERIC_SYSTEM_PROMPT,
+    GenericPlanner,
+    generic_tools,
+    make_input_hook,
+)
 from anydive.planner.results import HALT_TEXT
 from anydive.planner.select import make_planner
 from anydive.proto import CommandState, CommandType
@@ -190,3 +196,13 @@ async def test_a_key_name_that_is_no_key_is_refused_with_an_error(text: str) -> 
     ]
     assert "is not a key name" in results[0]["content"]
     assert results[1]["content"] == HALT_TEXT
+
+
+def test_system_prompt_says_how_to_choose_from_a_dropdown() -> None:
+    """Headless frames never show an open <select> list; qwen4 clicked where the list should be
+    and gave up with "only Basic is offered" (G-2, form-order-pro 7/10). Typing the option's text
+    into the focused dropdown works."""
+    assert "type the option's visible text" in GENERIC_SYSTEM_PROMPT
+    assert "do not use arrow keys" in GENERIC_SYSTEM_PROMPT
+    # a left_click and type on the pre-filled quantity gave "13", not "3" (2 runs in 10)
+    assert "triple_click the field" in GENERIC_SYSTEM_PROMPT

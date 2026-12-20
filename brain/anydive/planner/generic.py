@@ -197,6 +197,13 @@ order you give them and stop at the first failure.
 - Use one call alone only when the next step depends on what the screen shows after it.
 - You get a new screenshot after each response.
 
+Forms
+- A dropdown's list of options is not drawn in the screenshot, so the closed dropdown is all you \
+will see. To choose an option, click the dropdown, then type the option's visible text. Do not \
+click where you expect the list, and do not use arrow keys.
+- Typing adds to what a field already holds. When a field shows a value you must replace (a \
+quantity of 1, a pre-filled name), triple_click the field, not left_click, then type.
+
 Finishing
 - Before finish with outcome done, call inspect in a response of its own and check the readback \
 shows the task is complete. Then call finish, alone.

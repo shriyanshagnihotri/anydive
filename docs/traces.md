@@ -29,9 +29,15 @@ anydive trace export last --html -o run.html  # one self-contained HTML page
 ```
 
 `show` and `export` are redacted unless you pass `--no-redact`: typed text is kept as its length
-only; the instruction text, the text or value a check looks for, and the planner's reason in a `stop`
-command (it often repeats what was typed) are kept as their length and a short hash; URLs lose their
-query strings; and anything that looks like a key, token or password is replaced by `[redacted]`.
+only; the instruction text, the text or value a check looks for, the planner's reason in a `stop`
+command, and the note of a verify-and-repair event (both often repeat what was typed) are kept as their
+length and a short hash; URLs lose their query strings; and anything that looks like a key, token or
+password is replaced by `[redacted]`.
+
+The stored trace itself keeps the text of a `text` command when the field is known not to be secure:
+steps of the fast planner type into a field they have read back first, so the store has their text
+(C-7). Text typed into a secure field, or wherever focus is not known (Claude's own typing), is stored
+as its length only. Exports apply the rules above to all of it.
 
 The HTML report shows the run's timeline, every step with the model role that took it, the commands
 and their results, checks, approvals, model calls and cost. Through MCP, the `get_trace` tool returns

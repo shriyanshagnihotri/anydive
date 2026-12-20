@@ -69,6 +69,7 @@ Only numbers the bench has produced, on the browser suite:
 | Qwen4 35B-A3B alone | 66 | 79 % | 1417 ms | ADR-0015 |
 | DeepSeek V4.1 Flash alone | 66 | 58 % | 1174 ms | ADR-0015 |
 | Fast planner (Qwen4) with Claude fallback, repair at done | 220 | 100 % | 1717 ms | [G-1](gates/g1.md) |
+| Same, G-2 follow-up (after `hand_off`, #88) | 213 | 95 % | 2231 ms | [G-2](gates/g2.md#follow-up-run-384b9bc) |
 | Claude Sonnet 5.5 alone | 44 | 84 % | 2524 ms | [G-2](gates/g2.md) |
 | Qwen4 35B-A3B alone | 220 | 95 % | 1395 ms | [G-2](gates/g2.md) |
 
