@@ -116,6 +116,20 @@ func New(ctx context.Context, o Options) (*Target, error) {
 	return t, nil
 }
 
+// awakeFlags keep a headed window rendering and running timers while it is
+// behind other windows or not focused. Without them a canvas the target draws
+// on does not paint and popups show late. They are set here, not left to the
+// chromedp defaults, so a dependency update cannot drop them.
+var awakeFlags = []string{
+	"disable-backgrounding-occluded-windows",
+	"disable-renderer-backgrounding",
+	"disable-background-timer-throttling",
+}
+
+// disabledFeatures is the --disable-features list. CalculateNativeWinOcclusion
+// is the Windows occlusion tracker (a no-op elsewhere).
+const disabledFeatures = "Translate,BlinkGenPropertyTrees,MediaRouter,OptimizationHints,CalculateNativeWinOcclusion"
+
 func execOptions(o Options) []chromedp.ExecAllocatorOption {
 	opts := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
 	if !o.Headless {
@@ -125,11 +139,14 @@ func execOptions(o Options) []chromedp.ExecAllocatorOption {
 	// emulation, so the window size does not change frame geometry.
 	opts = append(opts,
 		chromedp.WindowSize(o.Width, o.Height+120),
-		chromedp.Flag("disable-features", "Translate,BlinkGenPropertyTrees,MediaRouter,OptimizationHints"),
+		chromedp.Flag("disable-features", disabledFeatures),
 		chromedp.Flag("no-service-autorun", true),
 		chromedp.Flag("disable-component-update", true),
 		chromedp.Flag("disable-domain-reliability", true),
 	)
+	for _, f := range awakeFlags {
+		opts = append(opts, chromedp.Flag(f, true))
+	}
 	if o.Chrome != "" {
 		opts = append(opts, chromedp.ExecPath(o.Chrome))
 	}
@@ -167,6 +184,13 @@ func (t *Target) start(parent context.Context) error {
 
 	if err := t.setViewport(sctx); err != nil {
 		return err
+	}
+	// A headed window we launched starts in front, once, so it renders from
+	// the first frame. Attached browsers belong to someone else: left alone.
+	if !t.opts.Headless && t.opts.Attach == "" {
+		if _, err := cdp.Call(sctx, t.tab, page.BringToFront, cdp.Empty{}); err != nil {
+			return fmt.Errorf("browser: bring to front: %w", err)
+		}
 	}
 	if err := t.setupEvents(sctx, c.BrowserContextID); err != nil {
 		return err

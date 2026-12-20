@@ -105,6 +105,12 @@ var testPages = map[string]string{
 
 func startTarget(t *testing.T) (*Target, string) {
 	t.Helper()
+	return startTargetWith(t, nil)
+}
+
+// startTargetWith is startTarget with extra target options.
+func startTargetWith(t *testing.T, extra map[string]string) (*Target, string) {
+	t.Helper()
 	if os.Getenv("ANYDIVE_BROWSER_TESTS") != "1" {
 		t.Skip("set ANYDIVE_BROWSER_TESTS=1 to run browser integration tests")
 	}
@@ -134,6 +140,9 @@ func startTarget(t *testing.T) (*Target, string) {
 	}
 	if runtime.GOOS == "linux" {
 		opts[OptNoSandbox] = "true"
+	}
+	for k, v := range extra {
+		opts[k] = v
 	}
 	f, ok := targets.Lookup(Name)
 	if !ok {

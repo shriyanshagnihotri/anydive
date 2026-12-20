@@ -62,6 +62,13 @@ bin/anydive-executor --target browser --addr 127.0.0.1:7879 --target-opt headles
   plans on the previous run's last page.
 - **Dialogs, downloads and new tabs** follow ADR-0011: downloads are denied unless `download-dir` is
   set.
+- **Headed window in the background.** Chromium starts with background throttling off
+  (`--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding`,
+  `--disable-background-timer-throttling`, `--disable-features=CalculateNativeWinOcclusion`) and its
+  window is brought to the front once at start. A window behind other windows keeps painting and
+  is left where it is. A minimized window or a hidden Chromium app stops rendering whatever the
+  flags, so before each command the target brings its own window back to the front (this activates
+  it) and says so in the result detail. Attached browsers are never moved.
 - **Stop key and takeover** (headed only): Escape twice within a second stops the run; using the mouse
   or keyboard in the window pauses it.
 
@@ -102,6 +109,7 @@ non-loopback executor without `wss://` and a token (see [Configuration](../confi
 cd executor
 go test -race ./targets/browser/                          # unit tests
 ANYDIVE_BROWSER_TESTS=1 go test -race ./targets/browser/  # drives headless Chrome over the fixtures
+ANYDIVE_BROWSER_TESTS=1 ANYDIVE_HEADED_TESTS=1 go test ./targets/browser/ -run Headed  # macOS: opens windows
 ```
 
 The browser target passes the portable scenarios of the [conformance kit](../../tests/conformance/README.md).

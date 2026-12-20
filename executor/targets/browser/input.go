@@ -31,6 +31,11 @@ func (t *Target) Do(ctx context.Context, cmd targets.Command) (targets.Outcome, 
 	t.beginSynthetic()
 	defer t.endSynthetic()
 
+	switch cmd.Type {
+	case proto.CommandTypeWait, proto.CommandTypeStop:
+	default:
+		t.ensureVisible(ctx)
+	}
 	detail, err := t.do(ctx, cmd)
 	out := targets.Outcome{Detail: joinDetail(detail, t.takeNotes()), HeldKeys: t.heldKeys()}
 	return out, wrapErr(string(cmd.Type), err)
