@@ -47,7 +47,11 @@ container image depend on these answers.
   implicit) or own text; names from aria-label, aria-labelledby, labels, alt, content, placeholder
   or title; values; states (`focused`, `disabled`, `checked`, `selected`, `required`, `readonly`,
   `expanded`, `busy`, `invalid`, `secure`, `offscreen`); bounds from `getBoundingClientRect`;
-  `ref` a unique CSS selector; `attributes` `tag`, `id`, `name`, `type`, `href`. Without a region
+  `ref` a unique CSS selector; `attributes` `tag`, `id`, `name`, `type`, `href`, and for form
+  controls `form_action`/`form_method` (plus `formaction`/`formmethod` overrides on submit
+  buttons), resolved by the DOM (RFC 0008). Page scripts run in an isolated world and read forms
+  through their prototypes, so page JavaScript and named form controls cannot change what is
+  reported. Without a region
   the whole document is walked (off-viewport nodes carry `offscreen`). A query returns each
   matching node with its subtree. `accessibility`: `Accessibility.getFullAXTree`, ignored and
   generic nodes collapsed, bounds from `DOM.getBoxModel`, `ref` `backend:<id>`. `text`: visible

@@ -845,7 +845,7 @@ class UINode(ProtoModel):
     states: list[str] | None = None
     #: Target-specific node reference, stable within a session.
     ref: str | None = None
-    #: DOM attributes (dom kind only).
+    #: DOM attributes (dom kind only): tag, id, name, type, href. Form controls and forms also carry form_action (the owning form's action as an absolute URL) and form_method (get, post or dialog), and submit buttons with an override carry formaction (absolute URL) and formmethod (RFC 0008). These are resolved by the browser, not taken from labels.
     attributes: dict[str, str] | None = None
     children: list[UINode] | None = None
 

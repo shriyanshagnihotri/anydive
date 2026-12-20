@@ -45,3 +45,4 @@ decides within the session that receives the RFC.
 | [0002](0002-action-window-on-results.md) | Action window on results | accepted | 0.1.1 |
 | [0003](0003-capture-follows-action-window.md) | Capture follows the action window | accepted | 0.1.2 |
 | [0004](0004-page-url-on-readback.md) | Page URL on readback | accepted | 0.1.3 |
+| [0008](0008-form-target-on-dom-readback.md) | Form target on dom readback | proposed | next patch |

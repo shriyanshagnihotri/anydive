@@ -1779,7 +1779,7 @@ public struct UINode: Codable, Equatable, Sendable {
     public var states: [String]?
     /// Target-specific node reference, stable within a session.
     public var ref: String?
-    /// DOM attributes (dom kind only).
+    /// DOM attributes (dom kind only): tag, id, name, type, href. Form controls and forms also carry form_action (the owning form's action as an absolute URL) and form_method (get, post or dialog), and submit buttons with an override carry formaction (absolute URL) and formmethod (RFC 0008). These are resolved by the browser, not taken from labels.
     public var attributes: [String: String]?
     public var children: [UINode]?
 

@@ -108,12 +108,7 @@ func (t *Target) inspectPage(ctx context.Context, req targets.InspectRequest, ma
 	if err != nil {
 		return targets.Readback{}, err
 	}
-	yes := true
-	res, err := cdp.Call(ctx, t.tab, runtime.Evaluate, runtime.EvaluateParams{
-		Expression:    "(" + domJS + ")(" + string(arg) + ")",
-		ReturnByValue: &yes,
-		Silent:        &yes,
-	})
+	res, err := t.evalIsolated(ctx, "("+domJS+")("+string(arg)+")")
 	if err != nil {
 		return targets.Readback{}, err
 	}
@@ -146,6 +141,54 @@ func (t *Target) inspectPage(ctx context.Context, req targets.InspectRequest, ma
 		out.Nodes = []proto.UINode{}
 	}
 	return targets.Readback{Kind: req.Kind, Payload: &proto.TreePayload{Nodes: out.Nodes}, Truncated: out.Truncated}, nil
+}
+
+// evalIsolated evaluates expr in an isolated world of the top-level frame:
+// it shares the page's DOM but not its JavaScript, so a page cannot change
+// what readback reports by patching prototypes or globals (RFC 0008). The
+// world is made once per document and made again if it has gone.
+func (t *Target) evalIsolated(ctx context.Context, expr string) (runtime.EvaluateResult, error) {
+	yes := true
+	for attempt := 0; ; attempt++ {
+		id, err := t.isolatedWorld(ctx, attempt > 0)
+		if err != nil {
+			return runtime.EvaluateResult{}, err
+		}
+		res, err := cdp.Call(ctx, t.tab, runtime.Evaluate, runtime.EvaluateParams{
+			Expression: expr, ContextID: id, ReturnByValue: &yes, Silent: &yes,
+		})
+		if err != nil && attempt == 0 && ctx.Err() == nil {
+			continue // the world went with a navigation between the two calls
+		}
+		return res, err
+	}
+}
+
+func (t *Target) isolatedWorld(ctx context.Context, fresh bool) (runtime.ExecutionContextID, error) {
+	tree, err := cdp.Call(ctx, t.tab, page.GetFrameTree, cdp.Empty{})
+	if err != nil {
+		return 0, err
+	}
+	if tree.FrameTree == nil || tree.FrameTree.Frame == nil {
+		return 0, fmt.Errorf("no top-level frame")
+	}
+	f := tree.FrameTree.Frame
+	t.mu.Lock()
+	id, doc := t.world, t.worldDoc
+	t.mu.Unlock()
+	if !fresh && id != 0 && doc == f.LoaderID {
+		return id, nil
+	}
+	w, err := cdp.Call(ctx, t.tab, page.CreateIsolatedWorld, page.CreateIsolatedWorldParams{
+		FrameID: f.ID, WorldName: "anydive-readback",
+	})
+	if err != nil {
+		return 0, err
+	}
+	t.mu.Lock()
+	t.world, t.worldDoc = w.ExecutionContextID, f.LoaderID
+	t.mu.Unlock()
+	return w.ExecutionContextID, nil
 }
 
 func (t *Target) inspectStill(ctx context.Context, r *proto.Region) (targets.Readback, error) {

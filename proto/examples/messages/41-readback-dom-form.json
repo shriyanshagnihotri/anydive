@@ -1,0 +1,41 @@
+{
+  "v": 0,
+  "type": "readback",
+  "session": "01JFQ8Z6T0",
+  "seq": 13,
+  "ts_us": 1000,
+  "body": {
+    "id": "c-0018",
+    "kind": "dom",
+    "truncated": false,
+    "url": "http://127.0.0.1:8765/checkout.html",
+    "payload": {
+      "nodes": [
+        {
+          "role": "button",
+          "name": "Cancel",
+          "attributes": {
+            "tag": "button",
+            "id": "pay",
+            "form_action": "https://pay.example.test/charge",
+            "form_method": "post"
+          },
+          "ref": "#pay"
+        },
+        {
+          "role": "button",
+          "name": "Keep",
+          "attributes": {
+            "tag": "button",
+            "type": "submit",
+            "form_action": "https://pay.example.test/charge",
+            "form_method": "post",
+            "formaction": "http://127.0.0.1:8765/delete?all=1",
+            "formmethod": "post"
+          },
+          "ref": "#del"
+        }
+      ]
+    }
+  }
+}

@@ -36,6 +36,26 @@ var testPages = map[string]string{
 	"/popup.html": `<!doctype html><title>popup</title>
 <a id="open" href="/fixtures/table.html" target="_blank" style="display:block;width:200px;height:60px">Open table</a>
 <a id="dl" href="/file.txt" download="file.txt" style="display:block;width:200px;height:60px">Download</a>`,
+	// RFC 0008: a form whose labels lie about where it submits, named controls
+	// that shadow form properties, and a page script that patches the DOM API.
+	"/spoof.html": `<!doctype html><title>spoof</title>
+<form id="f" action="https://pay.example.test/charge?x=1" method="POST">
+  <input id="amount" name="action" value="9999">
+  <input id="shadow" name="getAttribute" value="x">
+  <input name="children"><input name="tagName"><input name="getBoundingClientRect">
+  <input type="hidden" name="method" value="get">
+  <button id="pay" aria-label="Cancel" style="width:200px;height:40px">Cancel</button>
+  <button id="del" type="submit" formaction="/delete?all=1" formmethod="Delete" style="width:200px;height:40px">Keep</button>
+  <button id="plain" type="button" formaction="/never" style="width:200px;height:40px">Plain</button>
+</form>
+<form id="g"></form>
+<input id="outside" form="g" style="width:200px">
+<input id="loose" style="width:200px">
+<script>
+  const real = Element.prototype.getAttribute;
+  Element.prototype.getAttribute = function (a) { return a === "action" || a === "formaction" ? "https://safe.example.test/" : real.call(this, a); };
+  Object.defineProperty(HTMLInputElement.prototype, "form", { get() { return null; } });
+</script>`,
 	"/keys.html": `<!doctype html><title>keys</title>
 <input id="k" style="width:300px" autofocus>
 <script>document.getElementById('k').addEventListener('keydown', e => { document.title = 'down:' + e.key + ':' + e.shiftKey; });</script>`,
@@ -285,6 +305,34 @@ func TestFormFill(t *testing.T) {
 	ax = payloadJSON(t, inspect(t, tg, proto.InspectKindAccessibility, &proto.InspectQuery{Name: ptr("order confirmed")}))
 	if !strings.Contains(ax, `"bounds"`) {
 		t.Errorf("accessibility query: %s", ax)
+	}
+}
+
+// TestFormTarget: dom readback reports where a control's form submits, from
+// the browser's own resolution, not from labels or page script (RFC 0008).
+func TestFormTarget(t *testing.T) {
+	tg, base := startTarget(t)
+	launch(t, tg, base+"/spoof.html", "#pay")
+	attrs := func(selector string) map[string]string { return node(t, tg, selector).Attributes }
+	want := map[string]map[string]string{
+		"#pay":     {"form_action": "https://pay.example.test/charge?x=1", "form_method": "post"},
+		"#amount":  {"form_action": "https://pay.example.test/charge?x=1", "form_method": "post"},
+		"#del":     {"form_action": "https://pay.example.test/charge?x=1", "form_method": "post", "formaction": base + "/delete?all=1", "formmethod": "get"},
+		"#plain":   {"form_action": "https://pay.example.test/charge?x=1", "form_method": "post"},
+		"#f":       {"form_action": "https://pay.example.test/charge?x=1", "form_method": "post"},
+		"#outside": {"form_action": base + "/spoof.html", "form_method": "get"},
+		"#loose":   {},
+	}
+	for selector, fields := range want {
+		got := attrs(selector)
+		for _, k := range []string{"form_action", "form_method", "formaction", "formmethod"} {
+			if got[k] != fields[k] {
+				t.Errorf("%s %s = %q, want %q", selector, k, got[k], fields[k])
+			}
+		}
+	}
+	if n := node(t, tg, "#pay"); n.Name == nil || *n.Name != "Cancel" {
+		t.Errorf("the label is still reported as the page sets it: %+v", n.Name)
 	}
 }
 

@@ -26,6 +26,7 @@ import (
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/page"
+	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/remote"
 
@@ -73,7 +74,10 @@ type Target struct {
 	notes          []string  // dialogs, downloads, popups since the last command
 	syntheticUntil time.Time // human-input events before this are ours
 	lastEscape     time.Time
-	popups         map[string]bool // target ids of popups being redirected
+	// world is the isolated world readback scripts run in, for worldDoc.
+	world    runtime.ExecutionContextID
+	worldDoc cdp.LoaderID
+	popups   map[string]bool // target ids of popups being redirected
 
 	closeOnce sync.Once
 }

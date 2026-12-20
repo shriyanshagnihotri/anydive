@@ -368,7 +368,8 @@ async def test_browser_run_after_a_confirmed_run_starts_on_start_url(
             assert first is not None and first.image.data == confirmed
         # Run 2 with start_url: the planner declares success at once, so its one observation
         # is what it would have judged the task by.
-        provider = ScriptedProvider(turn(FINISH))
+        # Spare turns: a done whose checks fail gets up to two repair turns (ADR-0019).
+        provider = ScriptedProvider(turn(FINISH), turn(FINISH), turn(FINISH))
         trace = tmp_path / "run2.jsonl"
         outcome = await asyncio.wait_for(
             run_task(
