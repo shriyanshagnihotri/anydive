@@ -61,9 +61,11 @@ class Session:
         kinds: Sequence[InspectKind] | None = None,
         truncated: bool = False,
         with_hello: bool = True,
+        url: str | None = None,
     ) -> None:
         self._readbacks = readbacks
         self._truncated = truncated
+        self._url = url
         self.calls: list[InspectArgs] = []
         if with_hello:
             self.hello = hello(target, list(readbacks) if kinds is None else kinds)
@@ -84,6 +86,7 @@ class Session:
             kind=args.kind,
             payload=dict(payload),
             truncated=self._truncated,
+            url=self._url,
         )
 
 
@@ -305,13 +308,88 @@ async def test_element_state_any_failing_key_fails_even_with_unknown_keys() -> N
 # --- url_is -----------------------------------------------------------------------------------
 
 
+FORM_URL = "http://127.0.0.1:8765/form.html#confirmed"
+DOM_ONLY: dict[str, Any] = {"nodes": []}
+
+
+@pytest.mark.parametrize(
+    ("got", "params"),
+    [
+        (FORM_URL, {"url": FORM_URL}),
+        (FORM_URL, {"url": FORM_URL, "match": "exact"}),
+        ("HTTP://127.0.0.1:80/", {"url": "http://127.0.0.1"}),
+        ("https://Example.TEST:443/a?b=1", {"url": "https://example.test/a?b=1"}),
+        (FORM_URL, {"url": "http://127.0.0.1:8765/form.html", "match": "prefix"}),
+        (
+            "http://127.0.0.1:8765/table.html?page=3",
+            {"url": "http://127.0.0.1:8765/table.html?page=3"},
+        ),
+    ],
+)
+async def test_url_is_passes_from_readback_url(got: str, params: dict[str, Any]) -> None:
+    s = Session({InspectKind.DOM: DOM_ONLY}, url=got)
+    r = await check("url_is", s, **params)
+    assert r.verdict is PASS, r
+    assert r.evidence_ref == "readback:i1"
+    # One small readback, never input.
+    assert len(s.calls) == 1 and s.calls[0].max_nodes == 1
+
+
+@pytest.mark.parametrize(
+    ("got", "params"),
+    [
+        ("http://127.0.0.1:8765/form.html", {"url": FORM_URL}),  # fragment matters
+        (FORM_URL, {"url": "http://127.0.0.1:8765/form.html"}),
+        (
+            "http://127.0.0.1:8765/table.html?page=2",
+            {"url": "http://127.0.0.1:8765/table.html?page=3"},
+        ),
+        ("http://127.0.0.1:9999/form.html#confirmed", {"url": FORM_URL}),
+        (
+            "http://127.0.0.1:8765/other.html",
+            {"url": "http://127.0.0.1:8765/form", "match": "prefix"},
+        ),
+    ],
+)
+async def test_url_is_fails_on_another_url(got: str, params: dict[str, Any]) -> None:
+    r = await check("url_is", Session({InspectKind.DOM: DOM_ONLY}, url=got), **params)
+    assert r.verdict is FAIL, r
+
+
 @pytest.mark.parametrize("target", ["browser", "macos", "fake"])
-async def test_url_is_is_unknown_because_no_readback_has_the_url(target: str) -> None:
+async def test_url_is_is_unknown_when_no_url_is_reported(target: str) -> None:
     s = Session({InspectKind.TEXT: CONFIRMED_TEXT}, target=target)
-    r = await check("url_is", s, url="http://127.0.0.1/form.html#confirmed")
+    r = await check("url_is", s, url=FORM_URL)
     assert r.verdict is UNKNOWN
-    assert "ADR-0012" in r.detail
-    assert (await check("url_is", s)).verdict is UNKNOWN
+    assert "RFC 0004" in r.detail
+
+
+async def test_url_is_falls_back_to_text_then_accessibility() -> None:
+    s = Session({InspectKind.TEXT: CONFIRMED_TEXT}, url=FORM_URL)
+    assert (await check("url_is", s, url=FORM_URL)).verdict is PASS
+    assert s.calls[0].kind is InspectKind.TEXT
+    s = Session({InspectKind.ACCESSIBILITY: {"nodes": []}}, target="macos", url=FORM_URL)
+    assert (await check("url_is", s, url=FORM_URL)).verdict is PASS
+    assert s.calls[0].kind is InspectKind.ACCESSIBILITY
+
+
+@pytest.mark.parametrize(
+    ("session", "params"),
+    [
+        (Session({InspectKind.DOM: DOM_ONLY}, url=FORM_URL), {}),
+        (Session({InspectKind.DOM: DOM_ONLY}, url=FORM_URL), {"url": ""}),
+        (Session({InspectKind.DOM: DOM_ONLY}, url=FORM_URL), {"url": FORM_URL, "match": "regex"}),
+        (
+            Session({InspectKind.STILL: {}}, kinds=[InspectKind.STILL], url=FORM_URL),
+            {"url": FORM_URL},
+        ),
+        (Session({}, url=FORM_URL, kinds=[InspectKind.DOM]), {"url": FORM_URL}),  # inspect fails
+    ],
+)
+async def test_url_is_unknown_on_bad_params_or_no_readback(
+    session: Session, params: dict[str, Any]
+) -> None:
+    assert (await check("url_is", session, **params)).verdict is UNKNOWN
 
 
 # --- file_exists ------------------------------------------------------------------------------

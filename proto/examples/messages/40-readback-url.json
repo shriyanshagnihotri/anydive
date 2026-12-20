@@ -1,0 +1,16 @@
+{
+  "v": 0,
+  "type": "readback",
+  "session": "01JFQ8Z6T0",
+  "seq": 12,
+  "ts_us": 1000,
+  "body": {
+    "id": "c-0017",
+    "kind": "text",
+    "truncated": false,
+    "url": "http://127.0.0.1:8765/form.html#confirmed",
+    "payload": {
+      "text": "Order confirmed"
+    }
+  }
+}

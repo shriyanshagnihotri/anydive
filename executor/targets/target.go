@@ -126,6 +126,10 @@ type Readback struct {
 	Kind      proto.InspectKind
 	Payload   any
 	Truncated bool
+	// URL is the top-level document URL when the readback was taken, for
+	// targets that know it (RFC 0004); empty otherwise. Targets report it
+	// with the fragment and without user name or password.
+	URL string
 }
 
 // Takeover reports human input or the stop key.

@@ -112,6 +112,22 @@ func TestCheckURL(t *testing.T) {
 	}
 }
 
+func TestNormalizeURL(t *testing.T) {
+	for in, want := range map[string]string{
+		"http://127.0.0.1:8000/form.html#confirmed": "http://127.0.0.1:8000/form.html#confirmed",
+		"http://127.0.0.1:8000/table.html?page=3":   "http://127.0.0.1:8000/table.html?page=3",
+		"about:blank": "about:blank",
+		"https://ana:s3cret@example.test/a?b=1#c": "https://example.test/a?b=1#c",
+		"https://ana@example.test/":               "https://example.test/",
+		"http://[::1/broken":                      "",
+		"":                                        "",
+	} {
+		if got := normalizeURL(in); got != want {
+			t.Errorf("normalizeURL(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestRectsIntersect(t *testing.T) {
 	a := proto.Region{X: 0, Y: 0, Width: 10, Height: 10}
 	if !rectsIntersect(a, proto.Region{X: 5, Y: 5, Width: 10, Height: 10}) {

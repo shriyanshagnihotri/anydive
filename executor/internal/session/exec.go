@@ -522,7 +522,12 @@ func (s *session) inspect(ctx context.Context, e *queue.Entry, a *proto.InspectA
 	if err != nil {
 		return nil, err
 	}
-	return &proto.ReadbackBody{ID: e.Cmd.ID, Kind: a.Kind, Payload: raw, Truncated: truncated || rb.Truncated}, nil
+	body := &proto.ReadbackBody{ID: e.Cmd.ID, Kind: a.Kind, Payload: raw, Truncated: truncated || rb.Truncated}
+	if rb.URL != "" {
+		u := rb.URL
+		body.URL = &u
+	}
+	return body, nil
 }
 
 func later(a, b time.Time) time.Time {

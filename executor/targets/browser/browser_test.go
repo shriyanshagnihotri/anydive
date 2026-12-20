@@ -267,9 +267,20 @@ func TestFormFill(t *testing.T) {
 	if id.Name == nil || !strings.HasPrefix(*id.Name, "ORD-") {
 		t.Errorf("confirmation id %+v", id)
 	}
-	text := inspect(t, tg, proto.InspectKindText, nil).Payload.(*proto.TextPayload).Text
+	textRB := inspect(t, tg, proto.InspectKindText, nil)
+	text := textRB.Payload.(*proto.TextPayload).Text
 	if !strings.Contains(text, "Order confirmed") || strings.Contains(text, "hunter2") {
 		t.Errorf("text readback: %q", text)
+	}
+	// RFC 0004: the page URL rides on every readback kind, fragment included.
+	wantURL := base + "/fixtures/form.html#confirmed"
+	if textRB.URL != wantURL {
+		t.Errorf("text readback url %q, want %q", textRB.URL, wantURL)
+	}
+	for _, k := range []proto.InspectKind{proto.InspectKindDom, proto.InspectKindAccessibility, proto.InspectKindStill} {
+		if got := inspect(t, tg, k, nil).URL; got != wantURL {
+			t.Errorf("%s readback url %q, want %q", k, got, wantURL)
+		}
 	}
 	ax = payloadJSON(t, inspect(t, tg, proto.InspectKindAccessibility, &proto.InspectQuery{Name: ptr("order confirmed")}))
 	if !strings.Contains(ax, `"bounds"`) {
@@ -288,7 +299,11 @@ func TestTableAndDelayed(t *testing.T) {
 	if !contains(node(t, tg, "#next").States, "disabled") {
 		t.Fatal("next should be disabled on the last page")
 	}
-	rows := inspect(t, tg, proto.InspectKindDom, sel("tr[data-id]")).Payload.(*proto.TreePayload).Nodes
+	rowsRB := inspect(t, tg, proto.InspectKindDom, sel("tr[data-id]"))
+	if want := base + "/fixtures/table.html?page=3"; rowsRB.URL != want {
+		t.Errorf("readback url %q, want %q", rowsRB.URL, want)
+	}
+	rows := rowsRB.Payload.(*proto.TreePayload).Nodes
 	if len(rows) != 5 {
 		t.Fatalf("page 3 rows %d", len(rows))
 	}

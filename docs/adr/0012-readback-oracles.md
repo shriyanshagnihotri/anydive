@@ -25,7 +25,7 @@ parameters give `unknown`. `evidence_ref` is `readback:<inspect id>`, `file:<pat
 | --- | --- | --- |
 | `text_visible` | `text` | `inspect text`; substring after collapsing whitespace and case. Absent: `fail` (`unknown` if the readback was truncated). Without text readback, the accessibility tree can give `pass` only |
 | `element_state` | `selector`, or `role` and/or `name`; `state` | `selector`: `inspect dom` with that selector (an `#id` is re-checked against the node's id). `role`/`name`: `inspect accessibility` (else `dom`) by name, role matched in the brain (`AXButton` = `button`). Missing element: `fail`, except `{visible: false}` passes |
-| `url_is` | `url`, `match` | Always `unknown` in version 0, see below |
+| `url_is` | `url`, `match` | `readback.url` (RFC 0004, addendum below); `unknown` where the target sends none |
 | `file_exists` | `path` (absolute), `contains` | Regular file, UTF-8 substring. Missing: `fail`; unreadable or over 16 MiB: `unknown` |
 | `http_json` | `url`, `pointer`, `equals` | One GET, http(s) only, no redirects, 5 s, 1 MiB. RFC 6901 pointer, JSON equality (`true` is not `1`). 4xx or missing pointer: `fail`; network error, 3xx, 5xx or non-JSON: `unknown`. Optional host allowlist |
 
@@ -51,3 +51,16 @@ Live bench runs now get real screen verdicts. The bench needs no change: it alre
 verdicts from check rows and counts `unknown` as a fail. Checks still run only when the planner
 declares success (ADR-0009); step verification (A-8.4) is later work. Undo by passing
 `oracle=UnknownOracle()`.
+
+## Addendum 2026-12-20 (A-4): the URL gap is closed by RFC 0004
+A-0 chose a new optional `url` on the readback body (any inspect kind) over a `value` on the
+accessibility root: it needs no particular readback kind, and the brain asks for the smallest
+one (`dom` with selector `body` and `max_nodes` 1, else `text`, else `accessibility`). The
+browser target sends the top-level frame's URL with its fragment and without user info;
+macOS and the fake target send none in 0.1, so `url_is` stays `unknown` there.
+
+`check_url_is`: `match` `exact` (default) or `prefix`; both URLs normalised by lowercasing
+scheme and host, dropping a default port (80, 443) and reading an empty path as `/`. Query and
+fragment compare as sent. Absent `url`: `unknown`; other `match` values or no `url` parameter:
+`unknown`. Live check on the browser bench with Claude Sonnet 5.5, two repeats each:
+`form-order-pro` and `table-find-last-item` passed 4/4, `url_is` `pass` in every run.

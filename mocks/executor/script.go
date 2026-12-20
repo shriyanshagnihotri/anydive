@@ -23,6 +23,7 @@ type script struct {
 	commandTime  time.Duration
 	chunkTime    time.Duration
 	readbacks    map[proto.InspectKind]json.RawMessage
+	url          *string // readback.url (RFC 0004); nil: absent
 
 	mu       sync.Mutex
 	triggers []proto.Trigger
@@ -111,6 +112,7 @@ func loadScript(path string) (*script, error) {
 	for k, v := range fs.Readbacks {
 		s.readbacks[proto.InspectKind(k)] = v
 	}
+	s.url = fs.URL
 	return s, nil
 }
 

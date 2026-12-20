@@ -110,11 +110,14 @@ NOT_CONFIRMED = {
 }
 
 
-def fake_args(tmp_path: Path, readbacks: dict[str, Any]) -> list[str]:
+def fake_args(tmp_path: Path, readbacks: dict[str, Any], url: str | None = None) -> list[str]:
     import json
 
+    script: dict[str, Any] = {"readbacks": readbacks}
+    if url is not None:
+        script["url"] = url  # readback.url, RFC 0004
     path = tmp_path / f"fake-{len(list(tmp_path.iterdir()))}.json"
-    path.write_text(json.dumps({"readbacks": readbacks}), encoding="utf-8")
+    path.write_text(json.dumps(script), encoding="utf-8")
     return ["--target", "fake", "--fake-script", str(path)]
 
 
@@ -135,12 +138,16 @@ async def test_fake_target_verdicts_per_kind(executor_bin: Path, tmp_path: Path)
             ),
             PASS,
         ),
-        (Assertion("url_is", {"url": "http://127.0.0.1/form.html#confirmed"}), UNKNOWN),
+        (Assertion("url_is", {"url": "http://127.0.0.1/form.html#confirmed"}), PASS),
+        (Assertion("url_is", {"url": "http://127.0.0.1/form.html"}), FAIL),
         (Assertion("file_exists", {"path": str(note), "contains": "was here"}), PASS),
         (Assertion("file_exists", {"path": str(tmp_path / "nope.txt")}), FAIL),
     ]
     async with (
-        real_executor(executor_bin, *fake_args(tmp_path, CONFIRMED)) as url,
+        real_executor(
+            executor_bin,
+            *fake_args(tmp_path, CONFIRMED, url="http://127.0.0.1/form.html#confirmed"),
+        ) as url,
         session(url) as s,
     ):
         assert s.hello is not None and s.hello.target == "fake"
@@ -285,9 +292,10 @@ async def test_browser_form_verdicts_before_and_after_submit(
         gone = await oracle.check(
             Assertion("element_state", {"selector": "#name", "state": {"visible": False}}), s
         )
-    assert before == [FAIL, FAIL, FAIL, FAIL, UNKNOWN]
-    assert after == [PASS, PASS, PASS, PASS, UNKNOWN]
-    assert wrong == [PASS, FAIL, FAIL, PASS, UNKNOWN]
+    # url_is reads readback.url (RFC 0004): form.html before, form.html#confirmed after.
+    assert before == [FAIL, FAIL, FAIL, FAIL, FAIL]
+    assert after == [PASS, PASS, PASS, PASS, PASS]
+    assert wrong == [PASS, FAIL, FAIL, PASS, PASS]
     assert gone.verdict is PASS  # the form is gone after submitting
 
 
@@ -320,4 +328,4 @@ async def test_browser_seeded_wrong_outcome_is_reported_failed(
             start_url=f"{fixture_site}/form.html",
         )
     assert outcome.outcome is Outcome.FAILURE, outcome
-    assert [c["verdict"] for c in checks] == ["fail", "fail", "fail", "fail", "unknown"]
+    assert [c["verdict"] for c in checks] == ["fail", "fail", "fail", "fail", "fail"]

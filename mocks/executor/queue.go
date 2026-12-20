@@ -359,6 +359,9 @@ func (s *session) perform(ctx context.Context, e *entry) (any, error) {
 		return nil, pause(ctx, d)
 	case *proto.InspectArgs:
 		rb := proto.ReadbackBody{ID: e.cmd.ID, Kind: a.Kind, Payload: s.srv.script.readbacks[a.Kind]}
+		if !s.breaks("no_readback_url") {
+			rb.URL = s.srv.script.url
+		}
 		return rb, nil
 	}
 	return nil, nil

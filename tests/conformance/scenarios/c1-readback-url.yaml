@@ -1,0 +1,17 @@
+name: c1-readback-url
+description: A target that knows its page URL sends it as readback.url on every inspect kind (RFC 0004).
+covers: [c1-readback]
+breaks: [no_readback_url]
+screen:
+  url: "http://fixtures.test/form.html#confirmed"
+  readbacks:
+    text: {text: "Order confirmed"}
+steps:
+  - command: {id: c1, type: inspect, args: {kind: text}}
+  - expect: {type: readback, body: {id: c1, kind: text, url: "http://fixtures.test/form.html#confirmed"}}
+  - results:
+      - {id: c1, status: succeeded}
+  - command: {id: c2, type: inspect, batch: b2, args: {kind: accessibility, max_nodes: 10}}
+  - expect: {type: readback, body: {id: c2, kind: accessibility, url: "http://fixtures.test/form.html#confirmed"}}
+  - results:
+      - {id: c2, status: succeeded}

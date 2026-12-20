@@ -223,7 +223,7 @@ func (t *Target) Inspect(ctx context.Context, req targets.InspectRequest) (targe
 	case *proto.StillPayload:
 		p.Region = scaleRegion(p.Region, s)
 	}
-	return targets.Readback{Kind: req.Kind, Payload: payload}, nil
+	return targets.Readback{Kind: req.Kind, Payload: payload, URL: t.sc.url}, nil
 }
 
 func scaleNode(n *proto.UINode, s float64) {

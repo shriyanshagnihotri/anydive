@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from anydive.interfaces import CheckResult, CheckVerdict, ExecutorSession
 from anydive.proto import (
@@ -255,19 +256,66 @@ def _compare(node: UINode, key: str, want: Any, vocab: frozenset[str]) -> tuple[
 
 # --- url_is -----------------------------------------------------------------------------------
 
+#: Ports dropped when comparing URLs, so ``http://h:80/`` equals ``http://h/``.
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
 
 async def check_url_is(
     params: Mapping[str, Any], session: ExecutorSession, caps: Capabilities
 ) -> CheckResult:
-    """Always unknown in version 0: no readback kind carries the page URL (ADR-0012).
+    """Compare the page URL from ``readback.url`` (RFC 0004) with ``url``.
 
-    The browser's ``dom`` walks the body, ``accessibility`` names the root by the page title,
-    ``text`` is visible text; macOS and the fake target expose no URL either. The brain's own
-    record of what it launched is not evidence (D-10), so this oracle does not guess.
+    ``match`` is ``exact`` (default) or ``prefix``. Both sides are normalised first: scheme and
+    host lowercased, a default port dropped, an empty path read as ``/``; query and fragment are
+    compared as they are. Targets that do not report a URL (macOS and the fake target in 0.1)
+    give ``unknown``. The URL the brain launched is not evidence (D-10), so this never guesses.
     """
-    if not isinstance(params.get("url"), str) or not params["url"]:
+    want = params.get("url")
+    if not isinstance(want, str) or not want:
         return _result(UNKNOWN, "url_is needs a url")
-    return _result(
-        UNKNOWN,
-        f"no readback on target {caps.target or '?'} exposes the page URL (ADR-0012)",
+    match = params.get("match", "exact")
+    if match not in ("exact", "prefix"):
+        return _result(UNKNOWN, f"url_is match must be exact or prefix, not {match!r}")
+    kind = next(
+        (k for k in (InspectKind.DOM, InspectKind.TEXT, InspectKind.ACCESSIBILITY) if caps.has(k)),
+        None,
     )
+    if kind is None:
+        return _result(UNKNOWN, f"target {caps.target or '?'} has no readback to carry a URL")
+    # Any readback carries the URL; ask for the smallest one.
+    query = InspectQuery(selector="body") if kind is InspectKind.DOM else None
+    rb = await session.inspect(InspectArgs(kind=kind, query=query, max_nodes=1))
+    got = rb.url
+    if not got:
+        return _result(
+            UNKNOWN, f"target {caps.target or '?'} did not report the page URL (RFC 0004)", rb
+        )
+    norm_got, norm_want = _norm_url(got), _norm_url(want)
+    ok = norm_got == norm_want if match == "exact" else norm_got.startswith(norm_want)
+    verb = "is" if match == "exact" else "starts with"
+    if ok:
+        return _result(PASS, f"page URL {got!r} {verb} {want!r}", rb)
+    return _result(
+        FAIL,
+        f"page URL is {got!r}, want it to {'be' if match == 'exact' else 'start with'} {want!r}",
+        rb,
+    )
+
+
+def _norm_url(raw: str) -> str:
+    """Scheme and host lowercased, default port dropped, empty path as ``/``; else as given."""
+    try:
+        u = urlsplit(raw.strip())
+        port = u.port
+    except ValueError:
+        return raw.strip()
+    scheme = u.scheme.lower()
+    if not u.netloc:
+        return urlunsplit((scheme, "", u.path, u.query, u.fragment))
+    host = (u.hostname or "").lower()
+    if ":" in host:
+        host = f"[{host}]"
+    if port is not None and port != _DEFAULT_PORTS.get(scheme):
+        host = f"{host}:{port}"
+    path = u.path or "/"
+    return urlunsplit((scheme, host, path, u.query, u.fragment))

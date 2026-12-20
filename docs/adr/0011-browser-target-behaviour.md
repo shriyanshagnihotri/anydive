@@ -49,7 +49,8 @@ container image depend on these answers.
   generic nodes collapsed, bounds from `DOM.getBoxModel`, `ref` `backend:<id>`. `text`: visible
   text nodes intersecting the viewport (or region), one line per visual line. `still`: PNG of the
   region. **Password inputs** carry state `secure` and their value is never read in `dom` or
-  `accessibility`.
+  `accessibility`. Every readback carries `url` (RFC 0004): the top-level frame's URL and
+  fragment from `Page.getFrameTree`, user name and password dropped.
 - **Page-initiated behaviour.** Dialogs: `alert` and `beforeunload` accepted, `confirm` and
   `prompt` dismissed. Downloads denied unless `download-dir` is set. A new page in the target's
   browser context (window.open, `target=_blank`) is closed and its URL opened in the display tab

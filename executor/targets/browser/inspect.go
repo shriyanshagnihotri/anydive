@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net/url"
 	"strings"
 
 	"github.com/chromedp/cdproto/accessibility"
@@ -53,7 +54,39 @@ func (t *Target) Inspect(ctx context.Context, req targets.InspectRequest) (targe
 	default:
 		return targets.Readback{}, &targets.Error{Code: proto.ResultErrorCodeUnsupported, Detail: fmt.Sprintf("browser: inspect kind %q", req.Kind)}
 	}
+	if err == nil {
+		rb.URL = t.pageURL(ctx)
+	}
 	return rb, wrapErr("inspect "+string(req.Kind), err)
+}
+
+// pageURL is the top-level frame's URL for readback.url (RFC 0004), read from
+// the browser's frame tree rather than from page script. It keeps the
+// fragment (pages such as form.html mark state with it) and drops a user name
+// and password. Empty when the browser does not answer: the brain then treats
+// the URL as unknown.
+func (t *Target) pageURL(ctx context.Context) string {
+	res, err := cdp.Call(ctx, t.tab, page.GetFrameTree, cdp.Empty{})
+	if err != nil || res.FrameTree == nil || res.FrameTree.Frame == nil {
+		return ""
+	}
+	f := res.FrameTree.Frame
+	return normalizeURL(f.URL + f.URLFragment)
+}
+
+// normalizeURL drops user info from a URL and otherwise keeps the browser's
+// serialisation as is, including the fragment. A URL Go cannot parse is
+// dropped, since its user info could not be removed.
+func normalizeURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	if u.User == nil {
+		return raw
+	}
+	u.User = nil
+	return u.String()
 }
 
 type pageOpts struct {

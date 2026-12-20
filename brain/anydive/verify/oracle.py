@@ -4,7 +4,7 @@
 | --- | --- |
 | ``text_visible`` | ``inspect`` text (accessibility tree when a target has no text readback) |
 | ``element_state`` | ``inspect`` dom for a selector, accessibility (else dom) for role and name |
-| ``url_is`` | none yet: always ``unknown`` (ADR-0012) |
+| ``url_is`` | ``readback.url`` (RFC 0004); ``unknown`` where a target reports none |
 | ``file_exists`` | the file system of the brain's machine |
 | ``http_json`` | one GET, no redirects |
 

@@ -127,6 +127,21 @@ func TestInspectScalesToPoints(t *testing.T) {
 	}
 }
 
+func TestInspectURL(t *testing.T) {
+	ctx := context.Background()
+	rb, err := mustScript(t, proto.FakeScreen{CommandMs: ptr[int64](0)}).Inspect(ctx, targets.InspectRequest{Kind: proto.InspectKindText})
+	if err != nil || rb.URL != "" {
+		t.Fatalf("no url scripted: url %q, err %v", rb.URL, err)
+	}
+	tg := mustScript(t, proto.FakeScreen{CommandMs: ptr[int64](0), URL: ptr("http://fake.test/a#b")})
+	for _, k := range AllInspectKinds() {
+		rb, err := tg.Inspect(ctx, targets.InspectRequest{Kind: k})
+		if err != nil || rb.URL != "http://fake.test/a#b" {
+			t.Errorf("%s: url %q, err %v", k, rb.URL, err)
+		}
+	}
+}
+
 func TestCaptureChangesAndStall(t *testing.T) {
 	tg := mustScript(t, proto.FakeScreen{Triggers: []proto.Trigger{
 		{On: proto.TriggerOn{Command: ptr("c1")}, Do: []proto.Action{

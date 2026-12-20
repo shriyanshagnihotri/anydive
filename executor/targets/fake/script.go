@@ -22,6 +22,7 @@ type script struct {
 	commandTime  time.Duration
 	chunkTime    time.Duration
 	readbacks    map[proto.InspectKind]json.RawMessage
+	url          string // readback.url (RFC 0004); empty: absent
 	triggers     []proto.Trigger
 }
 
@@ -116,6 +117,9 @@ func newScript(fs proto.FakeScreen) (*script, error) {
 	s.readbacks = defaultReadbacks(s.display)
 	for k, v := range fs.Readbacks {
 		s.readbacks[proto.InspectKind(k)] = v
+	}
+	if fs.URL != nil {
+		s.url = *fs.URL
 	}
 	for i, t := range s.triggers {
 		if t.On.Command == nil && t.On.AfterMs == nil {

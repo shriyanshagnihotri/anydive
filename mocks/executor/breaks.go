@@ -29,6 +29,7 @@ var breaks = map[string]string{
 	"frame_flood":           "C-1 frame: send unchanged frames faster than max_fps",
 	"readback_after_result": "C-1 readback: send the readback after the result",
 	"double_result":         "C-1 result: send two results per command",
+	"no_readback_url":       "RFC 0004 readback.url: drop the page URL from readbacks",
 	"busy_accept":           "C-1 session_busy: accept a second brain",
 	"no_stop_ack":           "C-1 stop: close without answering stop",
 	"not_ready_ignored":     "C-1 ready: accept commands before ready",
