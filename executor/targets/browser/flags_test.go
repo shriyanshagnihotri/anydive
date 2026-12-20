@@ -28,12 +28,17 @@ func launchArgs(t *testing.T, headless bool) []string {
 		t.Fatal(err)
 	}
 	o.Headless = headless
-	if _, err := New(context.Background(), o); err == nil {
+	// chromedp refuses a visible window without a display; the stand-in needs none.
+	if !headless && runtime.GOOS == "linux" && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+		t.Setenv("DISPLAY", ":99")
+	}
+	_, lerr := New(context.Background(), o)
+	if lerr == nil {
 		t.Fatal("stand-in browser started")
 	}
 	b, err := os.ReadFile(out)
 	if err != nil {
-		t.Fatalf("stand-in browser not run: %v", err)
+		t.Fatalf("stand-in browser not run: %v (launch: %v)", err, lerr)
 	}
 	return strings.Split(strings.TrimSpace(string(b)), "\n")
 }

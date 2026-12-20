@@ -1,0 +1,4 @@
+# Fake credentials used as redaction-test inputs (A-8). Not real secrets.
+2c8f940b1a414a48abb72897b353148f9ef6b7d1:brain/tests/test_trace_redact.py:aws-access-token:18
+2c8f940b1a414a48abb72897b353148f9ef6b7d1:brain/tests/a8_trace_fixtures.py:generic-api-key:168
+2c8f940b1a414a48abb72897b353148f9ef6b7d1:brain/tests/a8_trace_fixtures.py:generic-api-key:178
