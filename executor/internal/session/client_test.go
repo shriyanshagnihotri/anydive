@@ -45,6 +45,14 @@ func newHarness(t *testing.T, fs proto.FakeScreen, cfg Config, wrap func(*fake.T
 	if wrap != nil {
 		tgt = wrap(ft)
 	}
+	h := newHarnessFor(t, tgt, cfg)
+	h.fake = ft
+	return h
+}
+
+// newHarnessFor starts a server over any target.
+func newHarnessFor(t *testing.T, tgt targets.Target, cfg Config) *harness {
+	t.Helper()
 	if cfg.Log == nil {
 		cfg.Log = quietLog()
 	}
@@ -54,7 +62,7 @@ func newHarness(t *testing.T, fs proto.FakeScreen, cfg Config, wrap func(*fake.T
 		cancel()
 		t.Fatal(err)
 	}
-	h := &harness{t: t, srv: srv, fake: ft, tgt: tgt, http: httptest.NewServer(srv.Handler()),
+	h := &harness{t: t, srv: srv, tgt: tgt, http: httptest.NewServer(srv.Handler()),
 		cancel: cancel, done: make(chan struct{})}
 	go func() { srv.Run(ctx); close(h.done) }()
 	t.Cleanup(h.stop)
@@ -79,7 +87,8 @@ type brain struct {
 	hello   proto.HelloBody
 
 	mu     sync.Mutex
-	frames []string // frame ids in arrival order
+	frames []string                   // frame ids in arrival order
+	meta   map[string]proto.FrameBody // frame id to body without image
 	in     chan proto.Envelope
 }
 
@@ -96,7 +105,7 @@ func (h *harness) connect(hdr http.Header) *brain {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	b := &brain{t: h.t, conn: c, in: make(chan proto.Envelope, 1024)}
+	b := &brain{t: h.t, conn: c, in: make(chan proto.Envelope, 1024), meta: map[string]proto.FrameBody{}}
 	go b.readLoop()
 	env := b.next(proto.MessageTypeHello, 5*time.Second)
 	b.session = env.Session
@@ -125,8 +134,13 @@ func (b *brain) readLoop() {
 		if env.Type == proto.MessageTypeFrame {
 			var f proto.FrameBody
 			_ = json.Unmarshal(env.Body, &f)
+			f.Image = proto.Image{}
 			b.mu.Lock()
 			b.frames = append(b.frames, f.FrameID)
+			if b.meta == nil {
+				b.meta = map[string]proto.FrameBody{}
+			}
+			b.meta[f.FrameID] = f
 			b.mu.Unlock()
 			continue
 		}
@@ -182,6 +196,13 @@ func (b *brain) latestFrame() string {
 		return ""
 	}
 	return b.frames[len(b.frames)-1]
+}
+
+// frame returns what the brain was told about frame id.
+func (b *brain) frame(id string) proto.FrameBody {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.meta[id]
 }
 
 func (b *brain) waitFrame(d time.Duration) string {

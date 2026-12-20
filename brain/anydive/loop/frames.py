@@ -3,6 +3,10 @@
 Frames arrive only when the screen changed (C-1). The cache keeps the newest ``capacity`` frames
 by id, so a command's ``based_on_frame`` can be looked up and the loop can wait for a frame newer
 than the one the planner last saw. Frames live in memory only (D-11).
+
+A ``floor`` (executor clock, set after a ``launch``) drops every frame captured before it except
+the newest, so the planner never sees a page the launch replaced, such as one an earlier session
+left in the browser tab.
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ class FrameCache:
         self._frames: OrderedDict[str, FrameBody] = OrderedDict()
         self._count = 0
         self._changed = asyncio.Event()
+        self._floor_us = 0
 
     def __len__(self) -> int:
         return len(self._frames)
@@ -40,9 +45,25 @@ class FrameCache:
         self._frames[frame.frame_id] = frame
         while len(self._frames) > self._capacity:
             self._frames.popitem(last=False)
+        self._prune()
         self._count += 1
         self._changed.set()
         self._changed = asyncio.Event()
+
+    def set_floor(self, captured_at_us: int) -> None:
+        """Forget frames captured before ``captured_at_us``, now and later; the newest frame
+        always stays (an unchanged screen sends no new frame)."""
+        self._floor_us = max(self._floor_us, captured_at_us)
+        self._prune()
+
+    def _prune(self) -> None:
+        newest = next(reversed(self._frames), None)
+        for fid in [
+            fid
+            for fid, f in self._frames.items()
+            if fid != newest and f.captured_at_us < self._floor_us
+        ]:
+            del self._frames[fid]
 
     def latest(self) -> FrameBody | None:
         """The newest frame, or None before the first one."""

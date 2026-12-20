@@ -230,6 +230,10 @@ func regions(args any) []geom.Rect {
 	return out
 }
 
+// launchShownWait bounds how long a launch result waits for a frame
+// captured after the launch.
+const launchShownWait = 3 * time.Second
+
 // errText reports a text command cut short between chunks.
 type errText struct{ done, total int }
 
@@ -260,6 +264,16 @@ func (s *session) execute(e *queue.Entry, picked time.Time) {
 	finished := time.Now()
 	if ferr := s.srv.tgt.Phase(ctx, e.Cmd.ID, targets.PhaseFinish); ferr != nil && ctx.Err() == nil {
 		s.log.Warn("finish phase failed", "id", e.Cmd.ID, "code", targets.CodeOf(ferr))
+	}
+	if err == nil && e.Cmd.Type == proto.CommandTypeLaunch {
+		// A launch changes the whole screen, often after the session
+		// started on a page left by an earlier session. Its result goes out
+		// only once a frame captured after it finished (or one equal to the
+		// last sent frame) has, so the brain never plans on the old page:
+		// frame.captured_at_us >= result.finished_us.
+		if !pipe.WaitShown(ctx, finished, launchShownWait) {
+			s.log.Warn("no frame after launch", "id", e.Cmd.ID, "waited", launchShownWait)
+		}
 	}
 	afterPhase := time.Now()
 

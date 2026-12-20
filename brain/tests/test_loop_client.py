@@ -36,10 +36,10 @@ from anydive.proto import (
 CAPTURE = CaptureOptions(max_fps=10, max_width=1280, format=ImageFormat.PNG)
 
 
-def frame(fid: str) -> FrameBody:
+def frame(fid: str, at_us: int = 1) -> FrameBody:
     return FrameBody(
         frame_id=fid,
-        captured_at_us=1,
+        captured_at_us=at_us,
         display="main",
         width=10,
         height=10,
@@ -84,6 +84,22 @@ async def test_frame_cache_keeps_newest_and_wakes_waiters() -> None:
     assert (await cache.wait_newer("f2", 0.01)).frame_id == "f3"  # type: ignore[union-attr]
     assert await cache.wait_newer("f3", 0.01) is None
     assert cache.count == 3
+
+
+def test_frame_cache_floor_drops_frames_from_before_a_launch() -> None:
+    cache = FrameCache(capacity=8)
+    cache.add(frame("old-page", 100))
+    cache.add(frame("loading", 200))
+    cache.set_floor(300)  # the launch finished at 300 us
+    # Nothing newer yet: the newest frame stays, the rest go.
+    assert [f.frame_id for f in cache.recent(5)] == ["loading"]
+    cache.add(frame("new-page", 350))
+    assert [f.frame_id for f in cache.recent(5)] == ["new-page"]
+    cache.add(frame("next", 400))
+    assert [f.frame_id for f in cache.recent(5)] == ["new-page", "next"]
+    cache.set_floor(10)  # the floor never goes down
+    cache.add(frame("late", 250))  # captured before the floor, but the newest: kept
+    assert [f.frame_id for f in cache.recent(5)] == ["new-page", "next", "late"]
 
 
 def test_reconnect_policy_delays_are_capped() -> None:

@@ -242,3 +242,55 @@ func BenchmarkTileMeans5K(b *testing.B) {
 		out = tileMeans(img, g, out)
 	}
 }
+
+// shownBy reports whether WaitShown(at) returns at once.
+func (r *rig) shownBy(afterMs int) bool {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return r.p.WaitShown(ctx, r.start.Add(time.Duration(afterMs)*time.Millisecond), time.Hour)
+}
+
+func TestWaitShownNeedsACaptureTheBrainHasSeen(t *testing.T) {
+	r := newRig(t, 640, 400, 640, 4, proto.ImageFormatPng) // 250 ms between frames
+	if r.shownBy(0) {
+		t.Fatal("shown before any capture")
+	}
+	r.capture(t, 0)
+	if !r.shownBy(0) || r.shownBy(1) {
+		t.Fatal("first frame shows time 0 only")
+	}
+	// Unchanged capture: the sent frame still shows the screen.
+	r.capture(t, 100)
+	if !r.shownBy(100) {
+		t.Fatal("an unchanged capture equals the sent frame")
+	}
+	// Changed but throttled by max_fps: not sent, so not shown.
+	r.paint(0, 0, 64, 64, 10)
+	r.capture(t, 150)
+	if len(r.sent) != 1 || r.shownBy(150) {
+		t.Fatalf("throttled change must not count as shown (sent %d)", len(r.sent))
+	}
+	// The next capture after the interval sends it.
+	r.capture(t, 300)
+	if len(r.sent) != 2 || !r.shownBy(300) {
+		t.Fatalf("sent change must count as shown (sent %d)", len(r.sent))
+	}
+}
+
+func TestWaitShownWakesOnCapture(t *testing.T) {
+	r := newRig(t, 640, 400, 640, 4, proto.ImageFormatPng)
+	r.capture(t, 0)
+	done := make(chan bool, 1)
+	go func() {
+		done <- r.p.WaitShown(context.Background(), r.start.Add(50*time.Millisecond), 5*time.Second)
+	}()
+	time.Sleep(20 * time.Millisecond)
+	r.paint(0, 0, 64, 64, 10)
+	r.capture(t, 400)
+	if !<-done {
+		t.Fatal("WaitShown did not wake on the sent frame")
+	}
+	if r.p.WaitShown(context.Background(), r.start.Add(time.Second), 20*time.Millisecond) {
+		t.Fatal("WaitShown must time out without a later capture")
+	}
+}

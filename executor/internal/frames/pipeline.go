@@ -76,6 +76,11 @@ type Pipeline struct {
 	order       []string
 	scratch     []uint8
 	dropped     int
+	// synced is the capture time of the newest capture the brain has seen:
+	// either it was sent, or it equals the last sent frame. syncCh is closed
+	// and replaced when synced moves.
+	synced time.Time
+	syncCh chan struct{}
 }
 
 // New builds a pipeline for cfg.
@@ -94,6 +99,7 @@ func New(cfg Config) *Pipeline {
 		tol:        cfg.Tolerance,
 		lastChange: make([]uint64, g.tiles()),
 		changeCh:   make(chan struct{}),
+		syncCh:     make(chan struct{}),
 		frames:     map[string]Info{},
 		n:          cfg.FirstFrame,
 	}
@@ -161,26 +167,64 @@ func (p *Pipeline) Process(f targets.Frame) error {
 		close(p.changeCh)
 		p.changeCh = make(chan struct{})
 	}
-	send, region := p.decideLocked(means, at)
+	send, same, region := p.decideLocked(means, at)
 	var info Info
 	if send {
 		info = p.registerLocked(means, at)
+	} else if same {
+		p.syncLocked(at)
 	}
 	p.mu.Unlock()
 	if !send {
 		return nil
 	}
-	return p.emit(info, img, region)
+	if err := p.emit(info, img, region); err != nil {
+		return err
+	}
+	// Only now is the frame on the wire, ahead of anything sent later.
+	p.mu.Lock()
+	p.syncLocked(at)
+	p.mu.Unlock()
+	return nil
 }
 
-// decideLocked reports whether the capture is sent and its changed region
-// (nil for the first frame).
-func (p *Pipeline) decideLocked(means []uint8, at time.Time) (bool, *proto.Region) {
-	if !p.sent {
-		return true, nil
+func (p *Pipeline) syncLocked(at time.Time) {
+	if at.After(p.synced) {
+		p.synced = at
+		close(p.syncCh)
+		p.syncCh = make(chan struct{})
 	}
-	if at.Sub(p.sentAt) < p.interval {
-		return false, nil
+}
+
+// WaitShown blocks until the brain has been sent a frame that shows the
+// screen as captured at or after t: a frame captured then was sent, or a
+// capture from then equalled the last sent frame. It returns false when
+// within passes or ctx ends first.
+func (p *Pipeline) WaitShown(ctx context.Context, t time.Time, within time.Duration) bool {
+	timer := time.NewTimer(within)
+	defer timer.Stop()
+	for {
+		p.mu.Lock()
+		ok, ch := !p.synced.Before(t), p.syncCh
+		p.mu.Unlock()
+		if ok {
+			return true
+		}
+		select {
+		case <-ch:
+		case <-timer.C:
+			return false
+		case <-ctx.Done():
+			return false
+		}
+	}
+}
+
+// decideLocked reports whether the capture is sent, whether it equals the
+// last sent frame, and its changed region (nil for the first frame).
+func (p *Pipeline) decideLocked(means []uint8, at time.Time) (send, same bool, region *proto.Region) {
+	if !p.sent {
+		return true, false, nil
 	}
 	var box geom.Rect
 	for t := 0; t < p.grid.tiles(); t++ {
@@ -190,10 +234,13 @@ func (p *Pipeline) decideLocked(means []uint8, at time.Time) (bool, *proto.Regio
 		}
 	}
 	if box.Empty() {
-		return false, nil
+		return false, true, nil
+	}
+	if at.Sub(p.sentAt) < p.interval {
+		return false, false, nil
 	}
 	r := p.mapper.NativeToFrame(box).Region()
-	return true, &r
+	return true, false, &r
 }
 
 func (p *Pipeline) registerLocked(means []uint8, at time.Time) Info {

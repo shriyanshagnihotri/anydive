@@ -329,3 +329,63 @@ async def test_browser_seeded_wrong_outcome_is_reported_failed(
         )
     assert outcome.outcome is Outcome.FAILURE, outcome
     assert [c["verdict"] for c in checks] == ["fail", "fail", "fail", "fail", "fail"]
+
+
+def _images(value: Any) -> list[str]:
+    """Every base64 image payload in a planner request."""
+    if isinstance(value, dict):
+        src = value.get("source")
+        found = [src["data"]] if isinstance(src, dict) and isinstance(src.get("data"), str) else []
+        return found + [d for v in value.values() for d in _images(v)]
+    if isinstance(value, list | tuple):
+        return [d for v in value for d in _images(v)]
+    return []
+
+
+@browser
+async def test_browser_run_after_a_confirmed_run_starts_on_start_url(
+    executor_bin: Path, fixture_site: str, tmp_path: Path
+) -> None:
+    """A-10's report: the tab outlives a session, so run 2's first frame is run 1's confirmation
+    page. The planner's first observation must show start_url only (executor: the launch result
+    waits for a fresh frame; client: frames from before the launch are dropped)."""
+    async with real_executor(executor_bin, *browser_args(), start_s=30) as url:
+        # Run 1 ends on the confirmation page.
+        async with session(url) as s:
+            await fill_form(s, fixture_site)
+            assert (
+                await ReadbackOracle().check(order_assertions(fixture_site)[0], s)
+            ).verdict is PASS
+            await asyncio.sleep(0.5)
+            latest = s.latest_frame()
+            assert latest is not None
+            confirmed = latest.image.data
+        # Precondition: a new session starts on that page.
+        async with session(url) as s:
+            first = await s.frames.wait_newer(None, 5.0)
+            assert first is not None and first.image.data == confirmed
+        # Run 2 with start_url: the planner declares success at once, so its one observation
+        # is what it would have judged the task by.
+        provider = ScriptedProvider(turn(FINISH))
+        trace = tmp_path / "run2.jsonl"
+        outcome = await asyncio.wait_for(
+            run_task(
+                "Place the order",
+                load_config(env={"ANYDIVE_HOME": str(tmp_path)}),
+                executor_url=url,
+                provider=provider,
+                run_id="run2",
+                assertions=[Assertion("text_visible", {"text": "Order confirmed"})],
+                trace_path=trace,
+                budgets=Budgets(max_steps=5),
+                time_limit_s=60,
+                interactive=False,
+                target="browser",
+                start_url=f"{fixture_site}/form.html",
+            ),
+            90,
+        )
+    seen = _images(list(provider.requests[0].messages))
+    assert seen, "the planner got no screenshot"
+    assert confirmed not in seen, "the planner was shown run 1's confirmation page"
+    assert outcome.outcome is Outcome.FAILURE  # the oracle reads the fresh form, not "confirmed"

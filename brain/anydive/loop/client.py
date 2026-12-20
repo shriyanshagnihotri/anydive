@@ -53,6 +53,7 @@ from anydive.proto import (
     ReadbackBody,
     ReadyBody,
     ResultBody,
+    ResultStatus,
     ResumeBody,
     StopBody,
     StopReason,
@@ -167,6 +168,8 @@ class ExecutorClient:
         self._seq = itertools.count(1)
         self._t0 = time.monotonic_ns()
         self._results: dict[str, asyncio.Future[ResultBody]] = {}
+        #: Ids of launch commands awaiting their result.
+        self._launches: set[str] = set()
         self._readbacks: dict[str, asyncio.Future[ReadbackBody]] = {}
         self._approvals: dict[str, asyncio.Future[ApprovalReplyBody]] = {}
         self._closed = asyncio.Event()
@@ -304,6 +307,8 @@ class ExecutorClient:
         self.revision = max(self.revision, command.revision)
         if command.type is CommandType.INSPECT:
             self._future(self._readbacks, command.id)
+        elif command.type is CommandType.LAUNCH:
+            self._launches.add(command.id)
         await self._send(
             MessageType.COMMAND, command.model_copy(update={"state": CommandState.READY})
         )
@@ -409,6 +414,12 @@ class ExecutorClient:
         if isinstance(body, FrameBody):
             self.frames.add(body)
         elif isinstance(body, ResultBody):
+            if body.id in self._launches:
+                self._launches.discard(body.id)
+                if body.status is ResultStatus.SUCCEEDED and body.finished_us is not None:
+                    # The launch replaced the screen: frames from before it are not evidence
+                    # of the new page (the executor sends one captured after it first).
+                    self.frames.set_floor(body.finished_us)
             _resolve(self._results.pop(body.id, None), body)
             readback = self._readbacks.get(body.id)
             if readback is not None and not readback.done():

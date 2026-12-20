@@ -34,7 +34,11 @@ container image depend on these answers.
 - **launch.** `url`: only `http`, `https`, `about:blank` (and `file` with `allow-file=true`); other
   schemes fail with `target_error`. `launch` returns after the page's load event, waiting at most 10 s (a
   slower page still succeeds, with `page still loading` in the detail), so the next command sees
-  the new page. Domain allowlisting stays in the core (ADR-0002 check 6). A
+  the new page. The tab outlives a session, so a new session's first frame shows whatever the
+  previous one left. The core therefore sends a `launch` result only after a frame captured
+  after the launch finished (or a capture equal to the last sent frame), waiting at most 3 s:
+  the latest frame then has `captured_at_us >= finished_us`. The brain's client drops cached
+  frames from before a successful launch, keeping the newest. Domain allowlisting stays in the core (ADR-0002 check 6). A
   navigation error (unknown host, refused) still shows Chromium's error page and is reported in
   the result detail with status `succeeded`: the input was delivered (C-3); the oracle judges the
   page. `app`: the browser is the only app and is already in front, so it succeeds with a detail
