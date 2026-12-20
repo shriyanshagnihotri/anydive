@@ -1,0 +1,66 @@
+# macOS tasks long enough for six or more bursts, so R-1 can be measured on a Mac (A-3).
+# Not in the full suite; run them with --suite r1-macos. Scratch files in {tmp} only.
+tasks:
+  - id: textedit-weekly-plan-save-as
+    group: multi_step
+    target: macos
+    instruction: >-
+      draft.rtf is open in TextEdit. Write a title line "Weekly plan" in bold, then three lines:
+      "Monday: review the budget" in bold, "Wednesday: call the printer" in italic and
+      "Friday: send the report" underlined. Then use Save As to save it as plan.rtf in the same
+      folder, leaving draft.rtf as it was.
+    setup:
+      - write_file: {path: "{tmp}/draft.rtf", content: "{\\rtf1\\ansi\\deff0 }\n"}
+      - command: [open, -a, TextEdit, "{tmp}/draft.rtf"]
+    assertions:
+      - {kind: file_exists, path: "{tmp}/plan.rtf", contains: "Weekly plan"}
+      - {kind: file_exists, path: "{tmp}/plan.rtf", contains: "Monday: review the budget"}
+      - {kind: file_exists, path: "{tmp}/plan.rtf", contains: "Wednesday: call the printer"}
+      - {kind: file_exists, path: "{tmp}/plan.rtf", contains: "Friday: send the report"}
+      - {kind: file_exists, path: "{tmp}/plan.rtf", contains: "Bold"}
+      - {kind: file_exists, path: "{tmp}/plan.rtf", contains: '\ul'}
+    teardown:
+      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+    time_limit_s: 300
+    mock:
+      plan:
+        - think_ms: 1200
+          tokens: {in: 5600, cached: 0, out: 140}
+          commands:
+            - {type: click, args: {x: 400, y: 220, button: left, count: 1}}
+            - {type: press, args: {keys: [cmd, b]}}
+            - {type: text, args: {text: "Weekly plan\n"}}
+        - think_ms: 950
+          tokens: {in: 5800, cached: 5300, out: 120}
+          commands:
+            - {type: text, args: {text: "Monday: review the budget\n"}}
+            - {type: press, args: {keys: [cmd, b]}}
+        - think_ms: 900
+          tokens: {in: 6000, cached: 5500, out: 120}
+          commands:
+            - {type: press, args: {keys: [cmd, i]}}
+            - {type: text, args: {text: "Wednesday: call the printer\n"}}
+            - {type: press, args: {keys: [cmd, i]}}
+        - think_ms: 900
+          tokens: {in: 6200, cached: 5700, out: 120}
+          commands:
+            - {type: press, args: {keys: [cmd, u]}}
+            - {type: text, args: {text: "Friday: send the report"}}
+            - {type: press, args: {keys: [cmd, u]}}
+        - think_ms: 850
+          tokens: {in: 6400, cached: 5900, out: 90}
+          commands:
+            - {type: press, args: {keys: [cmd, alt, shift, s]}}
+        - think_ms: 900
+          tokens: {in: 6600, cached: 6100, out: 110}
+          commands:
+            - {type: press, args: {keys: [cmd, a]}}
+            - {type: text, args: {text: plan}}
+            - {type: press, args: {keys: [Return]}}
+        - think_ms: 780
+          tokens: {in: 6800, cached: 6300, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: saved as plan.rtf}}
+      effects:
+        files:
+          "{tmp}/plan.rtf": "{\\rtf1\\ansi{\\fonttbl\\f0\\fswiss Helvetica-Bold;\\f1\\fswiss Helvetica-Oblique;}\n\\f0\\b Weekly plan\\\nMonday: review the budget\\\n\\f1\\i\\b0 Wednesday: call the printer\\\n\\i0\\ul Friday: send the report\\ulnone }\n"

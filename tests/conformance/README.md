@@ -15,6 +15,24 @@ tests/conformance/run.sh --executor-cmd '...' -j 4 --record-dir /tmp/traffic sce
 (`proto/schemas/testing/fake_screen.schema.json`) written per scenario; `{host}` and `{port}` also
 work. The executor must serve `ws://{addr}/v0/session`.
 
+### On a real desktop
+
+Scenario coordinates are written for a bare frame, so on a real Mac a click at `(10, 10)` lands
+on the Apple menu. Desktop mode keeps the kit inside one window:
+
+```bash
+# first open a scratch document in TextEdit on the captured display
+tests/conformance/run.sh --executor-url ws://127.0.0.1:7878/v0/session --target-app TextEdit
+```
+
+The kit launches the target app in a session of its own and reads its window bounds from the
+result (RFC 0002). It then moves every point and inspect region that lies on the frame into that
+window; points off the frame stay off it, for `out_of_bounds`. `no_message` checks for frames
+ignore a frame whose `changed_region` lies wholly outside the window, such as the menu-bar clock.
+A scenario that cannot be made safe says why in `desktop:` and is skipped (`code-not-allowed`
+launches a URL, which opens the default browser). Required coverage is checked only when the
+default scenario set runs, so a run with named scenarios exits 0 when they pass.
+
 The mock brain replays scenarios against a running executor:
 
 ```bash

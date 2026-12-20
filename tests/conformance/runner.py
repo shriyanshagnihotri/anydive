@@ -69,7 +69,9 @@ async def wait_port(port: int, proc: asyncio.subprocess.Process, within: float) 
     raise RuntimeError(f"executor did not listen on port {port} within {within}s")
 
 
-async def run_with_cmd(sc: Scenario, template: str, workdir: Path, record: Path | None) -> Report:
+async def run_with_cmd(
+    sc: Scenario, template: str, workdir: Path, record: Path | None, app: str | None = None
+) -> Report:
     port = free_port()
     script = workdir / f"{sc.name}.screen.json"
     script.write_text(json.dumps(sc.screen or {}), encoding="utf-8")
@@ -81,7 +83,7 @@ async def run_with_cmd(sc: Scenario, template: str, workdir: Path, record: Path 
     try:
         await wait_port(port, proc, 10.0)
         url = f"ws://127.0.0.1:{port}/v0/session"
-        return await run_with_url(sc, url, record)
+        return await run_with_url(sc, url, record, app)
     except RuntimeError as e:
         return Report(sc, False, f"{e} (log: {log.name})", 0.0, ())
     finally:
@@ -95,11 +97,13 @@ async def run_with_cmd(sc: Scenario, template: str, workdir: Path, record: Path 
         log.close()
 
 
-async def run_with_url(sc: Scenario, url: str, record: Path | None) -> Report:
+async def run_with_url(
+    sc: Scenario, url: str, record: Path | None, app: str | None = None
+) -> Report:
     if record is None:
-        return await replay(sc, url)
+        return await replay(sc, url, target_app=app)
     with (record / f"{sc.name}.jsonl").open("w", encoding="utf-8") as f:
-        return await replay(sc, url, record=f)
+        return await replay(sc, url, record=f, target_app=app)
 
 
 def collect(paths: list[str]) -> list[Scenario]:
@@ -123,11 +127,13 @@ async def run_all(args: argparse.Namespace, scenarios: list[Scenario]) -> list[R
 
     async def one(sc: Scenario, workdir: Path) -> Report | None:
         async with sem:
+            if args.target_app and (sc.desktop or not sc.portable):
+                return None
             if args.executor_cmd:
-                return await run_with_cmd(sc, args.executor_cmd, workdir, record)
+                return await run_with_cmd(sc, args.executor_cmd, workdir, record, args.target_app)
             if not sc.portable:
                 return None
-            return await run_with_url(sc, args.executor_url, record)
+            return await run_with_url(sc, args.executor_url, record, args.target_app)
 
     with tempfile.TemporaryDirectory(prefix="anydive-conformance-") as tmp:
         jobs = 1 if args.executor_url else args.jobs
@@ -152,9 +158,13 @@ def report(
         if not r.passed:
             print(f"     {r.failure}")
     for s in skipped:
-        print(f"SKIP {s.name:<34} needs a scripted executor (--executor-cmd)")
+        why = "needs a scripted executor (--executor-cmd)"
+        if args.target_app and s.portable and s.desktop:
+            why = f"not desktop-safe: {s.desktop}"
+        print(f"SKIP {s.name:<34} {why}")
     covered = {c for s in scenarios for c in s.covers}
-    missing = [c for c in REQUIRED_COVERAGE if c not in covered]
+    # coverage is a property of the whole set: only check it when running the default set
+    missing = [] if args.scenarios else [c for c in REQUIRED_COVERAGE if c not in covered]
     if missing:
         print(f"coverage: no scenario covers {', '.join(missing)}")
     ran = len(reports) - len(skipped)
@@ -191,6 +201,11 @@ def main() -> int:
     ap.add_argument("--expect-break", help="pass only if every scenario declaring this break fails")
     ap.add_argument("--record-dir", help="write each scenario's traffic as JSON lines here")
     ap.add_argument("-q", "--quiet", action="store_true", help="print failures only")
+    ap.add_argument(
+        "--target-app",
+        help="desktop mode: keep every click and quiet check inside this app's window "
+        "(open a scratch document in it first); skips scenarios marked desktop:",
+    )
     args = ap.parse_args()
     scenarios = collect(args.scenarios)
     reports = asyncio.run(run_all(args, scenarios))

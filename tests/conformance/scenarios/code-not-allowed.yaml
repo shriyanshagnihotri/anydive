@@ -2,6 +2,7 @@ name: code-not-allowed
 description: Hard rules from ready are enforced by the executor; launches outside the allow list or of excluded apps are not_allowed (C-3 not_allowed, C-8).
 covers: [code:not_allowed]
 breaks: [no_hard_rules]
+desktop: a launch of an allowed URL succeeds, which opens the default browser
 ready:
   hard_rules:
     exclude_from_capture: {apps: [1Password]}

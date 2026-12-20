@@ -1,4 +1,4 @@
-# ADR-0018: Surfaces: CLI, MCP server and Claude Code plugin
+# ADR-0020: Surfaces: CLI, MCP server and Claude Code plugin
 
 - Status: accepted
 - Date: 2026-12-20

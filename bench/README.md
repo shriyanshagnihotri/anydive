@@ -14,7 +14,7 @@ decisions rest on numbers. Design and metric rules: [ADR-0008](../docs/adr/0008-
 | `anydive_bench/schema/task.schema.json` | JSON Schema for task files |
 | `tasks/` | 28 visible tasks in four groups (three on A-4's pages), plus `calibration.yaml` |
 | `heldout/` | Five held-out tasks (see above) |
-| `suites/` | `full`, `browser`, `smoke` (CI regression), `calibration`, `heldout` |
+| `suites/` | `full`, `browser`, `smoke` (CI regression), `calibration`, `heldout`, `r1-macos` (long macOS tasks for R-1) |
 | `prices.yaml` | Price table with date and source, used for `cost_usd` |
 | `fixtures/web/` | Synthetic web pages served on 127.0.0.1 by `fixture_server.py`; A-4 owns `form.html`, `table.html`, `delayed.html` |
 | `fixtures/recorded/` | Recorded traces of the five smoke tasks plus `baseline.json` (regression mode) |

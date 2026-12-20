@@ -26,6 +26,7 @@ from typing import Any, TextIO
 import yaml
 
 from mockbrain.conn import Connection, Message, ScenarioFailure
+from mockbrain.desktop import outside, probe_window, to_window
 
 COORDINATE_TYPES = frozenset({"move", "click", "drag", "scroll"})
 DEFAULT_READY: dict[str, Any] = {
@@ -52,6 +53,8 @@ class Scenario:
     auto_instruction: bool
     portable: bool
     handshake: str
+    #: Why the scenario cannot run on a real desktop (desktop mode skips it); empty when it can.
+    desktop: str = ""
 
 
 class _Loader(yaml.SafeLoader):
@@ -81,6 +84,7 @@ def load(path: Path) -> Scenario:
         "auto_instruction",
         "portable",
         "handshake",
+        "desktop",
     }
     if not isinstance(doc, dict) or set(doc) - known:
         raise ValueError(f"{path}: unknown keys {sorted(set(doc) - known)}")
@@ -99,6 +103,7 @@ def load(path: Path) -> Scenario:
         auto_instruction=bool(doc.get("auto_instruction", True)),
         portable=bool(doc.get("portable", doc.get("screen") is None)),
         handshake=str(doc.get("handshake", "full")),
+        desktop=str(doc.get("desktop", "")),
     )
 
 
@@ -123,6 +128,8 @@ class Run:
     revision: int = 0
     results: list[Message] = field(default_factory=list)
     _frames_seen: int = 0
+    #: Desktop mode: the target window in frame pixels; points and quiet checks stay in it.
+    window: dict[str, int] | None = None
 
     @property
     def conn(self) -> Connection:
@@ -169,6 +176,9 @@ class Run:
         ):
             body["based_on_frame"] = "$frame"
         resolved: dict[str, Any] = self.resolve(body)
+        if self.window is not None:
+            frames = self.conn.frames
+            to_window(resolved, self.window, frames[-1] if frames else None)
         return resolved
 
     # --- steps -------------------------------------------------------------------------------
@@ -264,6 +274,8 @@ class Run:
     async def expect_quiet(self, mtype: str, seconds: float) -> None:
         await asyncio.sleep(seconds)
         extra = self.conn.unconsumed(mtype)
+        if mtype == "frame" and self.window is not None:
+            extra = [m for m in extra if not outside(m, self.window)]
         if self.check and extra:
             raise ScenarioFailure(
                 f"unexpected {mtype} within {int(seconds * 1000)} ms: "
@@ -308,13 +320,22 @@ class Report:
 
 
 async def replay(
-    sc: Scenario, url: str, record: TextIO | None = None, check: bool = True, settle_ms: int = 150
+    sc: Scenario,
+    url: str,
+    record: TextIO | None = None,
+    check: bool = True,
+    settle_ms: int = 150,
+    target_app: str | None = None,
 ) -> Report:
-    """Replay sc against url. With check, expectations and invariants decide pass or fail."""
+    """Replay sc against url. With check, expectations and invariants decide pass or fail.
+    With ``target_app`` (desktop mode, see ``mockbrain.desktop``) every point stays inside that
+    app's window."""
     run = Run(sc, url, record=record, check=check)
     start = time.monotonic()
     failure = ""
     try:
+        if target_app:
+            run.window = await probe_window(url, target_app, copy.deepcopy(DEFAULT_READY))
         await run.connect()
         for i, s in enumerate(sc.steps, 1):
             try:

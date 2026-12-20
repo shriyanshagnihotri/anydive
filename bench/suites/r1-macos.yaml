@@ -1,0 +1,6 @@
+# Long macOS tasks for measuring R-1 on a Mac (six or more bursts per run). Needs --allow-commands
+# and the live executor; scratch files only.
+name: r1-macos
+files: [tasks/macos_long.yaml]
+include: ["*"]
+repeats: 10
