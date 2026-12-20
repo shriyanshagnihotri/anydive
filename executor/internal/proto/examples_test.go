@@ -107,6 +107,16 @@ func TestExamplesTrace(t *testing.T) {
 	}
 }
 
+func TestExamplesTesting(t *testing.T) {
+	paths, _ := filepath.Glob(filepath.Join(examplesDir, "testing", "*.json"))
+	if len(paths) == 0 {
+		t.Fatal("no examples found")
+	}
+	for _, p := range paths {
+		checkFile(t, p, &FakeScreen{})
+	}
+}
+
 func TestSchemaVersion(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(examplesDir, "..", "VERSION"))
 	if err != nil {

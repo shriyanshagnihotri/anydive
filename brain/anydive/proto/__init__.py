@@ -28,6 +28,24 @@ class ProtoModel(BaseModel):
         return self.model_dump_json(by_alias=True, exclude_none=True)
 
 
+class ActionOp(StrEnum):
+    """change: the screen changes in region. takeover: human input of kind. disconnect: drop the connection without a close frame. stall_capture / resume_capture: stop and restart capturing. delay: the triggering command takes ms longer. fail: the triggering command fails with code (permission_missing or target_error)."""
+    CHANGE = "change"
+    TAKEOVER = "takeover"
+    DISCONNECT = "disconnect"
+    STALL_CAPTURE = "stall_capture"
+    RESUME_CAPTURE = "resume_capture"
+    DELAY = "delay"
+    FAIL = "fail"
+
+
+class ApprovalBehavior(StrEnum):
+    """ApprovalBehavior."""
+    ALLOW = "allow"
+    DENY = "deny"
+    TIMEOUT = "timeout"
+
+
 class ApprovalBy(StrEnum):
     """ApprovalBy."""
     OVERLAY = "overlay"
@@ -226,11 +244,27 @@ class TraceKind(StrEnum):
     EVENT = "event"
 
 
+class TriggerPhase(StrEnum):
+    """TriggerPhase."""
+    START = "start"
+    FINISH = "finish"
+
+
 class Verdict(StrEnum):
     """Verdict."""
     PASS = "pass"
     FAIL = "fail"
     UNKNOWN = "unknown"
+
+
+class Action(ProtoModel):
+    """Action."""
+    op: ActionOp
+    region: Region | None = None
+    kind: TakeoverKind | None = None
+    ms: int | None = None
+    code: ResultErrorCode | None = None
+    detail: str | None = None
 
 
 class AllowList(ProtoModel):
@@ -415,6 +449,31 @@ class EventRow(ProtoModel):
     at_us: int
     kind: EventKind
     detail_json: str
+
+
+class FakeScreen(ProtoModel):
+    """Script for a scripted fake target, used by the conformance kit (A-1.5). The mock executor (A-1.3) and A-2's fake target (C-4, executor/targets/fake) both read it. Every field is optional; defaults in descriptions. ADR-0005."""
+    #: Default {id: main, width: 1280, height: 800, scale: 1, primary: true}.
+    display: Display | None = None
+    #: Supported command types. Default all.
+    commands: list[CommandType] | None = None
+    #: Supported inspect kinds. Default all.
+    inspect_kinds: list[InspectKind] | None = None
+    #: Default true.
+    overlay: bool | None = None
+    #: Default true.
+    human_input: bool | None = None
+    #: How the fake human answers approval.request. Default timeout.
+    approval: ApprovalBehavior | None = None
+    #: Delay before an allow or deny reply. Default 50.
+    approval_delay_ms: int | None = None
+    #: Time every input command takes. Default 5.
+    command_ms: int | None = None
+    #: Time per 32-character text chunk. Default 2.
+    text_chunk_ms: int | None = None
+    #: Readback payload per inspect kind. Default: a one-node tree, the text "fake screen", a 1x1 still.
+    readbacks: dict[str, dict[str, Any]] | None = None
+    triggers: list[Trigger] | None = None
 
 
 class FrameBody(ProtoModel):
@@ -746,6 +805,21 @@ class TreePayload(ProtoModel):
     nodes: list[UINode]
 
 
+class Trigger(ProtoModel):
+    """Trigger."""
+    on: TriggerOn
+    do: list[Action]
+
+
+class TriggerOn(ProtoModel):
+    """Fires once: when command id reaches phase (start: checks passed, input about to begin; finish: input done, result not yet sent), or after_ms after ready."""
+    #: Opaque identifier chosen by the sender: session, command, batch, frame, call or run id.
+    command: str | None = None
+    #: Default start.
+    phase: TriggerPhase | None = None
+    after_ms: int | None = None
+
+
 class UINode(ProtoModel):
     """One accessibility or DOM node. bounds are frame pixels."""
     role: str
@@ -822,8 +896,11 @@ for _model in ProtoModel.__subclasses__():
     _model.model_rebuild()
 
 __all__ = [
+    "Action",
+    "ActionOp",
     "AllowList",
     "AppWindowList",
+    "ApprovalBehavior",
     "ApprovalBy",
     "ApprovalDecision",
     "ApprovalReplyBody",
@@ -845,6 +922,7 @@ __all__ = [
     "ErrorBody",
     "EventKind",
     "EventRow",
+    "FakeScreen",
     "FrameBody",
     "FrameRow",
     "HardRules",
@@ -900,6 +978,9 @@ __all__ = [
     "TraceEvent",
     "TraceKind",
     "TreePayload",
+    "Trigger",
+    "TriggerOn",
+    "TriggerPhase",
     "UINode",
     "Verdict",
     "WaitArgs",

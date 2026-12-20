@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/proto/testing/fake_screen.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "FakeScreen",
+  "description": "Script for a scripted fake target, used by the conformance kit (A-1.5). The mock executor (A-1.3) and A-2's fake target (C-4, executor/targets/fake) both read it. Every field is optional; defaults in descriptions. ADR-0005.",
+  "type": "object",
+  "properties": {
+    "display": {
+      "$ref": "../common.schema.json#/$defs/Display",
+      "description": "Default {id: main, width: 1280, height: 800, scale: 1, primary: true}."
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "$ref": "../c2/args.schema.json#/$defs/CommandType"
+      },
+      "description": "Supported command types. Default all."
+    },
+    "inspect_kinds": {
+      "type": "array",
+      "items": {
+        "$ref": "../common.schema.json#/$defs/InspectKind"
+      },
+      "description": "Supported inspect kinds. Default all."
+    },
+    "overlay": {
+      "type": "boolean",
+      "description": "Default true."
+    },
+    "human_input": {
+      "type": "boolean",
+      "description": "Default true."
+    },
+    "approval": {
+      "$ref": "#/$defs/ApprovalBehavior",
+      "description": "How the fake human answers approval.request. Default timeout."
+    },
+    "approval_delay_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Delay before an allow or deny reply. Default 50."
+    },
+    "command_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Time every input command takes. Default 5."
+    },
+    "text_chunk_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Time per 32-character text chunk. Default 2."
+    },
+    "readbacks": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      },
+      "description": "Readback payload per inspect kind. Default: a one-node tree, the text \"fake screen\", a 1x1 still."
+    },
+    "triggers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Trigger"
+      }
+    }
+  },
+  "$defs": {
+    "ApprovalBehavior": {
+      "title": "ApprovalBehavior",
+      "type": "string",
+      "enum": [
+        "allow",
+        "deny",
+        "timeout"
+      ]
+    },
+    "TriggerPhase": {
+      "title": "TriggerPhase",
+      "type": "string",
+      "enum": [
+        "start",
+        "finish"
+      ]
+    },
+    "TriggerOn": {
+      "title": "TriggerOn",
+      "description": "Fires once: when command id reaches phase (start: checks passed, input about to begin; finish: input done, result not yet sent), or after_ms after ready.",
+      "type": "object",
+      "properties": {
+        "command": {
+          "$ref": "../common.schema.json#/$defs/Id"
+        },
+        "phase": {
+          "$ref": "#/$defs/TriggerPhase",
+          "description": "Default start."
+        },
+        "after_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ActionOp": {
+      "title": "ActionOp",
+      "description": "change: the screen changes in region. takeover: human input of kind. disconnect: drop the connection without a close frame. stall_capture / resume_capture: stop and restart capturing. delay: the triggering command takes ms longer. fail: the triggering command fails with code (permission_missing or target_error).",
+      "type": "string",
+      "enum": [
+        "change",
+        "takeover",
+        "disconnect",
+        "stall_capture",
+        "resume_capture",
+        "delay",
+        "fail"
+      ]
+    },
+    "Action": {
+      "title": "Action",
+      "type": "object",
+      "required": [
+        "op"
+      ],
+      "properties": {
+        "op": {
+          "$ref": "#/$defs/ActionOp"
+        },
+        "region": {
+          "$ref": "../common.schema.json#/$defs/Region"
+        },
+        "kind": {
+          "$ref": "../common.schema.json#/$defs/TakeoverKind"
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "code": {
+          "$ref": "../c3/codes.schema.json#/$defs/ResultErrorCode"
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    },
+    "Trigger": {
+      "title": "Trigger",
+      "type": "object",
+      "required": [
+        "on",
+        "do"
+      ],
+      "properties": {
+        "on": {
+          "$ref": "#/$defs/TriggerOn"
+        },
+        "do": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Action"
+          },
+          "minItems": 1
+        }
+      }
+    }
+  }
+}

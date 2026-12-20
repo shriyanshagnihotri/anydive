@@ -66,11 +66,13 @@ running; a running command is cancelled at its deadline with `failed`/`timeout`.
 batch like any failure. Batch halting applies to every later command of the batch, including ones
 that arrive after the halt and announced ones, which are skipped without waiting for `ready`.
 
-**Checks at the start of execution, in this order.** 1 batch halted (`skipped`/`batch_halted`);
-2 deadline (`timeout`); 3 revision older than current (`superseded`); 4 type or inspect kind not
-supported (`unsupported`); 5 hard rules (`not_allowed`: launch outside `allow`, input aimed at an
-excluded app); 6 unknown `based_on_frame` or capture stalled (`stale_frame`); 7 coordinates outside
-the referenced frame (`out_of_bounds`); 8 target region changed (`stale_frame`).
+**Checks at the start of execution, in this order.** 0 paused by takeover (`takeover`; rule 4
+wins over batch halting); 1 batch halted (`skipped`/`batch_halted`); 2 withdrawn (`withdrawn`);
+3 deadline (`timeout`); 3a still announced: wait; 4 revision older than current (`superseded`);
+5 type or inspect kind not
+supported (`unsupported`); 6 hard rules (`not_allowed`: launch outside `allow` or of an excluded
+app); 7 unknown `based_on_frame` or capture stalled (`stale_frame`); 8 coordinates outside the
+referenced frame (`out_of_bounds`); 9 target region changed (`stale_frame`).
 
 **Freshness (`stale_frame`).** The target region of a command is a 24 x 24 frame-pixel box
 centred on each point it uses (click, move, scroll: x/y; drag: from and to; inspect: its region).

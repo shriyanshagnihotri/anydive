@@ -141,7 +141,8 @@ def examples_test(ir: IR) -> str:
 
 
 @pytest.mark.parametrize(
-    ("sub", "typ"), [("messages", p.Envelope), ("trace", p.TraceEvent)], ids=["messages", "trace"]
+    ("sub", "typ"), [("messages", p.Envelope), ("trace", p.TraceEvent), ("testing", p.FakeScreen)],
+    ids=["messages", "trace", "testing"],
 )
 def test_examples_round_trip(sub: str, typ: type[p.ProtoModel]) -> None:
     paths = sorted((EXAMPLES / sub).glob("*.json"))

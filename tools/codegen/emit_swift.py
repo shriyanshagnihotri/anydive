@@ -272,6 +272,13 @@ def examples_test(ir: IR) -> str:
         }
     }
 
+    func testFakeScreen() throws {
+        for url in try files("testing") {
+            let raw = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+            _ = try roundTrip(FakeScreen.self, raw, url.lastPathComponent)
+        }
+    }
+
     func testSchemaVersion() throws {
         let v = try String(contentsOf: examples.appendingPathComponent("../VERSION"), encoding: .utf8)
         XCTAssertEqual(v.trimmingCharacters(in: .whitespacesAndNewlines), ProtoSchema.version)

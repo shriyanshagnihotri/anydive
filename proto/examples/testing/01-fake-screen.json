@@ -1,0 +1,15 @@
+{
+  "display": {"id": "main", "width": 1280, "height": 800, "scale": 1, "primary": true},
+  "commands": ["move", "click", "press", "hold", "release", "text", "wait", "inspect", "launch", "stop"],
+  "inspect_kinds": ["accessibility", "text"],
+  "overlay": true,
+  "approval": "allow",
+  "command_ms": 5,
+  "readbacks": {"text": {"text": "Untitled document"}},
+  "triggers": [
+    {"on": {"command": "c2", "phase": "start"}, "do": [{"op": "change", "region": {"x": 600, "y": 180, "width": 40, "height": 40}}]},
+    {"on": {"command": "c3"}, "do": [{"op": "delay", "ms": 500}]},
+    {"on": {"command": "c4"}, "do": [{"op": "fail", "code": "permission_missing", "detail": "accessibility denied"}]},
+    {"on": {"after_ms": 300}, "do": [{"op": "takeover", "kind": "mouse"}]}
+  ]
+}

@@ -63,6 +63,45 @@ public struct ProtoUnionError: Error, Equatable, Sendable {
     public let value: String
 }
 
+/// Action.
+public struct Action: Codable, Equatable, Sendable {
+    public var op: ActionOp
+    public var region: Region?
+    public var kind: TakeoverKind?
+    public var ms: Int?
+    public var code: ResultErrorCode?
+    public var detail: String?
+
+    public init(op: ActionOp, region: Region? = nil, kind: TakeoverKind? = nil, ms: Int? = nil, code: ResultErrorCode? = nil, detail: String? = nil) {
+        self.op = op
+        self.region = region
+        self.kind = kind
+        self.ms = ms
+        self.code = code
+        self.detail = detail
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case op = "op"
+        case region = "region"
+        case kind = "kind"
+        case ms = "ms"
+        case code = "code"
+        case detail = "detail"
+    }
+}
+
+/// change: the screen changes in region. takeover: human input of kind. disconnect: drop the connection without a close frame. stall_capture / resume_capture: stop and restart capturing. delay: the triggering command takes ms longer. fail: the triggering command fails with code (permission_missing or target_error).
+public enum ActionOp: String, Codable, Equatable, Sendable, CaseIterable {
+    case change = "change"
+    case takeover = "takeover"
+    case disconnect = "disconnect"
+    case stallCapture = "stall_capture"
+    case resumeCapture = "resume_capture"
+    case delay = "delay"
+    case fail = "fail"
+}
+
 /// AllowList.
 public struct AllowList: Codable, Equatable, Sendable {
     public var apps: [String]?
@@ -94,6 +133,13 @@ public struct AppWindowList: Codable, Equatable, Sendable {
         case apps = "apps"
         case windows = "windows"
     }
+}
+
+/// ApprovalBehavior.
+public enum ApprovalBehavior: String, Codable, Equatable, Sendable, CaseIterable {
+    case allow = "allow"
+    case deny = "deny"
+    case timeout = "timeout"
 }
 
 /// ApprovalBy.
@@ -602,6 +648,59 @@ public struct EventRow: Codable, Equatable, Sendable {
         case atUs = "at_us"
         case kind = "kind"
         case detailJson = "detail_json"
+    }
+}
+
+/// Script for a scripted fake target, used by the conformance kit (A-1.5). The mock executor (A-1.3) and A-2's fake target (C-4, executor/targets/fake) both read it. Every field is optional; defaults in descriptions. ADR-0005.
+public struct FakeScreen: Codable, Equatable, Sendable {
+    /// Default {id: main, width: 1280, height: 800, scale: 1, primary: true}.
+    public var display: Display?
+    /// Supported command types. Default all.
+    public var commands: [CommandType]?
+    /// Supported inspect kinds. Default all.
+    public var inspectKinds: [InspectKind]?
+    /// Default true.
+    public var overlay: Bool?
+    /// Default true.
+    public var humanInput: Bool?
+    /// How the fake human answers approval.request. Default timeout.
+    public var approval: ApprovalBehavior?
+    /// Delay before an allow or deny reply. Default 50.
+    public var approvalDelayMs: Int?
+    /// Time every input command takes. Default 5.
+    public var commandMs: Int?
+    /// Time per 32-character text chunk. Default 2.
+    public var textChunkMs: Int?
+    /// Readback payload per inspect kind. Default: a one-node tree, the text "fake screen", a 1x1 still.
+    public var readbacks: [String: JSONValue]?
+    public var triggers: [Trigger]?
+
+    public init(display: Display? = nil, commands: [CommandType]? = nil, inspectKinds: [InspectKind]? = nil, overlay: Bool? = nil, humanInput: Bool? = nil, approval: ApprovalBehavior? = nil, approvalDelayMs: Int? = nil, commandMs: Int? = nil, textChunkMs: Int? = nil, readbacks: [String: JSONValue]? = nil, triggers: [Trigger]? = nil) {
+        self.display = display
+        self.commands = commands
+        self.inspectKinds = inspectKinds
+        self.overlay = overlay
+        self.humanInput = humanInput
+        self.approval = approval
+        self.approvalDelayMs = approvalDelayMs
+        self.commandMs = commandMs
+        self.textChunkMs = textChunkMs
+        self.readbacks = readbacks
+        self.triggers = triggers
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case display = "display"
+        case commands = "commands"
+        case inspectKinds = "inspect_kinds"
+        case overlay = "overlay"
+        case humanInput = "human_input"
+        case approval = "approval"
+        case approvalDelayMs = "approval_delay_ms"
+        case commandMs = "command_ms"
+        case textChunkMs = "text_chunk_ms"
+        case readbacks = "readbacks"
+        case triggers = "triggers"
     }
 }
 
@@ -1592,6 +1691,49 @@ public struct TreePayload: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case nodes = "nodes"
     }
+}
+
+/// Trigger.
+public struct Trigger: Codable, Equatable, Sendable {
+    public var on: TriggerOn
+    public var `do`: [Action]
+
+    public init(on: TriggerOn, `do`: [Action]) {
+        self.on = on
+        self.do = `do`
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case on = "on"
+        case `do` = "do"
+    }
+}
+
+/// Fires once: when command id reaches phase (start: checks passed, input about to begin; finish: input done, result not yet sent), or after_ms after ready.
+public struct TriggerOn: Codable, Equatable, Sendable {
+    /// Opaque identifier chosen by the sender: session, command, batch, frame, call or run id.
+    public var command: String?
+    /// Default start.
+    public var phase: TriggerPhase?
+    public var afterMs: Int?
+
+    public init(command: String? = nil, phase: TriggerPhase? = nil, afterMs: Int? = nil) {
+        self.command = command
+        self.phase = phase
+        self.afterMs = afterMs
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case command = "command"
+        case phase = "phase"
+        case afterMs = "after_ms"
+    }
+}
+
+/// TriggerPhase.
+public enum TriggerPhase: String, Codable, Equatable, Sendable, CaseIterable {
+    case start = "start"
+    case finish = "finish"
 }
 
 /// One accessibility or DOM node. bounds are frame pixels.

@@ -148,7 +148,7 @@ func checkFile(t *testing.T, path string, typed any) {
             out += '\t\t\tif err != nil {\n\t\t\t\tt.Fatalf("%s: %v", name, err)\n\t\t\t}\n'
             out += "\t\t\troundTrip(t, name, d, sub)\n\t\t\tcheckUnions(t, name, d, sub)\n\t\t}\n"
     out += "\t}\n}\n\n"
-    for sub, typ in (("messages", "Envelope"), ("trace", "TraceEvent")):
+    for sub, typ in (("messages", "Envelope"), ("trace", "TraceEvent"), ("testing", "FakeScreen")):
         out += f"func TestExamples{camel(sub)}(t *testing.T) {{\n"
         out += f'\tpaths, _ := filepath.Glob(filepath.Join(examplesDir, "{sub}", "*.json"))\n'
         out += '\tif len(paths) == 0 {\n\t\tt.Fatal("no examples found")\n\t}\n'

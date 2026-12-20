@@ -102,6 +102,9 @@ def main() -> int:
     for path, doc in walk_examples("trace"):
         problems += [f"{path.name}: {e}" for e in errors_of(trace, doc)]
         seen["trace"].add(doc["kind"])
+    fake = validator(registry, by_id, "testing/fake_screen.schema.json")
+    for path, doc in walk_examples("testing"):
+        problems += [f"testing/{path.name}: {e}" for e in errors_of(fake, doc)]
     for path, doc in walk_examples("invalid/messages"):
         if not errors_of(envelope, doc):
             problems.append(f"invalid/{path.name}: validated but must fail")

@@ -13,6 +13,39 @@ import (
 // SchemaVersion is the proto/VERSION these types were generated from.
 const SchemaVersion = "0.1.0"
 
+// Action.
+type Action struct {
+	Op     ActionOp         `json:"op"`
+	Region *Region          `json:"region,omitempty"`
+	Kind   *TakeoverKind    `json:"kind,omitempty"`
+	Ms     *int64           `json:"ms,omitempty"`
+	Code   *ResultErrorCode `json:"code,omitempty"`
+	Detail *string          `json:"detail,omitempty"`
+}
+
+// ActionOp is a string enum. change: the screen changes in region. takeover: human input of kind. disconnect: drop the connection without a close frame. stall_capture / resume_capture: stop and restart capturing. delay: the triggering command takes ms longer. fail: the triggering command fails with code (permission_missing or target_error).
+type ActionOp string
+
+// ActionOp values.
+const (
+	ActionOpChange        ActionOp = "change"
+	ActionOpTakeover      ActionOp = "takeover"
+	ActionOpDisconnect    ActionOp = "disconnect"
+	ActionOpStallCapture  ActionOp = "stall_capture"
+	ActionOpResumeCapture ActionOp = "resume_capture"
+	ActionOpDelay         ActionOp = "delay"
+	ActionOpFail          ActionOp = "fail"
+)
+
+// Valid reports whether v is a value defined by the schema.
+func (v ActionOp) Valid() bool {
+	switch v {
+	case ActionOpChange, ActionOpTakeover, ActionOpDisconnect, ActionOpStallCapture, ActionOpResumeCapture, ActionOpDelay, ActionOpFail:
+		return true
+	}
+	return false
+}
+
 // AllowList.
 type AllowList struct {
 	Apps []string `json:"apps,omitempty"`
@@ -24,6 +57,25 @@ type AllowList struct {
 type AppWindowList struct {
 	Apps    []string `json:"apps,omitempty"`
 	Windows []string `json:"windows,omitempty"`
+}
+
+// ApprovalBehavior is a string enum.
+type ApprovalBehavior string
+
+// ApprovalBehavior values.
+const (
+	ApprovalBehaviorAllow   ApprovalBehavior = "allow"
+	ApprovalBehaviorDeny    ApprovalBehavior = "deny"
+	ApprovalBehaviorTimeout ApprovalBehavior = "timeout"
+)
+
+// Valid reports whether v is a value defined by the schema.
+func (v ApprovalBehavior) Valid() bool {
+	switch v {
+	case ApprovalBehaviorAllow, ApprovalBehaviorDeny, ApprovalBehaviorTimeout:
+		return true
+	}
+	return false
 }
 
 // ApprovalBy is a string enum.
@@ -461,6 +513,31 @@ type EventRow struct {
 	AtUs       int64     `json:"at_us"`
 	Kind       EventKind `json:"kind"`
 	DetailJSON string    `json:"detail_json"`
+}
+
+// FakeScreen: Script for a scripted fake target, used by the conformance kit (A-1.5). The mock executor (A-1.3) and A-2's fake target (C-4, executor/targets/fake) both read it. Every field is optional; defaults in descriptions. ADR-0005.
+type FakeScreen struct {
+	// Default {id: main, width: 1280, height: 800, scale: 1, primary: true}.
+	Display *Display `json:"display,omitempty"`
+	// Supported command types. Default all.
+	Commands []CommandType `json:"commands,omitempty"`
+	// Supported inspect kinds. Default all.
+	InspectKinds []InspectKind `json:"inspect_kinds,omitempty"`
+	// Default true.
+	Overlay *bool `json:"overlay,omitempty"`
+	// Default true.
+	HumanInput *bool `json:"human_input,omitempty"`
+	// How the fake human answers approval.request. Default timeout.
+	Approval *ApprovalBehavior `json:"approval,omitempty"`
+	// Delay before an allow or deny reply. Default 50.
+	ApprovalDelayMs *int64 `json:"approval_delay_ms,omitempty"`
+	// Time every input command takes. Default 5.
+	CommandMs *int64 `json:"command_ms,omitempty"`
+	// Time per 32-character text chunk. Default 2.
+	TextChunkMs *int64 `json:"text_chunk_ms,omitempty"`
+	// Readback payload per inspect kind. Default: a one-node tree, the text "fake screen", a 1x1 still.
+	Readbacks map[string]json.RawMessage `json:"readbacks,omitempty"`
+	Triggers  []Trigger                  `json:"triggers,omitempty"`
 }
 
 // FrameBody: executor to brain. Sent only when the screen changed, never faster than max_fps. The first frame after ready has no changed_region (everything changed).
@@ -1220,6 +1297,39 @@ func (v TraceKind) Valid() bool {
 type TreePayload struct {
 	// Matching subtrees, or the root when there is no query.
 	Nodes []UINode `json:"nodes"`
+}
+
+// Trigger.
+type Trigger struct {
+	On TriggerOn `json:"on"`
+	Do []Action  `json:"do"`
+}
+
+// TriggerOn: Fires once: when command id reaches phase (start: checks passed, input about to begin; finish: input done, result not yet sent), or after_ms after ready.
+type TriggerOn struct {
+	// Opaque identifier chosen by the sender: session, command, batch, frame, call or run id.
+	Command *string `json:"command,omitempty"`
+	// Default start.
+	Phase   *TriggerPhase `json:"phase,omitempty"`
+	AfterMs *int64        `json:"after_ms,omitempty"`
+}
+
+// TriggerPhase is a string enum.
+type TriggerPhase string
+
+// TriggerPhase values.
+const (
+	TriggerPhaseStart  TriggerPhase = "start"
+	TriggerPhaseFinish TriggerPhase = "finish"
+)
+
+// Valid reports whether v is a value defined by the schema.
+func (v TriggerPhase) Valid() bool {
+	switch v {
+	case TriggerPhaseStart, TriggerPhaseFinish:
+		return true
+	}
+	return false
 }
 
 // UINode: One accessibility or DOM node. bounds are frame pixels.
