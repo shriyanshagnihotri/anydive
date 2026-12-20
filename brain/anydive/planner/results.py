@@ -212,6 +212,10 @@ def _one(
         if frame is None:
             return "No screenshot is available yet.", False, "no frame"
         return [image_block(frame.image)], True, f"screenshot {frame.frame_id}"
+    if plan.local == "steps":  # a plan_steps call: the chain's report (A-6.8)
+        text = str(plan.extra.get("text", "OK"))
+        ok = bool(plan.extra.get("ok", True))
+        return text, ok, "steps ok" if ok else "steps stopped"
     if plan.local == "cursor_position":
         return f"[{cursor[0]}, {cursor[1]}]", True, "cursor"
     got = [results.get(c.id) for c in plan.commands]

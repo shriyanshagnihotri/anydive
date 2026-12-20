@@ -69,6 +69,7 @@ path = "~/.anydive/policy.yaml"
 | `loop.freshness_ms` | `1500` | Freshness window in milliseconds. A command based on an older frame is rejected as `stale_frame` (C-3) |
 | `loop.keep_frames` | `3` | Number of recent frames the loop keeps. Its exact use is defined by the brain loop (pending A-5) |
 | `loop.route_easy` | `false` | Send easy steps to `models.easy` (ADR-0016). An easy step is one right after a planner turn whose actions all succeeded. When `easy` is on another provider than the planner, each easy step gets a fresh conversation and may make at most one named click followed by typing or a key |
+| `loop.executor_model` | unset | Fast executor model (ADR-0017), e.g. `openrouter:qwen/qwen4-35b-a3b`. When set and the planner is Claude, Claude may name up to 6 steps in one `plan_steps` call; each is grounded from a DOM readback by its label (the model points at it only when no node carries the label), acted on and checked by readback before the next. Any doubt stops the chain and returns to Claude. Unset, or without that provider's key: off. Turns `route_easy` off |
 | `executor.url` | `ws://127.0.0.1:7878/v0/session` | Same as `ANYDIVE_EXECUTOR_URL` |
 | `policy.path` | unset | Same as `ANYDIVE_POLICY`. `~` is expanded |
 

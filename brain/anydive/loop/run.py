@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
+from anydive.chain import ChainRunner, ModelLocator
 from anydive.config import Config, ModelRef, load_config
 from anydive.interfaces import (
     Assertion,
@@ -25,6 +26,7 @@ from anydive.planner.anthropic import AnthropicProvider
 from anydive.planner.claude import ClaudePlanner
 from anydive.planner.routed import make_routed_planner
 from anydive.planner.select import make_planner
+from anydive.planner.steps import StepPlanner
 from anydive.proto import CaptureOptions, ImageFormat, InstructionSource
 from anydive.providers import make_provider
 from anydive.providers.registry import load_registry
@@ -108,11 +110,32 @@ async def run_task(
     planner: Planner = make_planner(
         planner_ref, provider, cfg, target=target, registry=registry, checked=bool(assertions)
     )
+    # Claude names steps, a fast executor model carries them out (A-6.8).
+    chain: ChainRunner | None = None
+    locator: ModelLocator | None = None
+    exec_ref = cfg.loop.executor_model
+    if exec_ref is not None and planner_ref.provider == "anthropic":
+        planner = StepPlanner(
+            provider,
+            planner_ref.model,
+            target=target,
+            checked=bool(assertions),
+            keep_frames=cfg.loop.keep_frames,
+        )
+        info = registry.get(exec_ref)
+        locator = ModelLocator(
+            make_provider(exec_ref, cfg),
+            exec_ref.model,
+            coords=info.coords if info is not None else "pixels",
+            provider_name=exec_ref.provider,
+        )
+        chain = ChainRunner(locator)
     # Easy steps on another provider's model need a planner that holds both (A-6.7).
     easy_ref = cfg.models.get("easy")
     routed = False
     if (
         cfg.loop.route_easy
+        and chain is None
         and easy_ref is not None
         and easy_ref.provider != planner_ref.provider
         and isinstance(planner, ClaudePlanner)
@@ -123,7 +146,9 @@ async def run_task(
         planner,
         make_client,
         router=router or RuleRouter(models, registry, easy_any_provider=routed),
-        route_easy=cfg.loop.route_easy,
+        route_easy=cfg.loop.route_easy and chain is None,
+        chain=chain,
+        executor_locator=locator,
         gate=gate,
         oracle=oracle or _default_oracle(cfg, judge),
         trace=sink,

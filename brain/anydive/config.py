@@ -113,6 +113,8 @@ class LoopConfig:
     keep_frames: int = 3
     #: Route easy steps to the ``easy`` model (A-6.7). Off by default.
     route_easy: bool = False
+    #: Fast model that carries out the steps the planner names (A-6.8). None: off.
+    executor_model: ModelRef | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,6 +202,18 @@ def _bool(section: Mapping[str, Any], name: str, default: bool = False) -> bool:
     return value
 
 
+def _optional_model(
+    section: Mapping[str, Any], name: str, available: frozenset[str]
+) -> ModelRef | None:
+    raw = section.get(name)
+    if raw is None or raw == "":
+        return None
+    if not isinstance(raw, str):
+        raise ConfigError(f"{name} must be a string 'provider:model'")
+    ref = ModelRef.parse(raw)
+    return ref if ref.provider in available else None
+
+
 def _resolve_models(
     file_models: Mapping[str, Any], available: frozenset[str]
 ) -> Mapping[str, ModelRef]:
@@ -257,6 +271,7 @@ def load_config(env: Mapping[str, str] | None = None, config_file: Path | None =
             freshness_ms=_positive_int(loop_section, "freshness_ms", 1500),
             keep_frames=_positive_int(loop_section, "keep_frames", 3),
             route_easy=_bool(loop_section, "route_easy"),
+            executor_model=_optional_model(loop_section, "executor_model", available),
         ),
     )
     _validate(config)

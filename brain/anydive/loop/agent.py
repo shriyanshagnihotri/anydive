@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
 
+from anydive.chain import ChainReport, ChainRunner
 from anydive.interfaces import (
     AllowAllGate,
     Assertion,
@@ -67,6 +68,8 @@ from anydive.proto import (
     Command,
     CommandState,
     CommandType,
+    FrameBody,
+    InspectArgs,
     InstructionSource,
     ReadbackBody,
     ResultBody,
@@ -191,6 +194,8 @@ class AgentLoop:
         interactive: bool = True,
         voice: VoiceFront | None = None,
         route_easy: bool = False,
+        chain: ChainRunner | None = None,
+        executor_locator: object | None = None,
     ) -> None:
         self.planner = planner
         self.run_id = run_id or uuid.uuid4().hex[:12]
@@ -220,6 +225,8 @@ class AgentLoop:
         self._reports_seen = 0
         self._judge_calls = 0
         self._route_easy = route_easy
+        self._chain = chain
+        self._locator = executor_locator
         self._role = "planner"
         self._previous: tuple[_Turn, str, int] | None = None
         self._current: _Turn | None = None
@@ -373,10 +380,30 @@ class AgentLoop:
             turn.commands.append((command, await client.withdraw(command)))
         turn.announced.clear()
         await self._collect(client, turn)
+        await self._run_steps(client, turn, task)
         if turn.commands and turn.finish is None:
             await self._settle(client, turn)
         self._previous = (turn, self._role, task.revision)
         return turn
+
+    async def _run_steps(self, client: ExecutorClient, turn: _Turn, task: TaskState) -> None:
+        """Run the steps a ``plan_steps`` call named, if any (A-6.8)."""
+        take = getattr(self.planner, "take_steps", None)
+        steps = take() if callable(take) else []
+        if not steps:
+            return
+        done = getattr(self.planner, "chain_done", None)
+        if self._chain is None or turn.finish is not None:
+            report = ChainReport(steps, reason="no executor" if self._chain is None else "finished")
+        else:
+            io = _LoopActuator(self, client, turn, task)
+            first = len(turn.commands)
+            report = await self._chain.run(steps, io, self.run_id)
+            # the chain's commands come after _collect; record their results the same way
+            self._record_results(client, turn.commands[first:])
+            self._record_side_calls(self._locator, "actor", "x")
+        if callable(done):
+            done(report)
 
     def _hints(self, task: TaskState) -> dict[str, str]:
         """Router hints for the next planning step (A-6.7); none unless ``route_easy``.
@@ -560,7 +587,12 @@ class AgentLoop:
         if any(f.done() and isinstance(f.exception(), ExecutorDisconnected) for f in futures):
             raise ExecutorDisconnected("connection lost while waiting for results")
         self._results, self._readbacks = [], []
-        for command, future in turn.commands:
+        self._record_results(client, turn.commands)
+
+    def _record_results(
+        self, client: ExecutorClient, commands: list[tuple[Command, asyncio.Future[ResultBody]]]
+    ) -> None:
+        for command, future in commands:
             if not future.done() or future.exception() is not None:
                 continue
             result = future.result()
@@ -813,7 +845,12 @@ class AgentLoop:
 
     def _record_judge_calls(self) -> None:
         """Trace and bill the model calls an oracle's judge made (C-7 model_call, role judge)."""
-        drain = getattr(self._oracle, "drain_model_calls", None)
+        self._record_side_calls(self._oracle, "judge", "j")
+
+    def _record_side_calls(self, source: object, role: str, prefix: str) -> None:
+        """Trace and bill model calls made outside the planner: a judge's or the executor
+        model's (role ``actor``, A-6.8)."""
+        drain = getattr(source, "drain_model_calls", None)
         calls = drain() if callable(drain) else None
         for call in calls if isinstance(calls, list) else ():
             self._judge_calls += 1
@@ -826,8 +863,8 @@ class AgentLoop:
             self._trace.emit(
                 TraceKind.MODEL_CALL,
                 {
-                    "call_id": f"{self.run_id}-j{self._judge_calls}",
-                    "role": "judge",
+                    "call_id": f"{self.run_id}-{prefix}{self._judge_calls}",
+                    "role": role,
                     "provider": call.provider,
                     "model": call.model,
                     "started_us": self._ns_to_us(call.started_ns),
@@ -893,3 +930,50 @@ async def _cancel(task: asyncio.Task[Any]) -> None:
     task.cancel()
     with contextlib.suppress(asyncio.CancelledError, Exception):
         await task
+
+
+class _LoopActuator:
+    """The chain runner's view of the loop: readbacks, and commands sent like any other (gate,
+    trace, overlay label), all part of the current turn."""
+
+    def __init__(
+        self, loop: AgentLoop, client: ExecutorClient, turn: _Turn, task: TaskState
+    ) -> None:
+        self._loop, self._client, self._turn, self._task = loop, client, turn, task
+
+    def latest_frame(self) -> FrameBody | None:
+        return self._client.latest_frame()
+
+    def scale(self, frame: FrameBody) -> float:
+        hello = self._client.hello
+        for d in hello.displays if hello is not None else ():
+            if d.id == frame.display and d.width > 0:
+                return frame.width / (d.width / (d.scale or 1.0))
+        return 1.0
+
+    async def inspect(self, args: InspectArgs, frame: FrameBody | None = None) -> ReadbackBody:
+        return await self._client.inspect(args, frame.frame_id if frame is not None else None)
+
+    async def act(
+        self, ctype: CommandType, args: dict[str, Any], frame: FrameBody | None, note: str
+    ) -> ResultBody:
+        client = self._client
+        cid = client.new_id("x")
+        pointer = ctype in (CommandType.CLICK, CommandType.SCROLL, CommandType.MOVE)
+        based = frame or client.latest_frame()
+        command = Command(
+            id=cid,
+            batch=cid,
+            revision=self._task.revision,
+            based_on_frame=based.frame_id if pointer and based is not None else None,
+            state=CommandState.READY,
+            type=ctype,
+            args=args,
+        )
+        planned = PlannedCommand(command, call_id="plan_steps", rationale="plan_steps", note=note)
+        await self._loop._send(client, planned, self._turn)
+        future = self._turn.commands[-1][1]
+        return await asyncio.wait_for(asyncio.shield(future), self._loop._t.result_s)
+
+    async def wait_frame(self, after: FrameBody | None, within_s: float) -> None:
+        await self._client.frames.wait_newer(after.frame_id if after else None, within_s)
