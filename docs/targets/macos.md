@@ -173,3 +173,34 @@ All are skipped, with the missing permission named, when a permission is not gra
   macOS reports the launch.
 - `text` input is typed as Unicode characters, independent of the keyboard layout. `press` uses
   US-layout key codes for letters and symbols.
+
+## Voice (ADR-0014)
+
+`anydive-shim --voice` is a separate helper process that the brain starts (`anydive.voice`). It
+draws the mic pill near the bottom centre of the main display and turns speech into text on the
+Mac with Apple's SpeechTranscriber. It needs macOS 26 or later. Audio never leaves the process
+and is never written to disk.
+
+| Do this | What happens |
+| --- | --- |
+| Hold right ⌥ and speak, then release | The pill listens and shows a level meter and your words as you speak. When you release, the text goes to the agent: a new task when idle, a revision during a run |
+| Tap right ⌥ briefly | Cancels the utterance |
+| Double-tap right ⌥ | Turns hands-free on or off. The mic stays open and each pause of 0.8 s ends an utterance |
+| Click the pill | Starts listening. It ends after 0.8 s of silence or on a second click. During a run a click is human input, so the run pauses briefly first. Use the key mid-run |
+
+The talk key is consumed by the voice helper, so it never counts as a takeover and does not work
+as a modifier while voice is on. Pick another one with `--hotkey right_command`,
+`right_control` or `right_shift`. Other options: `--hands-free` to start in hands-free mode, and
+`--locale en-GB` to choose the speech model's language. The default is the system locale.
+`--input-file x.wav` plays a file instead of the mic. It is for tests.
+
+Permission: Microphone, granted to the same app as the others.
+
+```bash
+bin/anydive-shim --setup --voice          # the two required permissions, then Microphone
+bin/anydive-shim --permissions --voice    # {"microphone":"granted"}
+```
+
+Speech Recognition is not needed. The talk key's event tap is authorised by Accessibility. If
+the mic delivers only silence (another app holds it, the lid is closed, or access is off), the
+helper reports `no_input` and the brain prints it.

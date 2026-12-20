@@ -12,8 +12,23 @@ if arguments.contains("--version") {
   print(shimVersion)
   exit(0)
 }
+if arguments.contains("--voice") && !arguments.contains("--permissions")
+  && !arguments.contains("--setup")
+{
+  VoiceMain.run(arguments: arguments)
+}
+if arguments.contains("--permissions") && arguments.contains("--voice") {
+  print("{\"microphone\":\"\(MicAccess.current.rawValue)\"}")
+  exit(0)
+}
 if arguments.contains("--setup") {
-  exit(Setup.run())
+  let code = Setup.run()
+  if code == 0 && arguments.contains("--voice") {
+    print("")
+    exit(VoiceSetup.run())
+  }
+  if code == 0 { print("For voice (optional): anydive-shim --setup --voice") }
+  exit(code)
 }
 if arguments.contains("--permissions") || arguments.contains("--request-permissions") {
   // --permissions only reads the state; --request-permissions also shows the system prompts.
