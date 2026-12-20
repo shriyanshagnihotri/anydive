@@ -102,6 +102,12 @@ jobs:
           ANYDIVE_BROWSER_TESTS: "1"
           ANYDIVE_BROWSER_TESTS_CHROME: google-chrome
         run: go test -race -count=1 -v ./targets/browser/...
+      - name: Container image runs the target tests against its own Chromium
+        run: docker build -f docker/executor-browser/Dockerfile --target test .
+      - name: Container image builds and lists the browser target
+        run: |
+          docker build -f docker/executor-browser/Dockerfile -t anydive-executor-browser .
+          docker run --rm anydive-executor-browser --list-targets | grep -x browser
 
   hygiene:
     runs-on: ubuntu-latest

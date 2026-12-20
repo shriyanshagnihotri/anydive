@@ -1,0 +1,4 @@
+# Build context is the repo root; send only what the image needs.
+*
+!executor/
+!bench/fixtures/web/
