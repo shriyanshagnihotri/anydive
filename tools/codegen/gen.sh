@@ -5,3 +5,4 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 uv run --project brain --frozen --quiet python tools/codegen/validate.py
+uv run --project brain --frozen --quiet python tools/codegen/gen.py "$@"

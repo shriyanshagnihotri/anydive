@@ -21,6 +21,7 @@ dev = [
     "pyyaml>=6.0",
     "types-pyyaml>=6.0",
     "websockets>=14.0",
+    "types-jsonschema>=4.23",
 ]
 
 [build-system]

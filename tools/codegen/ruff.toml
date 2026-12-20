@@ -1,0 +1,6 @@
+# A-1 tooling: brain's ruff settings, plus long template lines in the emitters.
+extend = "../../brain/pyproject.toml"
+
+[lint.per-file-ignores]
+"emit_*.py" = ["E501"]
+"gen.py" = ["S603", "S607"]
