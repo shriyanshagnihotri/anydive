@@ -77,3 +77,17 @@ jobs:
         run: .github/scripts/check-images.sh
       - name: Secret scan (D-12)
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --redact --no-banner
+
+  docs:
+    # A-11: relative links and anchors in README.md and docs/, checked offline.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Link checker self-test
+        run: python -m unittest discover -s docs/tools -v
+      - name: Relative links and anchors
+        run: python docs/tools/check_links.py
