@@ -90,27 +90,29 @@ func TestLaunchStartsFreshAfterAnEarlierSession(t *testing.T) {
 	eventually(t, 5*time.Second, "order confirmed", func() bool {
 		return strings.Contains(readText(t, b1, fmt.Sprintf("t%d", time.Now().UnixNano())), "Order confirmed")
 	})
-	stale := quietFrame(t, b1)
 	b1.close()
 
-	// Run 2 starts on that page and launches the form again.
+	// Run 2 starts on that page and launches the form again. Every check
+	// waits on a condition, not on time, so a busy machine only makes it
+	// slower.
 	eventually(t, 5*time.Second, "run 1 to end", func() bool {
 		h.srv.mu.Lock()
 		defer h.srv.mu.Unlock()
 		return h.srv.current == nil
 	})
 	b2 := h.connect(nil)
-	first := b2.frame(b2.waitFrame(5 * time.Second))
-	if first.Hash != stale.Hash {
-		t.Fatalf("precondition: run 2 should start on run 1's last screen (hash %s, want %s)", first.Hash, stale.Hash)
+	if got := readText(t, b2, "t-before"); !strings.Contains(got, "Order confirmed") {
+		t.Fatalf("precondition: run 2 should start on run 1's confirmation page, got %q", got)
 	}
 	r := launchOK(t, b2, "l2", form)
+	before := b2.lastFrameAt(*r.StartedUs)
 	latest := b2.frame(b2.latestFrame())
-	if latest.FrameID == first.FrameID || latest.Hash == stale.Hash {
-		t.Fatalf("launch result arrived with the old page still the latest frame (%s)", latest.FrameID)
-	}
-	if latest.CapturedAtUs < *r.FinishedUs {
-		t.Fatalf("latest frame captured at %d us, before the launch finished at %d us", latest.CapturedAtUs, *r.FinishedUs)
+	// The latest frame when the result arrives shows the page after the
+	// launch: it was captured once the launch had started, and the page it
+	// shows is the form, not the confirmation still on screen before.
+	if latest.CapturedAtUs < *r.StartedUs || (before != nil && latest.Hash == before.Hash) {
+		t.Fatalf("launch result arrived with the old page still the latest frame (%s at %d us, launch %d..%d us)",
+			latest.FrameID, latest.CapturedAtUs, *r.StartedUs, *r.FinishedUs)
 	}
 	if got := readText(t, b2, "t-after"); strings.Contains(got, "Order confirmed") || !strings.Contains(got, "Submit order") {
 		t.Fatalf("page after launch: %q", got)
@@ -140,15 +142,15 @@ func readText(t *testing.T, b *brain, id string) string {
 	return p.Text
 }
 
-// quietFrame waits until no frame arrives for 500 ms and returns the last.
-func quietFrame(t *testing.T, b *brain) proto.FrameBody {
-	t.Helper()
-	last, since := b.latestFrame(), time.Now()
-	for time.Since(since) < 500*time.Millisecond {
-		time.Sleep(20 * time.Millisecond)
-		if f := b.latestFrame(); f != last {
-			last, since = f, time.Now()
+// lastFrameAt returns the newest frame the brain got that was captured
+// before us, or nil.
+func (b *brain) lastFrameAt(us int64) *proto.FrameBody {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for i := len(b.frames) - 1; i >= 0; i-- {
+		if f := b.meta[b.frames[i]]; f.CapturedAtUs < us {
+			return &f
 		}
 	}
-	return b.frame(last)
+	return nil
 }

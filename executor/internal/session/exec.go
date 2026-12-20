@@ -246,8 +246,8 @@ func regions(args any) []geom.Rect {
 }
 
 // launchShownWait bounds how long a launch result waits for a frame
-// captured after the launch.
-const launchShownWait = 3 * time.Second
+// captured after the launch. A busy machine was seen to need 2.7 s.
+const launchShownWait = 5 * time.Second
 
 // errText reports a text command cut short between chunks.
 type errText struct{ done, total int }
@@ -284,9 +284,11 @@ func (s *session) execute(e *queue.Entry, picked time.Time) {
 	if err == nil && e.Cmd.Type == proto.CommandTypeLaunch {
 		// A launch changes the whole screen, often after the session
 		// started on a page left by an earlier session. Its result goes out
-		// only once a frame captured after it finished (or one equal to the
-		// last sent frame) has, so the brain never plans on the old page:
-		// frame.captured_at_us >= result.finished_us.
+		// only once the brain has a frame showing the screen as it was after
+		// the launch finished: a frame captured then, or the last sent frame
+		// when a capture from then equalled it (that frame's captured_at_us
+		// may then be a little before finished_us). So the brain never plans
+		// on the old page.
 		if !pipe.WaitShown(ctx, finished, launchShownWait) {
 			s.log.Warn("no frame after launch", "id", e.Cmd.ID, "waited", launchShownWait)
 		}
