@@ -21,6 +21,7 @@ from anydive.loop.client import ExecutorClient, ReconnectPolicy
 from anydive.planner.anthropic import AnthropicProvider
 from anydive.planner.claude import ClaudePlanner
 from anydive.proto import CaptureOptions, ImageFormat
+from anydive.verify import ReadbackOracle
 
 __all__ = ["DEFAULT_PLANNER", "run_task"]
 
@@ -56,8 +57,9 @@ async def run_task(
     ``config`` defaults to :func:`anydive.config.load_config`. ``model`` is a
     ``provider:model`` reference for the planner (only ``anthropic`` is wired in W-1).
     ``time_limit_s`` and ``max_steps`` override the matching ``budgets`` fields. The C-7 trace
-    goes to ``trace`` or, given ``trace_path``, to a JSON-lines file there. Gate, Oracle and
-    Router default to the W-1 implementations (allow all, unknown, configured models).
+    goes to ``trace`` or, given ``trace_path``, to a JSON-lines file there. Gate and Router
+    default to the W-1 implementations (allow all, configured models); Oracle defaults to A-8's
+    :class:`~anydive.verify.ReadbackOracle` (ADR-0012).
     """
     cfg = config or load_config()
     planner_ref = ModelRef.parse(model or str(cfg.models.get("planner") or DEFAULT_PLANNER))
@@ -92,7 +94,7 @@ async def run_task(
         make_client,
         router=router or ConfiguredRouter(models),
         gate=gate,
-        oracle=oracle,
+        oracle=oracle or ReadbackOracle(),
         trace=sink,
         run_id=run_id,
         target=target,

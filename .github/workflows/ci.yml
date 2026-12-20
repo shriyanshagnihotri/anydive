@@ -149,6 +149,12 @@ jobs:
           kill %1
       - name: Form fill over the wire with dom readback (A-4 acceptance)
         run: executor/targets/browser/testdata/e2e/run.sh bin/anydive-executor --target-opt chrome=google-chrome --target-opt no-sandbox=true
+      - name: Readback oracles on --target browser (A-8.3)
+        working-directory: brain
+        env:
+          ANYDIVE_BROWSER_TESTS: "1"
+          ANYDIVE_BROWSER_TESTS_CHROME: google-chrome
+        run: uv run --frozen pytest -q tests/test_verify_executor.py
 
   hygiene:
     runs-on: ubuntu-latest
