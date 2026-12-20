@@ -1,0 +1,244 @@
+package frames
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/jpeg"
+	"image/png"
+	"testing"
+	"time"
+
+	"github.com/shriyanshagnihotri/anydive/executor/internal/geom"
+	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+	"github.com/shriyanshagnihotri/anydive/executor/targets"
+)
+
+type rig struct {
+	p     *Pipeline
+	sent  []proto.FrameBody
+	start time.Time
+	img   *image.RGBA
+}
+
+func newRig(t *testing.T, w, h int, maxWidth int, fps float64, format proto.ImageFormat) *rig {
+	t.Helper()
+	r := &rig{start: time.Now()}
+	r.img = image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(r.img, r.img.Rect, &image.Uniform{C: color.Gray{Y: 200}}, image.Point{}, draw.Src)
+	r.p = New(Config{
+		Display: proto.Display{ID: "d", Width: int64(w), Height: int64(h), Scale: 1, Primary: true},
+		MaxFPS:  fps, MaxWidth: maxWidth, Format: format, Start: r.start,
+		Send: func(b proto.FrameBody) error { r.sent = append(r.sent, b); return nil },
+	})
+	return r
+}
+
+// paint changes a region on a copy, like a target must.
+func (r *rig) paint(x, y, w, h int, c uint8) {
+	next := image.NewRGBA(r.img.Rect)
+	copy(next.Pix, r.img.Pix)
+	draw.Draw(next, image.Rect(x, y, x+w, y+h), &image.Uniform{C: color.Gray{Y: c}}, image.Point{}, draw.Src)
+	r.img = next
+}
+
+func (r *rig) capture(t *testing.T, afterMs int) {
+	t.Helper()
+	at := r.start.Add(time.Duration(afterMs) * time.Millisecond)
+	if err := r.p.Process(targets.Frame{Display: "d", CapturedAt: at, Image: r.img}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFirstFrameThenOnlyOnChange(t *testing.T) {
+	r := newRig(t, 1280, 800, 640, 4, proto.ImageFormatPng)
+	r.capture(t, 0)
+	if len(r.sent) != 1 || r.sent[0].ChangedRegion != nil || r.sent[0].Width != 640 || r.sent[0].Height != 400 {
+		t.Fatalf("first frame: %+v", r.sent)
+	}
+	r.capture(t, 300) // unchanged
+	if len(r.sent) != 1 {
+		t.Fatal("unchanged capture sent")
+	}
+	r.paint(0, 0, 100, 100, 50)
+	r.capture(t, 350) // changed, but within 250 ms of the last frame's capture? no: 350 >= 250
+	if len(r.sent) != 2 {
+		t.Fatalf("changed capture not sent: %d", len(r.sent))
+	}
+	cr := r.sent[1].ChangedRegion
+	if cr == nil || cr.X != 0 || cr.Y != 0 || cr.Width != 52 || cr.Height != 52 {
+		t.Errorf("changed region = %+v (tile-aligned 104 px native = 52 frame px)", cr)
+	}
+	if r.sent[1].Hash == r.sent[0].Hash {
+		t.Error("hash did not change")
+	}
+}
+
+func TestRateLimitCombinesChanges(t *testing.T) {
+	r := newRig(t, 1280, 800, 640, 4, proto.ImageFormatJpeg)
+	r.capture(t, 0)
+	r.paint(0, 0, 100, 100, 50)
+	r.capture(t, 100)
+	r.paint(1000, 600, 100, 100, 80)
+	r.capture(t, 150)
+	if len(r.sent) != 1 {
+		t.Fatalf("sent faster than max_fps: %d", len(r.sent))
+	}
+	r.capture(t, 260)
+	if len(r.sent) != 2 {
+		t.Fatalf("pending change not sent: %d", len(r.sent))
+	}
+	cr := r.sent[1].ChangedRegion
+	if cr.X != 0 || cr.Y != 0 || cr.X+cr.Width < 550 || cr.Y+cr.Height < 350 {
+		t.Errorf("region does not cover both changes: %+v", cr)
+	}
+	if r.sent[1].Image.Format != proto.ImageFormatJpeg {
+		t.Errorf("format %s", r.sent[1].Image.Format)
+	}
+	data, _ := base64.StdEncoding.DecodeString(r.sent[1].Image.Data)
+	if _, err := jpeg.Decode(bytes.NewReader(data)); err != nil {
+		t.Errorf("not a jpeg: %v", err)
+	}
+	if got := r.sent[1].CapturedAtUs - r.sent[0].CapturedAtUs; got < 250_000 {
+		t.Errorf("frames %d us apart", got)
+	}
+}
+
+func TestRevertIsNoChangeVsSent(t *testing.T) {
+	r := newRig(t, 64, 64, 64, 30, proto.ImageFormatPng)
+	r.capture(t, 0)
+	old := r.img
+	r.paint(0, 0, 8, 8, 0)
+	r.capture(t, 10) // too early to send
+	r.img = old
+	r.capture(t, 100)
+	if len(r.sent) != 1 {
+		t.Error("frame identical to the last sent one was sent")
+	}
+	// ...but the change log saw it: a command on the first frame there is stale.
+	info, _ := r.p.Lookup("f-000001")
+	if !r.p.ChangedSince(info.Seq, geom.Rect{X1: 4, Y1: 4}) {
+		t.Error("transient change not in the change log")
+	}
+}
+
+func TestChangedSinceIsPerRegion(t *testing.T) {
+	r := newRig(t, 1280, 800, 1280, 10, proto.ImageFormatPng)
+	r.capture(t, 0)
+	first, ok := r.p.Lookup("f-000001")
+	if !ok {
+		t.Fatal("frame not remembered")
+	}
+	changes := r.p.Changes()
+	r.paint(600, 180, 40, 40, 10)
+	r.capture(t, 50)
+	select {
+	case <-changes:
+	default:
+		t.Error("change not signalled")
+	}
+	if !r.p.ChangedSince(first.Seq, geom.Rect{X0: 598, Y0: 178, X1: 622, Y1: 202}) {
+		t.Error("changed region not stale")
+	}
+	if r.p.ChangedSince(first.Seq, geom.Rect{X0: 88, Y0: 88, X1: 112, Y1: 112}) {
+		t.Error("unchanged region stale")
+	}
+	r.capture(t, 200)
+	latest, _ := r.p.Latest()
+	if r.p.ChangedSince(latest.Seq, geom.Rect{X0: 598, Y0: 178, X1: 622, Y1: 202}) {
+		t.Error("region stale on the frame that shows the change")
+	}
+	if !r.p.LastCapture().Equal(r.start.Add(200 * time.Millisecond)) {
+		t.Error("LastCapture")
+	}
+}
+
+func TestOnePixelChangeDetected(t *testing.T) {
+	r := newRig(t, 64, 64, 64, 30, proto.ImageFormatPng)
+	r.capture(t, 0)
+	r.paint(33, 17, 1, 1, 0)
+	r.capture(t, 100)
+	if len(r.sent) != 2 {
+		t.Fatal("one-pixel change not sent")
+	}
+	if cr := r.sent[1].ChangedRegion; cr.X != 32 || cr.Y != 16 || cr.Width != 8 || cr.Height != 8 {
+		t.Errorf("region %+v", cr)
+	}
+}
+
+func TestKeepsLast64Frames(t *testing.T) {
+	r := newRig(t, 16, 16, 16, 30, proto.ImageFormatPng)
+	for i := 0; i < 70; i++ {
+		r.paint(0, 0, 16, 16, uint8(i*3))
+		r.capture(t, i*100)
+	}
+	if _, ok := r.p.Lookup("f-000001"); ok {
+		t.Error("frame 1 still remembered after 70")
+	}
+	if _, ok := r.p.Lookup("f-000070"); !ok {
+		t.Error("latest frame forgotten")
+	}
+	if s := r.p.Stats(); s.Sent != 70 || s.Captures != 70 {
+		t.Errorf("stats %+v", s)
+	}
+}
+
+func TestWrongSizeDropped(t *testing.T) {
+	r := newRig(t, 64, 64, 64, 30, proto.ImageFormatPng)
+	if err := r.p.Process(targets.Frame{Image: image.NewRGBA(image.Rect(0, 0, 10, 10))}); err != nil {
+		t.Fatal(err)
+	}
+	if r.p.Stats().Dropped != 1 || len(r.sent) != 0 {
+		t.Error("wrong-size capture not dropped")
+	}
+}
+
+func TestRunAndGenericImages(t *testing.T) {
+	r := newRig(t, 40, 30, 20, 30, proto.ImageFormatWebp)
+	in := make(chan targets.Frame, 2)
+	gray := image.NewGray(image.Rect(0, 0, 40, 30))
+	in <- targets.Frame{Image: gray}
+	close(in)
+	if err := r.p.Run(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.sent) != 1 || r.sent[0].Image.Format != proto.ImageFormatPng || r.sent[0].Width != 20 || r.sent[0].Height != 15 {
+		t.Fatalf("sent %+v", r.sent)
+	}
+	data, _ := base64.StdEncoding.DecodeString(r.sent[0].Image.Data)
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil || img.Bounds().Dx() != 20 {
+		t.Errorf("png: %v", err)
+	}
+}
+
+func TestDownscaleAverages(t *testing.T) {
+	src := image.NewRGBA(image.Rect(0, 0, 4, 2))
+	for i := range src.Pix {
+		src.Pix[i] = 255
+	}
+	src.Set(0, 0, color.RGBA{0, 0, 0, 255})
+	dst := downscale(src, 2, 1)
+	if got := dst.RGBAAt(0, 0).R; got != 191 {
+		t.Errorf("box average = %d, want 191", got)
+	}
+	if got := dst.RGBAAt(1, 0).R; got != 255 {
+		t.Errorf("untouched = %d", got)
+	}
+	if b := spans(5, 3); b[0] != 0 || b[3] != 5 {
+		t.Errorf("spans %v", b)
+	}
+}
+
+func BenchmarkTileMeans5K(b *testing.B) {
+	img := image.NewRGBA(image.Rect(0, 0, 5120, 2880))
+	g := newGrid(5120, 2880)
+	var out []uint8
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		out = tileMeans(img, g, out)
+	}
+}
