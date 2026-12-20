@@ -1,8 +1,7 @@
 name: pages
 
 # A-12: build the docs site and publish it to GitHub Pages on every push to main.
-# Needs Settings -> Pages -> Source: GitHub Actions. While the repo is private and Actions is
-# billing-blocked this does not run; it starts working once the repo is public.
+# Needs Settings -> Pages -> Source: GitHub Actions.
 
 on:
   push:

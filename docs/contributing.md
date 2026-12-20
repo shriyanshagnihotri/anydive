@@ -30,8 +30,8 @@ To use the `anydive` command from your checkout, install it in editable mode:
 `uv tool install --editable ./brain`. It then finds `bin/anydive-executor` and the bench in the
 checkout. The [README quick start](../README.md#quick-start-browser) runs a first task.
 
-CI on GitHub is currently unavailable (an account billing limit), so pull requests are merged on local
-checks. Run the full set above before asking for review, and say in the pull request what you ran.
+CI runs on every pull request. Run the full set above locally too before asking for review, and say in
+the pull request what you ran; browser tests need `ANYDIVE_BROWSER_TESTS=1`.
 
 `make help` lists every target. The ones you will use most:
 

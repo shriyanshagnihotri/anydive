@@ -80,9 +80,10 @@ public. On 2026-12-21 the owner chose instead to publish AnyDive as an education
 disclaimer above, shown in the README, on the docs site and on this page. No formal legal opinion was
 obtained.
 
-## Open before the repo goes public
+## Release check
 
-- A check of `THIRD_PARTY.md` against the final dependency set of the release.
+`THIRD_PARTY.md` was checked against the direct dependencies of release 0.1.0 (`brain/pyproject.toml`,
+`executor/go.mod`) on 2026-12-21.
 
 ## Brand assets
 
