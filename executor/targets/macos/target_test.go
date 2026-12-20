@@ -275,3 +275,20 @@ func TestActionWindowFromHelper(t *testing.T) {
 	}
 	var _ targets.WindowTracker = tg
 }
+
+func TestOverlayForMarksHandoffCards(t *testing.T) {
+	deadline := time.Now().Add(time.Minute)
+	for _, tc := range []struct {
+		handoff bool
+		want    string
+	}{{false, ""}, {true, "handoff"}} {
+		p := overlayFor("3", targets.OverlayUpdate{Approval: &targets.ApprovalCard{CommandID: "h1", Summary: "Sign in", Deadline: deadline, Handoff: tc.handoff}})
+		raw, err := json.Marshal(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Approval.Kind != tc.want || (tc.want == "") == strings.Contains(string(raw), `"kind"`) {
+			t.Errorf("handoff %v: %s", tc.handoff, raw)
+		}
+	}
+}

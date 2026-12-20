@@ -152,8 +152,13 @@ are drawn on the captured display, which is the one holding the action window:
 The session core sends these actions itself in interactive sessions (ADR-0013), so they appear
 whatever brain drives the run. Colours are the brand deep blue and cyan glow. The overlay never
 takes focus and is never in captured frames: ScreenCaptureKit excludes the helper's windows and
-the windows are marked not shareable. When the policy asks for approval, a small card with Allow, Deny and a
-countdown appears; no answer before the countdown ends is a deny. While the card is shown, moving
+the windows are marked not shareable. When the policy asks for approval, a card at the top of the display
+shows the action with `⌥⏎ Allow` and `⌥⌫ Deny` and a countdown; no answer before the countdown
+ends is a deny. When the agent needs you to do something yourself (sign in, a password, 2FA, a
+captcha) a "Your turn" card says what, and `⌥⏎ Continue` hands control back; `⌥⌫ Stop` ends
+it (RFC 0005). The keys work only while a card is shown, and the buttons take clicks too.
+Try the cards without a run: `bin/anydive-shim --card card.json` (it prints the answer), or
+`--render card.png` to draw one offscreen. While the card is shown, moving
 the mouse to click it does not pause the run.
 
 ### Pointing and labelling (harness only)

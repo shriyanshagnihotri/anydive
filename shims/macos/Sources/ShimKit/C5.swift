@@ -344,16 +344,19 @@ public struct ApprovalCard: Codable, Equatable, Sendable {
   public var commandId: String
   public var summary: String
   public var timeoutMs: Int
+  /// `approval` (default) or `handoff` (ADR-0013, UX 4).
+  public var kind: CardKind?
 
   /// Creates an approval card.
-  public init(commandId: String, summary: String, timeoutMs: Int) {
+  public init(commandId: String, summary: String, timeoutMs: Int, kind: CardKind? = nil) {
     self.commandId = commandId
     self.summary = summary
     self.timeoutMs = timeoutMs
+    self.kind = kind
   }
 
   enum CodingKeys: String, CodingKey {
-    case summary
+    case summary, kind
     case commandId = "command_id"
     case timeoutMs = "timeout_ms"
   }

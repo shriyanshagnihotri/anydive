@@ -8,6 +8,7 @@
 
 import CoreGraphics
 import Foundation
+import Proto
 import ShimKit
 
 /// Watches the session's input events on the main run loop.
@@ -22,6 +23,9 @@ final class EventTap: @unchecked Sendable {
   var onHuman: ((TakeoverKindName) -> Void)?
   /// Called when Escape was pressed twice within one second.
   var onStopKey: (() -> Void)?
+  /// Called on the main queue with the answer when a card key (⌥⏎, ⌥⌫) is pressed while a card
+  /// is shown. The key is consumed.
+  var onCardKey: ((ApprovalDecision) -> Void)?
 
   /// The kind of human input seen.
   enum TakeoverKindName: String {
@@ -62,15 +66,19 @@ final class EventTap: @unchecked Sendable {
   }
 
   /// Called on the event path: re-enables a disabled tap, drops our own events and queues the
-  /// rest. Must stay trivially fast.
-  fileprivate func observe(type: CGEventType, event: CGEvent) {
+  /// rest. Must stay trivially fast. Returns true when the event is a card key to consume.
+  fileprivate func observe(type: CGEventType, event: CGEvent) -> Bool {
     switch type {
     case .tapDisabledByTimeout, .tapDisabledByUserInput:
       if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-      return
+      return false
     default: break
     }
-    if event.getIntegerValueField(.eventSourceUserData) == syntheticEventTag { return }
+    if event.getIntegerValueField(.eventSourceUserData) == syntheticEventTag { return false }
+    if type == .keyDown, let decision = cardKey(event) {
+      DispatchQueue.main.async { [weak self] in self?.onCardKey?(decision) }
+      return true
+    }
     let seen = Seen(
       type: type,
       escape: type == .keyDown
@@ -78,6 +86,17 @@ final class EventTap: @unchecked Sendable {
         && event.getIntegerValueField(.keyboardEventAutorepeat) == 0,
       x: event.location.x, y: event.location.y, atNs: DispatchTime.now().uptimeNanoseconds)
     queue.async { [self] in handle(seen) }
+    return false
+  }
+
+  /// The answer a key-down gives while a card is shown (the tap is suspended), else nil.
+  private func cardKey(_ event: CGEvent) -> ApprovalDecision? {
+    lock.lock()
+    let cardShown = suspended
+    lock.unlock()
+    guard cardShown, event.getIntegerValueField(.keyboardEventAutorepeat) == 0 else { return nil }
+    return CardKeys.decision(
+      keyCode: event.getIntegerValueField(.keyboardEventKeycode), flags: event.flags.rawValue)
   }
 
   /// The fields of one human event the tap needs.
@@ -114,8 +133,10 @@ final class EventTap: @unchecked Sendable {
 private func eventTapCallback(
   proxy: CGEventTapProxy, type: CGEventType, event: CGEvent, userInfo: UnsafeMutableRawPointer?
 ) -> Unmanaged<CGEvent>? {
-  if let userInfo {
+  if let userInfo,
     Unmanaged<EventTap>.fromOpaque(userInfo).takeUnretainedValue().observe(type: type, event: event)
+  {
+    return nil  // a card key: answered by the card, seen by no app
   }
   // Pass through: the event continues unchanged.
   return Unmanaged.passUnretained(event)

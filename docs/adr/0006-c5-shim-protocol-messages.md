@@ -84,8 +84,9 @@ D-7). The helper adds the display's global origin. Numbers are JSON numbers; fra
   all. Kind `dom` is `unsupported`.
 - `overlay.update`: `label` replaces the label (empty string hides it), `strokes` are C-1
   strokes in points and replace the previous ones, `clear` hides label, strokes and trail.
-  `approval` is `{command_id, summary, timeout_ms}` and shows an approval card with Allow and
-  Deny buttons and a countdown. While a card is shown, human input does not raise `takeover`
+  `approval` is `{command_id, summary, timeout_ms, kind?}` and shows an approval card with Allow
+  and Deny buttons (also ⌥⏎ and ⌥⌫) and a countdown. `kind: handoff` (RFC 0005) shows a
+  "Your turn" card whose answers read Continue and Stop. While a card is shown, human input does not raise `takeover`
   (the human is expected to click), but the stop key still works. A new card replaces the old
   one, which ends deny by `timeout`. `cancel_approval` (a command id) removes that card without
   a notification, for when Go stopped waiting. The pointer trail shows the last second of the

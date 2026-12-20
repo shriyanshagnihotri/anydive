@@ -132,9 +132,13 @@ tasks:
     start_url: "{base_url}/catalog.html?run={run_id}"
     setup:
       - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    # A-6.10: the instruction names no order, but the check used to require the tea towel
+    # first, and the page cannot remove or reorder. Every failure in A-6.8/A-6.9 (Claude only,
+    # qwen4, deepseek, fast planner) had both items in the other order. The fixture now saves
+    # the wishlist sorted by SKU, so the check is about what is on the list, not click order.
     assertions:
-      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wishlist", pointer: /items/0, equals: T-210}
-      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wishlist", pointer: /items/1, equals: B-301}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wishlist", pointer: /items/0, equals: B-301}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wishlist", pointer: /items/1, equals: T-210}
     time_limit_s: 150
     mock:
       screen_text: "Wishlist: Linen Tea Towel, Oak Serving Board"
@@ -164,7 +168,7 @@ tasks:
           commands:
             - {type: stop, args: {outcome: done, reason: both added}}
       effects:
-        state: {wishlist: {items: [T-210, B-301]}}
+        state: {wishlist: {items: [B-301, T-210]}}
 
   - id: catalog-filter-cheapest
     group: multi_step

@@ -70,6 +70,7 @@ final class Shim: @unchecked Sendable {
     }
     overlay.onDecision = { server.notify("approval", $0) }
     overlay.onCardVisible = { [tap] visible in tap.setSuspended(visible) }
+    tap.onCardKey = { [overlay] decision in overlay.answerCard(decision) }
     input.onPointer = { [overlay] x, y in
       DispatchQueue.main.async { overlay.addTrailPoint(x: x, y: y) }
     }

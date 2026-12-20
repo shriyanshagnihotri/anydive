@@ -45,4 +45,7 @@ decides within the session that receives the RFC.
 | [0002](0002-action-window-on-results.md) | Action window on results | accepted | 0.1.1 |
 | [0003](0003-capture-follows-action-window.md) | Capture follows the action window | accepted | 0.1.2 |
 | [0004](0004-page-url-on-readback.md) | Page URL on readback | accepted | 0.1.3 |
+| [0005](0005-handoff-approval.md) | Hand-off to the person as an approval with class handoff | accepted | 0.1.4 |
+| [0006](0006-gate-context-session.md) | Session and instruction on the gate context | proposed | none (Python interface only) |
+| [0007](0007-repair-model-role.md) | `repair` model role | proposed | next patch |
 | [0008](0008-form-target-on-dom-readback.md) | Form target on dom readback | proposed | next patch |

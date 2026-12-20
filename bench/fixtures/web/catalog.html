@@ -2,7 +2,8 @@
 <!-- A-9 bench fixture: product catalog (fictional products). Ids: q (search), category, sort
      (name|price), products (li[data-sku] > button), detail, detail-name, detail-sku,
      detail-price, add-wishlist, wishlist, status. Adding posts {items:[sku...]} to state key
-     "wishlist". -->
+     "wishlist", sorted by SKU: a wishlist is a set, so tasks check what is on it, not the order
+     of the clicks (A-6.10). The page shows the items in the order they were added. -->
 <html lang="en"><head><meta charset="utf-8"><title>Fixture: catalog</title>
 <link rel="stylesheet" href="bench.css"><script src="bench.js"></script>
 <style>.bar { display: flex; gap: 12px; } .bar > * { flex: 1; } #products { list-style: none; padding: 0; }
@@ -58,7 +59,7 @@ $("add-wishlist").onclick = () => {
   if (!selected || wishlist.includes(selected.sku)) return;
   wishlist.push(selected.sku);
   $("wishlist").textContent = wishlist.map((s) => products.find((p) => p.sku === s).name).join(", ");
-  benchSave("wishlist", {items: wishlist}).then(() => benchStatus(`Added ${selected.name}`));
+  benchSave("wishlist", {items: [...wishlist].sort()}).then(() => benchStatus(`Added ${selected.name}`));
 };
 for (const id of ["q", "category", "sort"]) $(id).oninput = render;
 render();

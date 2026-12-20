@@ -98,7 +98,7 @@ _VERSION: Final = "0.1.0"
 _MAX_MODEL_ERRORS: Final = 3
 _MAX_IDLE_TURNS: Final = 3
 _STOP_WAIT_S: Final = 30.0
-#: C-7 role of a repair turn (A-6.9); ``planner`` until RFC 0005 adds ``repair`` to ModelRole.
+#: C-7 role of a repair turn (A-6.9); ``planner`` until RFC 0007 adds ``repair`` to ModelRole.
 REPAIR_ROLE: Final = "repair" if "repair" in {r.value for r in ModelRole} else "planner"
 
 

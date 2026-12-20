@@ -39,7 +39,7 @@ a fast model plans, and Claude takes over when a step fails.
    criteria and one Claude confirm. Passed: the next turn is a `finish` with no model call.
    Not passed: Claude repairs and keeps control to the end of the run.
 5. **Trace (C-7).** A fast turn's `model_call` has role `easy`; a Claude turn has role
-   `planner` (`repair` after a failed done, once RFC 0005 lands). Handover reasons are in the
+   `planner` (`repair` after a failed done, once RFC 0007 lands). Handover reasons are in the
    plan log, not the trace: C-7 `events` are takeover, resume, stop and error only.
 6. **Settle.** The loop's settle after a turn ends when no frame at all comes for `settle_s`:
    the executor sends frames only on change, so no frame means the action changed nothing

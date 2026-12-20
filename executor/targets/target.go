@@ -179,7 +179,14 @@ type ApprovalCard struct {
 	CommandID string
 	Summary   string
 	Deadline  time.Time
+	// Handoff asks the person to do something themselves and say when they
+	// are done (approval.request class "handoff", RFC 0005): allow means
+	// continue, deny means stop. The card reads "Your turn".
+	Handoff bool
 }
+
+// HandoffClass is the approval.request class of a hand-off (RFC 0005).
+const HandoffClass = "handoff"
 
 // Optional interfaces (ADR-0007). The core checks for each with a type
 // assertion; a target that does not implement one gets the behaviour

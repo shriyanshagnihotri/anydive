@@ -108,6 +108,7 @@ type approvalCard struct {
 	CommandID string `json:"command_id"`
 	Summary   string `json:"summary"`
 	TimeoutMs int64  `json:"timeout_ms"`
+	Kind      string `json:"kind,omitempty"` // "handoff"; absent for approval (ADR-0013)
 }
 
 type overlayParams struct {

@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-12-20
 - Agent: A-6
-- Related: R-2, C-7, C-9, C-10, ADR-0012, ADR-0018, RFC 0005
+- Related: R-2, C-7, C-9, C-10, ADR-0012, ADR-0018, RFC 0007
 
 ## Context
 A planner's `finish(done)` used to end the run. The oracle then checked the task's assertions
@@ -38,7 +38,7 @@ and then nothing was checked at all.
    `RunOutcome.repairs` counts repairs. Each failed verification is an `error` event with
    source `verify` and the evidence. The derive and confirm calls are `model_call` rows with
    role `judge` (call ids `-dN`, `-cN`), billed to the run. A repair turn is role `repair`
-   once RFC 0005 adds it to `ModelRole`; until then it is `planner`.
+   once RFC 0007 adds it to `ModelRole`; until then it is `planner`.
 6. **Mid-task checks are unchanged:** the chain still checks each step by readback (ADR-0017).
 7. **Bench arm without supplied assertions:** `ANYDIVE_HIDE_ASSERTIONS=1` keeps the bench's
    assertions from the loop; they are checked only at the end, for scoring.

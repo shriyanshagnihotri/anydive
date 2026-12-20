@@ -606,7 +606,8 @@ func (s *session) approve(b proto.ApprovalRequestBody) {
 		return
 	}
 	card := targets.ApprovalCard{CommandID: b.CommandID, Summary: b.Summary,
-		Deadline: time.Now().Add(time.Duration(min(max(0, b.TimeoutS), maxApprovalS)) * time.Second)}
+		Deadline: time.Now().Add(time.Duration(min(max(0, b.TimeoutS), maxApprovalS)) * time.Second),
+		Handoff:  b.Class != nil && *b.Class == targets.HandoffClass}
 	ctx, cancel := context.WithDeadline(s.ctx, card.Deadline)
 	defer cancel()
 	if err := s.srv.tgt.Overlay(ctx, targets.OverlayUpdate{Approval: &card}); err != nil {

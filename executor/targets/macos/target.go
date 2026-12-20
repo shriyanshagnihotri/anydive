@@ -238,6 +238,9 @@ func overlayFor(display string, upd targets.OverlayUpdate) overlayParams {
 	}
 	if c := upd.Approval; c != nil {
 		p.Approval = &approvalCard{CommandID: c.CommandID, Summary: c.Summary, TimeoutMs: max(time.Until(c.Deadline).Milliseconds(), 0)}
+		if c.Handoff {
+			p.Approval.Kind = "handoff"
+		}
 	}
 	if a := upd.Action; a != nil {
 		oa := &overlayAction{Kind: string(a.Kind), Button: string(a.Button), Count: a.Count, Dx: a.Dx, Dy: a.Dy, Caption: a.Caption}

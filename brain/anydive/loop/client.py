@@ -33,6 +33,8 @@ from anydive.loop.frames import FrameCache
 from anydive.proto import (
     ENVELOPE_BODY_TYPES,
     SCHEMA_VERSION,
+    ApprovalBy,
+    ApprovalDecision,
     ApprovalReplyBody,
     ApprovalRequestBody,
     CaptureOptions,
@@ -61,6 +63,7 @@ from anydive.proto import (
 )
 
 __all__ = [
+    "HANDOFF_CLASS",
     "DisconnectEvent",
     "ExecutorClient",
     "ExecutorDisconnected",
@@ -79,6 +82,14 @@ log = logging.getLogger(__name__)
 #: The C-1 version this brain speaks, as "major.minor".
 PROTOCOL_VERSION: Final = ".".join(SCHEMA_VERSION.split(".")[:2])
 _MAX_MESSAGE_BYTES: Final = 64 * 1024 * 1024
+
+
+#: approval.request class of a hand-off card (RFC 0005), and its default and longest wait.
+HANDOFF_CLASS: Final = "handoff"
+HANDOFF_TIMEOUT_S: Final = 600
+HANDOFF_SUMMARY_MAX: Final = 500
+#: Seconds past the card's own timeout before the brain stops waiting for a hand-off reply.
+HANDOFF_GRACE_S: Final = 2
 
 
 class ExecutorError(Exception):
@@ -176,6 +187,7 @@ class ExecutorClient:
         #: meanwhile (skipped after a batch halt): one result per command (A-6.9).
         self._announced: set[str] = set()
         self._early: dict[str, ResultBody] = {}
+        self._handoffs = 0
         self._closed = asyncio.Event()
         self._ids = itertools.count(1)
         #: The highest revision this client has declared (instruction, resume or command).
@@ -370,6 +382,34 @@ class ExecutorClient:
         fut: asyncio.Future[ResultBody] = asyncio.get_running_loop().create_future()
         fut.set_result(body)
         return fut
+
+    async def request_handoff(self, task: str, timeout_s: int = HANDOFF_TIMEOUT_S) -> bool:
+        """Hand the screen to the person for something only they may do (sign in, a password,
+        2FA, a captcha) and wait until they say they are done (RFC 0005). The overlay shows a
+        "Your turn" card; while it is up the person's input is not a takeover.
+
+        True only when the person pressed continue (⌥⏎) on the overlay: an allow ``by`` anything
+        but ``overlay`` does not count. Stop, a timeout (the executor's or, a little later, the
+        brain's own) and no overlay are all False. This is the overlay transport only; the loop
+        hands off through ``anydive.safety.approval.hand_off`` so a terminal can answer too. The
+        agent never types credentials: it asks for a hand-off instead."""
+        self._handoffs += 1
+        command_id = f"handoff-{self._handoffs}"
+        what = " ".join(task.split()).rstrip(".") or "Your turn"
+        summary = f"{what}, then press ⌥⏎ to continue."
+        if len(summary) > HANDOFF_SUMMARY_MAX:
+            summary = what[: HANDOFF_SUMMARY_MAX - 1] + "…"
+        wait_s = min(max(timeout_s, 1), HANDOFF_TIMEOUT_S)
+        try:
+            reply = await asyncio.wait_for(
+                self.request_approval(command_id, summary, wait_s, HANDOFF_CLASS),
+                wait_s + HANDOFF_GRACE_S,
+            )
+        except TimeoutError:
+            self._approvals.pop(command_id, None)
+            log.warning("hand-off %s got no reply in %d s; stopping", command_id, wait_s)
+            return False
+        return reply.decision is ApprovalDecision.ALLOW and reply.by is ApprovalBy.OVERLAY
 
     def _future[T](self, table: dict[str, asyncio.Future[T]], key: str) -> asyncio.Future[T]:
         if self.closed:

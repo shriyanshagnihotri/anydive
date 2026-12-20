@@ -130,6 +130,11 @@ final class Overlay {
     panel.orderFrontRegardless()
   }
 
+  /// Answers the visible card from its key (⌥⏎ or ⌥⌫), as if its button was clicked.
+  func answerCard(_ decision: ApprovalDecision) {
+    card?.answer(decision)
+  }
+
   private func dismissCard() {
     card?.stop()
     card?.orderOut(nil)
@@ -225,79 +230,5 @@ final class OverlayView: NSView {
     NSColor(calibratedRed: 0.03, green: 0.12, blue: 0.3, alpha: 0.85).setFill()
     NSBezierPath(roundedRect: box, xRadius: 10, yRadius: 10).fill()
     text.draw(at: NSPoint(x: box.minX + 14, y: box.minY + 6))
-  }
-}
-
-/// A small clickable card: summary, countdown, Allow and Deny.
-final class ApprovalPanel: NSPanel {
-  let card: ApprovalCard
-  private let deadline: Date
-  private let decide: (ApprovalDecision, ApprovalBy) -> Void
-  private let countdown = NSTextField(labelWithString: "")
-  private var timer: Timer?
-
-  init(
-    card: ApprovalCard, screen: NSScreen, decide: @escaping (ApprovalDecision, ApprovalBy) -> Void
-  ) {
-    self.card = card
-    self.deadline = Date().addingTimeInterval(Double(max(card.timeoutMs, 0)) / 1000)
-    self.decide = decide
-    let size = NSSize(width: 420, height: 150)
-    let origin = NSPoint(
-      x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height - 90)
-    super.init(
-      contentRect: NSRect(origin: origin, size: size),
-      styleMask: [.nonactivatingPanel, .titled, .hudWindow, .utilityWindow], backing: .buffered,
-      defer: false)
-    title = "AnyDive needs your approval"
-    level = .screenSaver
-    sharingType = .none
-    isReleasedWhenClosed = false
-    becomesKeyOnlyIfNeeded = true
-    collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-    contentView = layout(size: size)
-    tick()
-    let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.tick() }
-    RunLoop.main.add(timer, forMode: .common)
-    self.timer = timer
-  }
-
-  func stop() {
-    timer?.invalidate()
-    timer = nil
-  }
-
-  private func layout(size: NSSize) -> NSView {
-    let view = NSView(frame: NSRect(origin: .zero, size: size))
-    let summary = NSTextField(wrappingLabelWithString: card.summary)
-    summary.frame = NSRect(x: 16, y: 56, width: size.width - 32, height: 64)
-    countdown.frame = NSRect(x: 16, y: 18, width: 150, height: 20)
-    let allow = NSButton(title: "Allow", target: self, action: #selector(allowClicked))
-    allow.frame = NSRect(x: size.width - 196, y: 12, width: 84, height: 30)
-    allow.keyEquivalent = ""
-    let deny = NSButton(title: "Deny", target: self, action: #selector(denyClicked))
-    deny.frame = NSRect(x: size.width - 104, y: 12, width: 84, height: 30)
-    [summary, countdown, allow, deny].forEach(view.addSubview)
-    return view
-  }
-
-  private func tick() {
-    let remaining = deadline.timeIntervalSinceNow
-    if remaining <= 0 {
-      stop()
-      decide(.deny, .timeout)
-      return
-    }
-    countdown.stringValue = "Denied in \(Int(remaining.rounded(.up))) s"
-  }
-
-  @objc private func allowClicked() {
-    stop()
-    decide(.allow, .overlay)
-  }
-
-  @objc private func denyClicked() {
-    stop()
-    decide(.deny, .overlay)
   }
 }

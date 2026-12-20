@@ -77,10 +77,23 @@ stay clean. Items marked *planned* are not built yet.
      offscreen (`TestMarksRenderOffscreen`), and `anydive-shim --draw file.json` shows them on
      screen.
    - Nothing in the session core or the planner sends marks. That needs a contract RFC.
-4. **Hand-off card** (*planned*). When the agent needs the human (sign-in, password, 2FA,
-   captcha), a card says what to do and which key continues, for example
-   `Your turn: sign in, then press ⌥⏎ to continue`. The agent never types credentials.
-   Approvals use the same card: the action text, plus one key to approve and one to deny.
+4. **Hand-off and approval cards** (built). The cards are brand deep blue with a cyan rim, at
+   the top of the display, and are excluded from capture. Each shows the request, a countdown
+   bar and two answers.
+   - Approval card: for C-1 `approval.request`. `⌥⏎ Allow`, `⌥⌫ Deny`, `Denied in 12 s`. A
+     timeout is a deny (A-7's rule).
+   - Hand-off card: for `approval.request` with class `handoff` (RFC 0005). `Your turn`, for
+     example `Sign in to your bank, then press ⌥⏎ to continue.`, with `⌥⏎ Continue`, `⌥⌫ Stop`
+     and `Waiting for you · 9:58 left`. The loop asks for it through A-7's `hand_off()`, which
+     tries this card first and then the terminal; `ExecutorClient.request_handoff(task)` is
+     the overlay-only transport. Only an overlay allow continues. The agent never types credentials: it hands off.
+   - While a card is shown, the person's mouse and keyboard are not a takeover, so they can
+     sign in freely. The helper's event tap consumes ⌥⏎ and ⌥⌫ only while a card is shown,
+     with Option alone, so no app sees them. The buttons also take clicks.
+   - The hand-off uses the approval path rather than takeover and resume. After a takeover the
+     loop resumes on its own after a quiet period, which would happen in the middle of a
+     sign-in, and nothing on that path lets the person say "done" (RFC 0005).
+   - Harness: `anydive-shim --card card.json [--render out.png]`.
 5. **Interruptible** (built). When the user takes the mouse or keyboard, on any display, the
    agent stops at once. The label pill shows `Paused, you're driving`, then `Resuming` when the
    run continues. Speaking with the talk key revises the instruction mid-run (ADR-0014).
