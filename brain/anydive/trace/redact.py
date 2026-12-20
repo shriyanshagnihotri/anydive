@@ -1,0 +1,157 @@
+"""Redaction for trace export (A-8.5). On by default everywhere a trace leaves the store.
+
+What is removed:
+
+- typed text: the ``text`` argument of every ``text`` command becomes ``text_length`` (the C-7
+  form for secure fields), whether or not the field was secure;
+- URL query strings and fragments, and user info, anywhere in a string;
+- anything secret-looking: provider key and token formats, ``Bearer`` values, JWTs, private key
+  blocks, ``password=...``-style pairs, long random-looking tokens, and the value of any mapping
+  key that names a secret.
+
+Ids, hashes, times and enum values are left alone. Strings in ``*_json`` columns are parsed,
+redacted and re-serialised, so their structure survives.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping
+from typing import Any, Final
+from urllib.parse import urlsplit, urlunsplit
+
+from anydive.proto import TraceEvent, TraceKind
+
+__all__ = ["REDACTED", "redact_event", "redact_text", "redact_url", "redact_value"]
+
+REDACTED: Final = "[redacted]"
+
+#: Row fields that are identifiers, hashes or enum values: never rewritten.
+_KEEP: Final = frozenset(
+    {
+        "run_id",
+        "id",
+        "batch",
+        "call_id",
+        "based_on_frame",
+        "frame_id",
+        "hash",
+        "check_id",
+        "command_id",
+        "display",
+        "type",
+        "kind",
+        "role",
+        "provider",
+        "model",
+        "status",
+        "error_code",
+        "verdict",
+        "decision",
+        "by",
+        "outcome",
+        "source",
+        "version",
+        "policy_hash",
+        "config_hash",
+        "stored_path",
+        "started_at",
+        "finished_at",
+        "target",
+        "class",
+    }
+)
+
+_SECRET_KEY = re.compile(
+    r"(pass(word|wd|phrase)?|pwd|secret|token|api[_-]?key|access[_-]?key|auth|cookie|session"
+    r"|credential|private[_-]?key)",
+    re.IGNORECASE,
+)
+
+_URL = re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.-]*://[^\s\"'<>`]+")
+
+_SECRETS: Final = (
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|$)", re.S),
+    re.compile(r"\bsk-[A-Za-z0-9_-]{16,}"),
+    re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
+    re.compile(r"\b(AKIA|ASIA)[0-9A-Z]{16}\b"),
+    re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),
+    re.compile(r"\bAIza[0-9A-Za-z_-]{30,}"),
+    re.compile(r"\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}"),
+    re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/-]+=*"),
+)
+_PAIR = re.compile(
+    r"(?i)\b(pass(word|wd)?|pwd|secret|token|api[_-]?key|access[_-]?key)(\s*[:=]\s*)(\S+)"
+)
+#: A long token with letters and digits mixed, like a key or session id.
+_RANDOM = re.compile(r"[A-Za-z0-9+/_=-]{32,}")
+
+
+def redact_url(url: str) -> str:
+    """Drop user info, query and fragment; mark that a query or fragment was there."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return REDACTED
+    host = parts.hostname or ""
+    if parts.port is not None:
+        host = f"{host}:{parts.port}"
+    tail = "?" + REDACTED if parts.query or parts.fragment else ""
+    return urlunsplit((parts.scheme, host, parts.path, "", "")) + tail
+
+
+def _looks_random(token: str) -> bool:
+    return any(c.isdigit() for c in token) and any(c.isalpha() for c in token)
+
+
+def redact_text(text: str) -> str:
+    """Redact URLs' queries and secret-looking substrings in free text."""
+    out = _URL.sub(lambda m: redact_url(m.group(0)), text)
+    for pattern in _SECRETS:
+        out = pattern.sub(REDACTED, out)
+    out = _PAIR.sub(lambda m: f"{m.group(1)}{m.group(3)}{REDACTED}", out)
+    return _RANDOM.sub(lambda m: REDACTED if _looks_random(m.group(0)) else m.group(0), out)
+
+
+def redact_value(value: Any, key: str | None = None) -> Any:
+    """Redact a JSON-like value; ``key`` is the mapping key it sits under, if any."""
+    if key is not None and _SECRET_KEY.search(key) and value not in (None, ""):
+        return REDACTED
+    if isinstance(value, str):
+        return redact_text(value)
+    if isinstance(value, Mapping):
+        return {k: redact_value(v, str(k)) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [redact_value(v) for v in value]
+    return value
+
+
+def _redact_json_string(text: str, typed: bool = False) -> str:
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return redact_text(text)
+    if typed and isinstance(data, dict) and isinstance(data.get("text"), str):
+        data = {k: v for k, v in data.items() if k != "text"} | {"text_length": len(data["text"])}
+    return json.dumps(redact_value(data), sort_keys=True)
+
+
+def _redact_row(kind: TraceKind, row: Mapping[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, value in row.items():
+        if key in _KEEP or value is None or isinstance(value, int | float):
+            out[key] = value  # ids, enums, times, counts and cost
+        elif key == "evidence_ref" and isinstance(value, str):
+            out[key] = redact_text(value)
+        elif key.endswith("_json") and isinstance(value, str):
+            typed = kind is TraceKind.COMMAND and str(row.get("type")) == "text"
+            out[key] = _redact_json_string(value, typed=typed)
+        else:
+            out[key] = redact_value(value, key)
+    return out
+
+
+def redact_event(event: TraceEvent) -> TraceEvent:
+    """A redacted copy of ``event``; the original is not changed."""
+    return TraceEvent(run_id=event.run_id, kind=event.kind, row=_redact_row(event.kind, event.row))

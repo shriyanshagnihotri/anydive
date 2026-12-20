@@ -1,19 +1,22 @@
 # Traces
 
-> **Pending.** The trace store and evidence export have not merged yet.
-
-<!-- TODO(A-11): fill from A-8 (brain/anydive/trace/, brain/anydive/verify/) and the trace commands
-from A-10 once merged. -->
-
-Every run will record a complete trace: the instruction and its revisions, frame references, every model
+Every run records a complete trace: the instruction and its revisions, frame references, every model
 call with timing and token counts, every command and result, approvals, and verification checks
 (contract C-7, schema in [`proto/schemas/c7/`](../proto/schemas/c7)).
 
-Planned behaviour:
+## Where traces live
 
-- One directory per run under `$ANYDIVE_HOME/runs/<run_id>/` (see [Configuration](configuration.md)).
+- One directory per run: `$ANYDIVE_HOME/runs/<run_id>/` (see [Configuration](configuration.md)),
+  holding `trace.db`, a SQLite database with one table per C-7 table.
+- Writing never waits on the disk: rows go on a queue that a background thread commits in batches.
+- Programs that pass `trace_path` to `run_task` (the bench does) get JSON lines instead.
 - Frames are not stored unless the run opts into recording with `ANYDIVE_RECORD=1` (D-11).
-- Text typed into a field marked secure is stored as a length only.
-- Export as JSON lines, with redaction on by default.
 
-The commands to read and export traces will be listed here once the command-line tool ships.
+## Reading and exporting
+
+`anydive.trace` reads both forms: `show_run` summarises a run, `export_jsonl` writes it as JSON
+lines of C-7 events. Export is redacted by default: typed text is kept as its length only, URLs
+lose their query strings, and anything that looks like a key, token or password is replaced by
+`[redacted]`.
+
+<!-- TODO(A-11): add the `anydive trace show` / `trace export` commands once A-10 ships them. -->

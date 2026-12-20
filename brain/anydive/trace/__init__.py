@@ -1,1 +1,58 @@
-"""AnyDive trace package. See docs/handover/agent-briefs.md for its owner."""
+"""C-7 trace store, reading, redacted export and reports (A-8).
+
+Writing: :class:`SqliteTraceSink` is the default sink of ``run_task`` for real runs
+(``$ANYDIVE_HOME/runs/<run_id>/trace.db``); ``trace_path=`` still writes JSON lines.
+
+Reading (A-10's ``trace show`` / ``trace export`` and MCP ``get_trace``): :func:`list_runs`,
+:func:`resolve_run`, :func:`load_trace`, :func:`show_run`, :func:`export_jsonl`,
+:func:`write_jsonl`, :func:`export_html`.
+"""
+
+from anydive.trace.api import (
+    JSONL_NAME,
+    RoleUsage,
+    RunInfo,
+    RunSummary,
+    TraceNotFound,
+    default_home,
+    export_events,
+    export_jsonl,
+    list_runs,
+    load_trace,
+    resolve_run,
+    show_run,
+    summarize,
+    write_jsonl,
+)
+from anydive.trace.model import Trace, TraceError, parse_jsonl, trace_from_events
+from anydive.trace.redact import redact_event, redact_text
+from anydive.trace.report import export_html
+from anydive.trace.store import DB_NAME, SqliteTraceSink, read_events, run_dir
+
+__all__ = [
+    "DB_NAME",
+    "JSONL_NAME",
+    "RoleUsage",
+    "RunInfo",
+    "RunSummary",
+    "SqliteTraceSink",
+    "Trace",
+    "TraceError",
+    "TraceNotFound",
+    "default_home",
+    "export_events",
+    "export_html",
+    "export_jsonl",
+    "list_runs",
+    "load_trace",
+    "parse_jsonl",
+    "read_events",
+    "redact_event",
+    "redact_text",
+    "resolve_run",
+    "run_dir",
+    "show_run",
+    "summarize",
+    "trace_from_events",
+    "write_jsonl",
+]

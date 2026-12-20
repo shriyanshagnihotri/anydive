@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -31,6 +32,7 @@ from anydive.proto import CaptureOptions, ImageFormat, InstructionSource
 from anydive.providers import make_provider
 from anydive.providers.registry import load_registry
 from anydive.router import RuleRouter
+from anydive.trace.store import SqliteTraceSink
 from anydive.verify import JudgedOracle, ReadbackOracle
 
 __all__ = ["DEFAULT_PLANNER", "run_task"]
@@ -72,7 +74,8 @@ async def run_task(
     the computer use toolset; ``openrouter`` (and enabled ``openai``) models get A-6's generic
     function-tool planner.
     ``time_limit_s`` and ``max_steps`` override the matching ``budgets`` fields. The C-7 trace
-    goes to ``trace`` or, given ``trace_path``, to a JSON-lines file there. Gate defaults to
+    goes to ``trace``; else, given ``trace_path``, to a JSON-lines file there; else to A-8's
+    SQLite store at ``$ANYDIVE_HOME/runs/<run_id>/trace.db``. Gate defaults to
     the W-1 implementation (allow all), Router to A-6's :class:`~anydive.router.RuleRouter`;
     Oracle defaults to A-8's :class:`~anydive.verify.ReadbackOracle` (ADR-0012). With ``voice``,
     each event of that front is a revision of this run; ``instruction_source`` is the C-1
@@ -142,6 +145,10 @@ async def run_task(
     ):
         planner = make_routed_planner(planner, easy_ref, cfg, target=target, registry=registry)
         routed = True
+    store: SqliteTraceSink | None = None
+    if sink is None:  # real runs: the SQLite store under $ANYDIVE_HOME (A-8.1, C-7)
+        run_id = run_id or uuid.uuid4().hex[:12]
+        store = sink = SqliteTraceSink.for_run(cfg.runs_dir, run_id)
     loop = AgentLoop(
         planner,
         make_client,
@@ -168,6 +175,8 @@ async def run_task(
     finally:
         if file_sink is not None:
             file_sink.close()
+        if store is not None:
+            await store.aclose()
 
 
 def _default_oracle(cfg: Config, judge: Judge | None) -> Oracle:
