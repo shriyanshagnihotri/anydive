@@ -43,3 +43,30 @@ from capture. The browser target ignores actions for now.
 - The overlay queue now carries more updates; a slow target loses action drawings first, never
   commands.
 - Captions are derived only from command arguments, so they cannot leak screen content.
+
+## UX (addendum, 2026-12-20)
+The person watching should never wonder what the agent is doing. The overlay, and the helper
+around it, behave as follows on macOS. Every overlay window is excluded from capture, so frames
+stay clean. Items marked *planned* are not built yet.
+
+1. **Summon** (*planned*). A global hotkey opens a small floating prompt near the pointer, on
+   the display the pointer is on. Typing and voice both feed it, and Esc dismisses it.
+2. **Live presence while running.** The ghost pointer glides to each target; it never jumps.
+   A click adds a ripple. A caption beside the pointer names the step, for example
+   `Clicking Save`. The action window has a soft cyan outline with its name. All of it stays
+   visible while the user talks. It is drawn on the display that holds the action window
+   (RFC 0003).
+3. **Pointing and labelling** (*planned*). This is a drawing primitive that does not act: a
+   point, ring, arrow, text label or freehand stroke list at a screen region, so the agent can
+   say "it's here". At first it is driven only from a test harness. Wiring it to the planner
+   needs a contract RFC.
+4. **Hand-off card** (*planned*). When the agent needs the human (sign-in, password, 2FA,
+   captcha), a card says what to do and which key continues, for example
+   `Your turn: sign in, then press ⌥⏎ to continue`. The agent never types credentials.
+   Approvals use the same card: the action text, plus one key to approve and one to deny.
+5. **Interruptible.** When the user takes the mouse or keyboard, on any display, the agent stops
+   at once. *Planned:* the pill shows `Paused, you're driving`, then `Resuming` when the run
+   continues. Voice interruption is also *planned*.
+6. **Onboarding.** `anydive-shim --setup` is one guided flow with one step per permission:
+   it opens the System Settings page, detects when the permission is granted, and moves on.
+   The only extra step is a single restart.
