@@ -12,6 +12,7 @@ from anydive.interfaces import (
     JsonLinesTraceSink,
     Judge,
     Oracle,
+    Planner,
     Provider,
     Router,
     TraceSink,
@@ -21,6 +22,8 @@ from anydive.judge import is_decisions_model, make_judge
 from anydive.loop.agent import AgentLoop, Budgets, LoopTimings, RunOutcome
 from anydive.loop.client import ExecutorClient, ReconnectPolicy
 from anydive.planner.anthropic import AnthropicProvider
+from anydive.planner.claude import ClaudePlanner
+from anydive.planner.routed import make_routed_planner
 from anydive.planner.select import make_planner
 from anydive.proto import CaptureOptions, ImageFormat, InstructionSource
 from anydive.providers import make_provider
@@ -101,11 +104,26 @@ async def run_task(
     if sink is None and trace_path is not None:
         file_sink = sink = JsonLinesTraceSink(trace_path)
     models = {role: str(ref) for role, ref in cfg.models.items()} | {"planner": str(planner_ref)}
-    planner = make_planner(planner_ref, provider, cfg, target=target, checked=bool(assertions))
+    registry = load_registry(cfg.home)
+    planner: Planner = make_planner(
+        planner_ref, provider, cfg, target=target, registry=registry, checked=bool(assertions)
+    )
+    # Easy steps on another provider's model need a planner that holds both (A-6.7).
+    easy_ref = cfg.models.get("easy")
+    routed = False
+    if (
+        cfg.loop.route_easy
+        and easy_ref is not None
+        and easy_ref.provider != planner_ref.provider
+        and isinstance(planner, ClaudePlanner)
+    ):
+        planner = make_routed_planner(planner, easy_ref, cfg, target=target, registry=registry)
+        routed = True
     loop = AgentLoop(
         planner,
         make_client,
-        router=router or RuleRouter(models, load_registry(cfg.home)),
+        router=router or RuleRouter(models, registry, easy_any_provider=routed),
+        route_easy=cfg.loop.route_easy,
         gate=gate,
         oracle=oracle or _default_oracle(cfg, judge),
         trace=sink,

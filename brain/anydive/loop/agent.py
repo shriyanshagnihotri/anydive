@@ -187,6 +187,7 @@ class AgentLoop:
         reconnect: ReconnectPolicy | None = None,
         interactive: bool = True,
         voice: VoiceFront | None = None,
+        route_easy: bool = False,
     ) -> None:
         self.planner = planner
         self.run_id = run_id or uuid.uuid4().hex[:12]
@@ -215,6 +216,9 @@ class AgentLoop:
         self._frames_seen: set[str] = set()
         self._reports_seen = 0
         self._judge_calls = 0
+        self._route_easy = route_easy
+        self._role = "planner"
+        self._previous: tuple[_Turn, str, int] | None = None
         self._current: _Turn | None = None
         self._reconnects = 0
         self._takeovers = 0
@@ -333,18 +337,23 @@ class AgentLoop:
                     if args.get("outcome") == "done":
                         return _Finished(Outcome.SUCCESS, reason or "done")
                     return _Finished(Outcome.IMPOSSIBLE, reason or "impossible")
-            idle = idle + 1 if not turn.commands else 0
+            # A turn whose commands were all withdrawn (refused calls) did nothing either (A-6.7).
+            idle = idle + 1 if turn.first_ready_ns is None else 0
             if idle >= _MAX_IDLE_TURNS:
                 return _Finished(Outcome.FAILURE, "the model stopped acting")
 
     async def _turn(self, task: TaskState) -> _Turn:
         client = self._require_client()
         self._record_frames(client)
+        self._role = "planner"
         if self._router is not None and hasattr(self.planner, "model"):
             choice = self._router.choose(
-                StepContext("planner", self.step, task.revision, tuple(self._results))
+                StepContext(
+                    "planner", self.step, task.revision, tuple(self._results), self._hints(task)
+                )
             )
             self.planner.model = choice.model
+            self._role = "easy" if choice.role == "easy" else "planner"
         obs = Observation(
             frames=client.frames.recent(self._keep),
             results=tuple(self._results),
@@ -363,7 +372,37 @@ class AgentLoop:
         await self._collect(client, turn)
         if turn.commands and turn.finish is None:
             await self._settle(client, turn)
+        self._previous = (turn, self._role, task.revision)
         return turn
+
+    def _hints(self, task: TaskState) -> dict[str, str]:
+        """Router hints for the next planning step (A-6.7); none unless ``route_easy``.
+
+        ``kind=easy`` only right after a turn of the planner model in which every command
+        succeeded, at least one changed the screen, nothing was cut off or stale, and no
+        takeover, reconnect or new instruction came in between. So an easy step never follows
+        another easy step, a failure or an unknown.
+        """
+        if not self._route_easy:
+            return {}
+        hints: dict[str, str] = {}
+        b = self._budgets
+        if b.max_cost_usd is not None:
+            hints["budget_left_usd"] = f"{max(0.0, b.max_cost_usd - self._metrics.cost_usd):.4f}"
+        previous = self._previous
+        if previous is None or self._note:
+            return hints
+        turn, role, revision = previous
+        if role != "planner" or revision != task.revision or turn.finish is not None:
+            return hints
+        if not any(c.type not in _NO_SCREEN_CHANGE for c, _ in turn.commands):
+            return hints
+        if all(
+            f.done() and f.exception() is None and f.result().status is ResultStatus.SUCCEEDED
+            for _, f in turn.commands
+        ):
+            hints["kind"] = "easy"
+        return hints
 
     async def _settle(self, client: ExecutorClient, turn: _Turn) -> None:
         """Wait briefly for the screen to show the turn's effect (A-6.7).
@@ -630,6 +669,7 @@ class AgentLoop:
 
     def _interrupt(self, note: str) -> None:
         self._results, self._readbacks = [], []
+        self._previous = None
         interrupt = getattr(self.planner, "interrupt", None)
         if callable(interrupt):
             interrupt(note)
@@ -742,7 +782,7 @@ class AgentLoop:
                 TraceKind.MODEL_CALL,
                 {
                     "call_id": f"{self.run_id}-m{self._reports_seen}",
-                    "role": "planner",
+                    "role": self._role,
                     "provider": provider or "anthropic",
                     "model": model,
                     "started_us": self._ns_to_us(started_ns),

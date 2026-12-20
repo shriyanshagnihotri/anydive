@@ -68,6 +68,7 @@ path = "~/.anydive/policy.yaml"
 | `capture.max_width` | `1280` | Frames wider than this are scaled down |
 | `loop.freshness_ms` | `1500` | Freshness window in milliseconds. A command based on an older frame is rejected as `stale_frame` (C-3) |
 | `loop.keep_frames` | `3` | Number of recent frames the loop keeps. Its exact use is defined by the brain loop (pending A-5) |
+| `loop.route_easy` | `false` | Send easy steps to `models.easy` (ADR-0016). An easy step is one right after a planner turn whose actions all succeeded. When `easy` is on another provider than the planner, each easy step gets a fresh conversation and may make at most one named click followed by typing or a key |
 | `executor.url` | `ws://127.0.0.1:7878/v0/session` | Same as `ANYDIVE_EXECUTOR_URL` |
 | `policy.path` | unset | Same as `ANYDIVE_POLICY`. `~` is expanded |
 
@@ -94,6 +95,7 @@ It stops with an error when:
   environment instead.
 - A model reference is not `provider:model`, or names an unknown provider or role.
 - `max_fps`, `max_width`, `freshness_ms` or `keep_frames` is not a positive integer.
+- `route_easy` is not `true` or `false`.
 - The executor URL does not start with `ws://` or `wss://`.
 - The executor is not on loopback (`127.0.0.1`, `localhost` or `::1`) and the URL is not `wss://`, or
   `ANYDIVE_EXECUTOR_TOKEN` is unset.

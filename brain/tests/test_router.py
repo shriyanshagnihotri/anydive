@@ -66,6 +66,16 @@ def test_easy_model_must_share_the_planner_provider() -> None:
     assert r.choose(step(kind="easy")).ref == DEEPSEEK
 
 
+def test_easy_on_another_provider_only_with_a_routed_planner() -> None:
+    models = {"planner": "anthropic:claude-sonnet-5-5", "easy": QWEN}
+    assert RuleRouter(models, REG).choose(step(kind="easy")).role == "planner"
+    routed = RuleRouter(models, REG, easy_any_provider=True)
+    assert routed.choose(step(kind="easy")).ref == QWEN
+    assert routed.choose(step()).ref == "anthropic:claude-sonnet-5-5"
+    failed = result(ResultStatus.FAILED)
+    assert routed.choose(step("planner", failed, kind="easy")).role == "planner"
+
+
 def test_unknown_planner_is_still_used_and_unknown_roles_fall_back() -> None:
     r = RuleRouter({"planner": "openrouter:acme/new-model"}, REG)
     assert r.choose(step()).ref == "openrouter:acme/new-model"

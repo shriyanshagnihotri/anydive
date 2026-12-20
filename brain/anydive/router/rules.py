@@ -6,7 +6,8 @@ Rules, in order, for a planning step (``role == "planner"``):
    the planner model (fall back to the strongest configured model after a failure).
 2. When ``hints["kind"] == "easy"``, or ``hints["budget_left_usd"]`` is below ``low_budget_usd``,
    use the ``easy`` model, if it has every capability the step needs and is served by the
-   planner's provider (the loop swaps the model id only, not the provider).
+   planner's provider (the loop swaps the model id only, not the provider), or by any provider
+   with ``easy_any_provider`` (the planner is a ``RoutedPlanner`` holding both, A-6.7).
 3. Otherwise the planner model.
 
 For any other role the configured model is used when it has that role's capabilities; else the
@@ -39,12 +40,14 @@ class RuleRouter:
         registry: Registry,
         *,
         low_budget_usd: float = 0.05,
+        easy_any_provider: bool = False,
     ) -> None:
         if "planner" not in models:
             raise ValueError("RuleRouter needs a planner model")
         self._models = {role: ModelRef.parse(str(ref)) for role, ref in models.items()}
         self._registry = registry
         self._low_budget = low_budget_usd
+        self._easy_any_provider = easy_any_provider
         self._planner = self._models["planner"]
 
     def choose(self, step: StepContext) -> ModelChoice:
@@ -62,7 +65,7 @@ class RuleRouter:
         if (
             wants_easy
             and easy is not None
-            and easy.provider == self._planner.provider
+            and (self._easy_any_provider or easy.provider == self._planner.provider)
             and self._capable(easy, ROLE_NEEDS["planner"])
         ):
             return self._choice("easy", easy)

@@ -111,6 +111,8 @@ class LoopConfig:
 
     freshness_ms: int = 1500
     keep_frames: int = 3
+    #: Route easy steps to the ``easy`` model (A-6.7). Off by default.
+    route_easy: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +193,13 @@ def _positive_int(section: Mapping[str, Any], name: str, default: int) -> int:
     return value
 
 
+def _bool(section: Mapping[str, Any], name: str, default: bool = False) -> bool:
+    value = section.get(name, default)
+    if not isinstance(value, bool):
+        raise ConfigError(f"{name} must be true or false, got {value!r}")
+    return value
+
+
 def _resolve_models(
     file_models: Mapping[str, Any], available: frozenset[str]
 ) -> Mapping[str, ModelRef]:
@@ -247,6 +256,7 @@ def load_config(env: Mapping[str, str] | None = None, config_file: Path | None =
         loop=LoopConfig(
             freshness_ms=_positive_int(loop_section, "freshness_ms", 1500),
             keep_frames=_positive_int(loop_section, "keep_frames", 3),
+            route_easy=_bool(loop_section, "route_easy"),
         ),
     )
     _validate(config)
