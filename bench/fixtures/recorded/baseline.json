@@ -1,0 +1,32 @@
+{
+  "flaky-save-retry": {
+    "burst_gap_ms_median": 1451.5,
+    "bursts": 3,
+    "commands": 4,
+    "success": true
+  },
+  "settings-easier-at-night": {
+    "burst_gap_ms_median": 890.4,
+    "bursts": 2,
+    "commands": 4,
+    "success": true
+  },
+  "textedit-hello-save": {
+    "burst_gap_ms_median": 1089.5,
+    "bursts": 2,
+    "commands": 4,
+    "success": true
+  },
+  "todo-add-item": {
+    "burst_gap_ms_median": 902.9,
+    "bursts": 2,
+    "commands": 5,
+    "success": true
+  },
+  "wizard-complete": {
+    "burst_gap_ms_median": 1233.9,
+    "bursts": 4,
+    "commands": 13,
+    "success": true
+  }
+}

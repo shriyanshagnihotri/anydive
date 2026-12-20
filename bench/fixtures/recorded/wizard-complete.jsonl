@@ -1,0 +1,44 @@
+{"run_id":"{run_id}","kind":"run","row":{"run_id":"{run_id}","started_at":"2026-12-20T09:38:46.891591+00:00","target":"mock-browser","policy_hash":"none","config_hash":"bench","outcome":"running","version":"0.1.0"}}
+{"run_id":"{run_id}","kind":"instruction","row":{"run_id":"{run_id}","revision":1,"source":"text","text":"Submit a service request: name \"Ada Park\", street \"12 Harbour Road\", city \"Portview\", postcode \"4021\", plan \"Standard\". Finish the wizard.","at_us":116841}}
+{"run_id":"{run_id}","kind":"frame","row":{"frame_id":"f-000001","captured_at_us":867,"display":"main","width":1280,"height":800,"hash":"aa500073e99cc68f"}}
+{"run_id":"{run_id}","kind":"model_call","row":{"call_id":"m-00","role":"planner","provider":"mock","model":"steady","started_us":123407,"first_token_us":770453,"first_action_us":1203989,"finished_us":1233989,"input_tokens":4800,"cached_tokens":0,"output_tokens":160}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-00-00","batch":"b-00","call_id":"m-00","revision":1,"based_on_frame":"f-000001","type":"click","args_json":"{\"x\":640,\"y\":240,\"button\":\"left\",\"count\":1}","ready_us":1204304}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-00-01","batch":"b-00","call_id":"m-00","revision":1,"based_on_frame":"f-000001","type":"text","args_json":"{\"text\":\"Ada Park\"}","ready_us":1204538}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-00-02","batch":"b-00","call_id":"m-00","revision":1,"based_on_frame":"f-000001","type":"click","args_json":"{\"x\":760,\"y\":560,\"button\":\"left\",\"count\":1}","ready_us":1204625}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-00-00","status":"succeeded","started_us":1088884,"finished_us":1124573,"queue_wait_us":103}}
+{"run_id":"{run_id}","kind":"frame","row":{"frame_id":"f-000002","captured_at_us":1124616,"display":"main","width":1280,"height":800,"hash":"aa4fff73e99cc4dc"}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-00-01","status":"succeeded","started_us":1125307,"finished_us":1174056,"queue_wait_us":36488}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-00-02","status":"succeeded","started_us":1174165,"finished_us":1209452,"queue_wait_us":85339}}
+{"run_id":"{run_id}","kind":"frame","row":{"frame_id":"f-000003","captured_at_us":1376659,"display":"main","width":1280,"height":800,"hash":"aa500173e99cc842"}}
+{"run_id":"{run_id}","kind":"model_call","row":{"call_id":"m-01","role":"planner","provider":"mock","model":"steady","started_us":1326245,"first_token_us":1993266,"first_action_us":2440111,"finished_us":2470111,"input_tokens":5000,"cached_tokens":4500,"output_tokens":190}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-01-00","batch":"b-01","call_id":"m-01","revision":1,"based_on_frame":"f-000003","type":"click","args_json":"{\"x\":640,\"y\":240,\"button\":\"left\",\"count\":1}","ready_us":2440400}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-01-01","batch":"b-01","call_id":"m-01","revision":1,"based_on_frame":"f-000003","type":"text","args_json":"{\"text\":\"12 Harbour Road\"}","ready_us":2440640}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-01-02","batch":"b-01","call_id":"m-01","revision":1,"based_on_frame":"f-000003","type":"press","args_json":"{\"keys\":[\"Tab\"]}","ready_us":2440709}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-01-03","batch":"b-01","call_id":"m-01","revision":1,"based_on_frame":"f-000003","type":"text","args_json":"{\"text\":\"Portview\"}","ready_us":2440760}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-01-04","batch":"b-01","call_id":"m-01","revision":1,"based_on_frame":"f-000003","type":"press","args_json":"{\"keys\":[\"Tab\"]}","ready_us":2440836}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-01-05","batch":"b-01","call_id":"m-01","revision":1,"based_on_frame":"f-000003","type":"text","args_json":"{\"text\":\"4021\"}","ready_us":2440918}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-01-06","batch":"b-01","call_id":"m-01","revision":1,"based_on_frame":"f-000003","type":"click","args_json":"{\"x\":760,\"y\":560,\"button\":\"left\",\"count\":1}","ready_us":2440964}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-01-00","status":"succeeded","started_us":2324822,"finished_us":2360900,"queue_wait_us":81}}
+{"run_id":"{run_id}","kind":"frame","row":{"frame_id":"f-000004","captured_at_us":2360956,"display":"main","width":1280,"height":800,"hash":"aa4ffc73e99cbfc3"}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-01-01","status":"succeeded","started_us":2361265,"finished_us":2408140,"queue_wait_us":36494}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-01-02","status":"succeeded","started_us":2408311,"finished_us":2444204,"queue_wait_us":83444}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-01-03","status":"succeeded","started_us":2444315,"finished_us":2491557,"queue_wait_us":119440}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-01-04","status":"succeeded","started_us":2491697,"finished_us":2528751,"queue_wait_us":166814}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-01-05","status":"succeeded","started_us":2528880,"finished_us":2575079,"queue_wait_us":203934}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-01-06","status":"succeeded","started_us":2575234,"finished_us":2611210,"queue_wait_us":250238}}
+{"run_id":"{run_id}","kind":"frame","row":{"frame_id":"f-000005","captured_at_us":2611176,"display":"main","width":1280,"height":800,"hash":"aa500773e99cd274"}}
+{"run_id":"{run_id}","kind":"frame","row":{"frame_id":"f-000006","captured_at_us":2863214,"display":"main","width":1280,"height":800,"hash":"02b3fdf5f5629d04"}}
+{"run_id":"{run_id}","kind":"model_call","row":{"call_id":"m-02","role":"planner","provider":"mock","model":"steady","started_us":2727970,"first_token_us":3333335,"first_action_us":3739088,"finished_us":3769088,"input_tokens":5200,"cached_tokens":4700,"output_tokens":110}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-02-00","batch":"b-02","call_id":"m-02","revision":1,"based_on_frame":"f-000006","type":"click","args_json":"{\"x\":520,\"y\":300,\"button\":\"left\",\"count\":1}","ready_us":3739303}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-02-01","batch":"b-02","call_id":"m-02","revision":1,"based_on_frame":"f-000006","type":"click","args_json":"{\"x\":760,\"y\":560,\"button\":\"left\",\"count\":1}","ready_us":3739472}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-02-00","status":"succeeded","started_us":3623637,"finished_us":3658761,"queue_wait_us":38}}
+{"run_id":"{run_id}","kind":"frame","row":{"frame_id":"f-000007","captured_at_us":3658802,"display":"main","width":1280,"height":800,"hash":"02b3fef5f5629eb7"}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-02-01","status":"succeeded","started_us":3659163,"finished_us":3694237,"queue_wait_us":35544}}
+{"run_id":"{run_id}","kind":"frame","row":{"frame_id":"f-000008","captured_at_us":3908838,"display":"main","width":1280,"height":800,"hash":"02b3fff5f562a06a"}}
+{"run_id":"{run_id}","kind":"model_call","row":{"call_id":"m-03","role":"planner","provider":"mock","model":"steady","started_us":3810900,"first_token_us":4317557,"first_action_us":4657492,"finished_us":4687492,"input_tokens":5300,"cached_tokens":4900,"output_tokens":40}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-03-00","batch":"b-03","call_id":"m-03","revision":1,"based_on_frame":"f-000008","type":"stop","args_json":"{\"outcome\":\"done\",\"reason\":\"submitted\"}","ready_us":4657805}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-03-00","status":"succeeded","started_us":4542256,"finished_us":4578275,"queue_wait_us":36}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-inspect","batch":"b-inspect","revision":1,"type":"inspect","args_json":"{\"kind\": \"text\"}","ready_us":4694914}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-inspect","status":"succeeded","started_us":4579193,"finished_us":4615056,"queue_wait_us":12}}
+{"run_id":"{run_id}","kind":"check","row":{"check_id":"k-03","assertion_json":"{\"kind\":\"text_visible\",\"text\":\"Request submitted\"}","kind":"text_visible","started_us":4737444,"finished_us":4737444,"verdict":"pass","evidence_ref":"readback:c-inspect"}}
+{"run_id":"{run_id}","kind":"run","row":{"run_id":"{run_id}","started_at":"2026-12-20T09:38:46.891591+00:00","finished_at":"2026-12-20T09:38:51.629191+00:00","target":"mock-browser","policy_hash":"none","config_hash":"bench","outcome":"success","version":"0.1.0"}}

@@ -111,7 +111,7 @@ def test_expand_only_known_placeholders() -> None:
 def test_repo_suite_shape() -> None:
     full = load_suite(resolve_suite("full"))
     groups = Counter(t.group for t in full.tasks)
-    assert len(full.tasks) == 25
+    assert len(full.tasks) == 28
     assert set(groups) == {"easy", "multi_step", "recovery", "ambiguous"}
     assert min(groups.values()) >= 5
     assert all(t.mock is not None for t in full.tasks), "every task needs a mock plan for CI"

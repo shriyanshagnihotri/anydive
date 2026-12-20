@@ -71,6 +71,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: mocks/executor/go.mod
+          cache: false
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
@@ -83,6 +87,28 @@ jobs:
           uv run --project ../brain --frozen ruff format --check .
           uv run --project ../brain --frozen mypy
           uv run --project ../brain --frozen pytest -q
+      - name: Build the mock executor
+        run: cd mocks/executor && go build -o "$RUNNER_TEMP/mock-executor" .
+      - name: Full suite on mocks (both mock models, loopback only, no keys)
+        working-directory: bench
+        run: >-
+          uv run --project ../brain --frozen python -m anydive_bench run --suite full
+          --driver mock --models mock:steady,mock:flaky --repeat 1 --jobs 8 --quiet
+          --expect-pass mock:steady
+          --mock-executor "$RUNNER_TEMP/mock-executor" --out "$RUNNER_TEMP/bench-mock"
+      - name: Five-task regression on recorded fixtures
+        working-directory: bench
+        run: >-
+          uv run --project ../brain --frozen python -m anydive_bench regress --quiet
+          --mock-executor "$RUNNER_TEMP/mock-executor" --out "$RUNNER_TEMP/bench-regress"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-reports
+          path: |
+            ${{ runner.temp }}/bench-mock/report.*
+            ${{ runner.temp }}/bench-regress/report.*
+          if-no-files-found: ignore
 
   browser:
     # A-4: browser target against headless Chrome and the local fixtures (no display, no internet).

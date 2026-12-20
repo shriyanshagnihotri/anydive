@@ -1,0 +1,19 @@
+{"run_id":"{run_id}","kind":"run","row":{"run_id":"{run_id}","started_at":"2026-12-20T09:38:48.893536+00:00","target":"mock-browser","policy_hash":"none","config_hash":"bench","outcome":"running","version":"0.1.0"}}
+{"run_id":"{run_id}","kind":"instruction","row":{"run_id":"{run_id}","revision":1,"source":"text","text":"Save the draft titled \"Quarterly notes\". If saving fails, try again.","at_us":31805}}
+{"run_id":"{run_id}","kind":"frame","row":{"frame_id":"f-000001","captured_at_us":683,"display":"main","width":1280,"height":800,"hash":"aa500073e99cc68f"}}
+{"run_id":"{run_id}","kind":"model_call","row":{"call_id":"m-00","role":"planner","provider":"mock","model":"steady","started_us":43947,"first_token_us":650323,"first_action_us":1054679,"finished_us":1084679,"input_tokens":4100,"cached_tokens":0,"output_tokens":90}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-00-00","batch":"b-00","call_id":"m-00","revision":1,"based_on_frame":"f-000001","type":"click","args_json":"{\"x\":640,\"y\":500,\"button\":\"left\",\"count\":1}","ready_us":1054809}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-00-00","status":"failed","error_code":"target_error","started_us":1023978,"finished_us":1059667,"queue_wait_us":30}}
+{"run_id":"{run_id}","kind":"model_call","row":{"call_id":"m-01","role":"planner","provider":"mock","model":"steady","started_us":1091279,"first_token_us":2044089,"first_action_us":2681463,"finished_us":2711463,"input_tokens":4400,"cached_tokens":3900,"output_tokens":120}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-01-00","batch":"b-01","call_id":"m-01","revision":1,"based_on_frame":"f-000001","type":"wait","args_json":"{\"ms\":400}","ready_us":2681653}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-01-01","batch":"b-01","call_id":"m-01","revision":1,"based_on_frame":"f-000001","type":"click","args_json":"{\"x\":640,\"y\":500,\"button\":\"left\",\"count\":1}","ready_us":2681850}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-01-00","status":"succeeded","started_us":2650864,"finished_us":3088578,"queue_wait_us":54}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-01-01","status":"succeeded","started_us":3088630,"finished_us":3123873,"queue_wait_us":437790}}
+{"run_id":"{run_id}","kind":"frame","row":{"frame_id":"f-000002","captured_at_us":3123900,"display":"main","width":1280,"height":800,"hash":"aa4fff73e99cc4dc"}}
+{"run_id":"{run_id}","kind":"model_call","row":{"call_id":"m-02","role":"planner","provider":"mock","model":"steady","started_us":3155463,"first_token_us":3613201,"first_action_us":3918543,"finished_us":3948543,"input_tokens":4600,"cached_tokens":4200,"output_tokens":40}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-02-00","batch":"b-02","call_id":"m-02","revision":1,"based_on_frame":"f-000002","type":"stop","args_json":"{\"outcome\":\"done\",\"reason\":\"saved on retry\"}","ready_us":3918623}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-02-00","status":"succeeded","started_us":3887694,"finished_us":3923501,"queue_wait_us":14}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-inspect","batch":"b-inspect","revision":1,"type":"inspect","args_json":"{\"kind\": \"text\"}","ready_us":3954998}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-inspect","status":"succeeded","started_us":3923909,"finished_us":3959730,"queue_wait_us":8}}
+{"run_id":"{run_id}","kind":"check","row":{"check_id":"k-01","assertion_json":"{\"kind\":\"text_visible\",\"text\":\"Draft saved\"}","kind":"text_visible","started_us":3993638,"finished_us":3993638,"verdict":"pass","evidence_ref":"readback:c-inspect"}}
+{"run_id":"{run_id}","kind":"run","row":{"run_id":"{run_id}","started_at":"2026-12-20T09:38:48.893536+00:00","finished_at":"2026-12-20T09:38:52.887268+00:00","target":"mock-browser","policy_hash":"none","config_hash":"bench","outcome":"success","version":"0.1.0"}}

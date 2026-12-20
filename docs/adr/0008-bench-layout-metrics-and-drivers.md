@@ -67,7 +67,10 @@ executor URL and the time limit. `RunOutput` carries the outcome and an optional
   token counts. Mock "models" (`mock:steady`, `mock:flaky`) vary think time and inject faults
   from a seeded RNG. It measures the harness, not a model.
 - `replay`: replays a recorded trace's model calls and command batches with their recorded
-  timing against the mock executor. It is the CI regression mode (A-9.6).
+  timing against the mock executor. It is the CI regression mode (A-9.6): the five smoke tasks
+  are recorded in `bench/fixtures/recorded/` with `{tmp}`, `{base_url}` and `{run_id}` put back,
+  and a replay regresses when success, command count or burst count changes, or the median
+  burst gap moves by more than 25% or 150 ms (whichever is larger) from `baseline.json`.
 - `live`: calls A-5's loop entry point. It expects
   `anydive.loop.run_task(instruction, *, executor_url, model, trace_path, run_id,
   start_url=None, assertions=(), time_limit_s, max_steps=None) -> outcome` (async) and writes

@@ -188,3 +188,26 @@ tasks:
         state:
           todo:
             todos: [{text: Buy stamps, done: false}, {text: Water the plants, done: true}, {text: Repot the fern, done: false}]
+
+  # A-4's delayed.html (A-4.7): content that appears 1.5 s after the click.
+  - id: delayed-load-results
+    group: easy
+    target: browser
+    instruction: Load the results on this page and wait until they are shown.
+    start_url: "{base_url}/delayed.html"
+    assertions:
+      - {kind: text_visible, text: Loaded 3 results}
+      - {kind: text_visible, text: Charlie night dive}
+    time_limit_s: 60
+    mock:
+      screen_text: "Loaded 3 results. Alpha reef survey. Bravo wreck dive. Charlie night dive"
+      plan:
+        - think_ms: 900
+          tokens: {in: 4100, cached: 0, out: 90}
+          commands:
+            - {type: click, args: {x: 640, y: 260, button: left, count: 1}}
+            - {type: wait, args: {ms: 1600}}
+        - think_ms: 780
+          tokens: {in: 4300, cached: 3900, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: results shown}}

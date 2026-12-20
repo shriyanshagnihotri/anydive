@@ -1,0 +1,21 @@
+{"run_id":"{run_id}","kind":"run","row":{"run_id":"{run_id}","started_at":"2026-12-20T09:38:46.889714+00:00","target":"mock-browser","policy_hash":"none","config_hash":"bench","outcome":"running","version":"0.1.0"}}
+{"run_id":"{run_id}","kind":"instruction","row":{"run_id":"{run_id}","revision":1,"source":"text","text":"Add \"Buy oat milk\" to the to-do list and save the list.","at_us":118570}}
+{"run_id":"{run_id}","kind":"frame","row":{"frame_id":"f-000001","captured_at_us":787,"display":"main","width":1280,"height":800,"hash":"aa500073e99cc68f"}}
+{"run_id":"{run_id}","kind":"model_call","row":{"call_id":"m-00","role":"planner","provider":"mock","model":"steady","started_us":125152,"first_token_us":679943,"first_action_us":1051956,"finished_us":1081956,"input_tokens":4200,"cached_tokens":0,"output_tokens":140}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-00-00","batch":"b-00","call_id":"m-00","revision":1,"based_on_frame":"f-000001","type":"click","args_json":"{\"x\":520,\"y\":180,\"button\":\"left\",\"count\":1}","ready_us":1052306}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-00-01","batch":"b-00","call_id":"m-00","revision":1,"based_on_frame":"f-000001","type":"text","args_json":"{\"text\":\"Buy oat milk\"}","ready_us":1052546}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-00-02","batch":"b-00","call_id":"m-00","revision":1,"based_on_frame":"f-000001","type":"press","args_json":"{\"keys\":[\"Enter\"]}","ready_us":1052612}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-00-03","batch":"b-00","call_id":"m-00","revision":1,"based_on_frame":"f-000001","type":"click","args_json":"{\"x\":520,\"y\":620,\"button\":\"left\",\"count\":1}","ready_us":1052667}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-00-00","status":"succeeded","started_us":935089,"finished_us":971134,"queue_wait_us":167}}
+{"run_id":"{run_id}","kind":"frame","row":{"frame_id":"f-000002","captured_at_us":971205,"display":"main","width":1280,"height":800,"hash":"aa4fff73e99cc4dc"}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-00-01","status":"succeeded","started_us":971586,"finished_us":1018735,"queue_wait_us":36599}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-00-02","status":"succeeded","started_us":1018989,"finished_us":1055930,"queue_wait_us":83799}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-00-03","status":"succeeded","started_us":1056073,"finished_us":1091442,"queue_wait_us":120862}}
+{"run_id":"{run_id}","kind":"frame","row":{"frame_id":"f-000003","captured_at_us":1221745,"display":"main","width":1280,"height":800,"hash":"aa4ffc73e99cbfc3"}}
+{"run_id":"{run_id}","kind":"model_call","row":{"call_id":"m-01","role":"planner","provider":"mock","model":"steady","started_us":1209770,"first_token_us":1634013,"first_action_us":1919009,"finished_us":1949009,"input_tokens":4400,"cached_tokens":4000,"output_tokens":50}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-01-00","batch":"b-01","call_id":"m-01","revision":1,"based_on_frame":"f-000003","type":"stop","args_json":"{\"outcome\":\"done\",\"reason\":\"saved\"}","ready_us":1919307}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-01-00","status":"succeeded","started_us":1802001,"finished_us":1837227,"queue_wait_us":35}}
+{"run_id":"{run_id}","kind":"command","row":{"id":"c-inspect","batch":"b-inspect","revision":1,"type":"inspect","args_json":"{\"kind\": \"text\"}","ready_us":1955557}}
+{"run_id":"{run_id}","kind":"result","row":{"id":"c-inspect","status":"succeeded","started_us":1837939,"finished_us":1873023,"queue_wait_us":16}}
+{"run_id":"{run_id}","kind":"check","row":{"check_id":"k-01","assertion_json":"{\"kind\":\"text_visible\",\"text\":\"List saved\"}","kind":"text_visible","started_us":1998089,"finished_us":1998089,"verdict":"pass","evidence_ref":"readback:c-inspect"}}
+{"run_id":"{run_id}","kind":"run","row":{"run_id":"{run_id}","started_at":"2026-12-20T09:38:46.889714+00:00","finished_at":"2026-12-20T09:38:48.888039+00:00","target":"mock-browser","policy_hash":"none","config_hash":"bench","outcome":"success","version":"0.1.0"}}

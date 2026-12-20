@@ -54,6 +54,9 @@ async def test_live_driver_passes_the_documented_arguments(tmp_path: Path) -> No
     assert call["start_url"].startswith(f"{fx.base_url}/todo.html?run=")
     assert call["run_id"] in call["start_url"]
     assert set(call) >= {"trace_path", "assertions", "time_limit_s", "max_steps"}
+    assert "target" not in call  # the stand-in has **kw only: optional names are not guessed
+    first = call["assertions"][0]
+    assert first.kind == "http_json" and first.params["pointer"] == "/todos/0/text"
     # the stand-in loop saved nothing, so the bench's own http_json check fails the run
     assert not records[0].success
     assert records[0].error is None
@@ -88,6 +91,41 @@ async def test_live_driver_reports_loop_errors(tmp_path: Path) -> None:
         )
     )
     assert no_url.outcome == "error"
+
+
+async def test_optional_parameters_are_passed_when_accepted(tmp_path: Path) -> None:
+    seen: dict[str, Any] = {}
+
+    async def entry(
+        instruction: str,
+        *,
+        executor_url: str,
+        model: str,
+        trace_path: Path,
+        run_id: str,
+        start_url: str | None = None,
+        assertions: Any = (),
+        time_limit_s: float,
+        max_steps: int | None = None,
+        target: str = "macos",
+        interactive: bool = True,
+    ) -> str:
+        seen.update(target=target, interactive=interactive)
+        return "success"
+
+    task = _task_suite().tasks[0]
+    req = RunRequest(
+        task=task,
+        model="m",
+        run_id="r1",
+        repeat=0,
+        trace_path=tmp_path / "t",
+        workdir=tmp_path,
+        base_url="",
+        executor_url="ws://127.0.0.1:1/v0/session",
+    )
+    assert (await LiveDriver(entry).run(req)).outcome == "success"
+    assert seen == {"target": "browser", "interactive": False}
 
 
 def test_load_entry_explains_when_loop_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:

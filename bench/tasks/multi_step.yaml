@@ -266,3 +266,70 @@ tasks:
             - {type: stop, args: {outcome: done, reason: replaced}}
       effects:
         files: {"{tmp}/letter.txt": "The color of the door and the color of the gate.\n"}
+
+  # A-4's form.html (A-4.7). The page keeps no server state, so screen assertions judge it.
+  - id: form-order-pro
+    group: multi_step
+    target: browser
+    instruction: >-
+      Place an order for 3 Pro seats for Ana Lima, email ana.lima@example.test, who wants to be
+      contacted by phone. Accept the terms and submit the order.
+    start_url: "{base_url}/form.html"
+    assertions:
+      - {kind: text_visible, text: Order confirmed}
+      - {kind: element_state, selector: "#summary-plan", state: {text: Pro}}
+      - {kind: element_state, selector: "#summary-quantity", state: {text: "3"}}
+      - {kind: element_state, selector: "#summary-contact", state: {text: phone}}
+      - {kind: url_is, url: "{base_url}/form.html#confirmed"}
+    time_limit_s: 150
+    mock:
+      screen_text: "Order confirmed. Reference ORD-0000. Name Ana Lima. Plan Pro. Quantity 3. Contact phone"
+      plan:
+        - think_ms: 1200
+          tokens: {in: 4700, cached: 0, out: 230}
+          commands:
+            - {type: click, args: {x: 560, y: 150, button: left, count: 1}}
+            - {type: text, args: {text: Ana Lima}}
+            - {type: press, args: {keys: [Tab]}}
+            - {type: text, args: {text: ana.lima@example.test}}
+            - {type: click, args: {x: 560, y: 290, button: left, count: 1}}
+        - think_ms: 900
+          tokens: {in: 4900, cached: 4400, out: 170}
+          commands:
+            - {type: click, args: {x: 520, y: 330, button: left, count: 1}}
+            - {type: click, args: {x: 560, y: 360, button: left, count: 3}}
+            - {type: text, args: {text: "3"}}
+            - {type: click, args: {x: 470, y: 410, button: left, count: 1}}
+            - {type: click, args: {x: 440, y: 560, button: left, count: 1}}
+            - {type: click, args: {x: 500, y: 620, button: left, count: 1}}
+        - think_ms: 800
+          tokens: {in: 5100, cached: 4600, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: order confirmed}}
+
+  # A-4's table.html (A-4.7): pagination.
+  - id: table-find-last-item
+    group: multi_step
+    target: browser
+    instruction: Page through the item table until the row for "Whistle" is on screen.
+    start_url: "{base_url}/table.html"
+    assertions:
+      - {kind: text_visible, text: SKU-125}
+      - {kind: element_state, selector: "#page-indicator", state: {text: Page 3 of 3}}
+      - {kind: url_is, url: "{base_url}/table.html?page=3"}
+    time_limit_s: 90
+    mock:
+      screen_text: "Page 3 of 3. SKU-121 ... SKU-125 Whistle"
+      plan:
+        - think_ms: 950
+          tokens: {in: 4300, cached: 0, out: 70}
+          commands:
+            - {type: click, args: {x: 700, y: 640, button: left, count: 1}}
+        - think_ms: 820
+          tokens: {in: 4500, cached: 4000, out: 70}
+          commands:
+            - {type: click, args: {x: 700, y: 640, button: left, count: 1}}
+        - think_ms: 760
+          tokens: {in: 4600, cached: 4200, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: Whistle is on page 3}}
