@@ -1,0 +1,6 @@
+# The visible bench suite: every task in tasks/ except calibration. Used for R-1, R-2 and G-2.
+name: full
+description: All visible tasks (easy, multi_step, recovery, ambiguous).
+files: [tasks/easy.yaml, tasks/multi_step.yaml, tasks/recovery.yaml, tasks/ambiguous.yaml]
+include: ["*"]
+repeats: 10

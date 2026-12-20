@@ -66,6 +66,24 @@ jobs:
       - name: End to end (no permissions)
         run: make e2e
 
+  bench-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: brain/uv.lock
+      - run: cd brain && uv sync --frozen
+      - name: Lint and unit tests (A-9)
+        working-directory: bench
+        run: |
+          uv run --project ../brain --frozen ruff check .
+          uv run --project ../brain --frozen ruff format --check .
+          uv run --project ../brain --frozen mypy
+          uv run --project ../brain --frozen pytest -q
+
   hygiene:
     runs-on: ubuntu-latest
     timeout-minutes: 5

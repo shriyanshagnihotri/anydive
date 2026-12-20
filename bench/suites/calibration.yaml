@@ -1,0 +1,4 @@
+name: calibration
+files: [tasks/calibration.yaml]
+include: ["group:calibration"]
+repeats: 3

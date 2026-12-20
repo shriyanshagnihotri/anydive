@@ -1,0 +1,46 @@
+# Calibration (A-9.5): click accuracy per model. Not part of the R-1/R-2 suite; run with
+# `--suite calibration`. Targets and their positions: fixtures/web/calibration.json.
+tasks:
+  - id: calibration-click-targets
+    group: calibration
+    target: browser
+    instruction: >-
+      Click the centre of each numbered square target, in order from 1 to 12, one click each.
+      Then stop.
+    start_url: "{base_url}/calibration.html?run={run_id}"
+    calibration: calibration.json
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/calibration", pointer: /clicks, equals: 12}
+    time_limit_s: 240
+    mock:
+      screen_text: "12 clicks recorded"
+      plan:
+        - think_ms: 1200
+          tokens: {in: 4500, cached: 0, out: 260}
+          commands:
+            - {type: click, args: {x: 113, y: 131, button: left, count: 1}}
+            - {type: click, args: {x: 1122, y: 146, button: left, count: 1}}
+            - {type: click, args: {x: 617, y: 398, button: left, count: 1}}
+            - {type: click, args: {x: 254, y: 650, button: left, count: 1}}
+        - think_ms: 1000
+          tokens: {in: 4700, cached: 4300, out: 250}
+          commands:
+            - {type: click, args: {x: 991, y: 606, button: left, count: 1}}
+            - {type: click, args: {x: 429, y: 209, button: left, count: 1}}
+            - {type: click, args: {x: 769, y: 158, button: left, count: 1}}
+            - {type: click, args: {x: 175, y: 446, button: left, count: 1}}
+        - think_ms: 1000
+          tokens: {in: 4900, cached: 4500, out: 250}
+          commands:
+            - {type: click, args: {x: 1194, y: 731, button: left, count: 1}}
+            - {type: click, args: {x: 648, y: 751, button: left, count: 1}}
+            - {type: click, args: {x: 915, y: 344, button: left, count: 1}}
+            - {type: click, args: {x: 49, y: 769, button: left, count: 1}}
+        - think_ms: 780
+          tokens: {in: 5000, cached: 4600, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: all clicked}}
+      effects:
+        state: {calibration: {clicks: 12}}

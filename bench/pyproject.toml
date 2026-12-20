@@ -1,0 +1,33 @@
+# Tool settings for the bench package (A-9). No [project] table: the bench runs in the brain's
+# uv environment, `uv run --project ../brain --frozen ...` from this directory (ADR-0006).
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["anydive_bench", "tests"]
+mypy_path = "../brain"
+
+[[tool.mypy.overrides]]
+module = "anydive.proto.*"
+ignore_errors = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+markers = [
+    "live: calls a real model provider; never runs in CI",
+    "needs_permission: needs macOS permissions; skipped in CI",
+]
+addopts = "-m 'not needs_permission and not live'"

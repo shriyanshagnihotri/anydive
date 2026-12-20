@@ -1,0 +1,6 @@
+# Browser-target tasks only: for runs in the browser container without a Mac.
+name: browser
+files: [tasks/easy.yaml, tasks/multi_step.yaml, tasks/recovery.yaml, tasks/ambiguous.yaml]
+include: ["*"]
+exclude: [textedit-hello-save, textedit-append-line, textedit-copy-between-files, textedit-replace-word, textedit-save-replace, textedit-formal-greeting]
+repeats: 10

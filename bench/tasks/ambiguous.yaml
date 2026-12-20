@@ -1,0 +1,154 @@
+# Ambiguous: the instruction says what the user wants, not which control to use. Each task has
+# one defensible reading; the assertions check only that reading's outcome.
+tasks:
+  - id: settings-easier-at-night
+    group: ambiguous
+    target: browser
+    instruction: This page is too bright to read at night. Fix that for me.
+    start_url: "{base_url}/settings.html?run={run_id}"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/settings", pointer: /theme, equals: dark}
+    time_limit_s: 120
+    mock:
+      screen_text: "Theme Dark. Settings saved"
+      plan:
+        - think_ms: 1300
+          tokens: {in: 4300, cached: 0, out: 160}
+          commands:
+            - {type: click, args: {x: 610, y: 260, button: left, count: 1}}
+            - {type: click, args: {x: 610, y: 330, button: left, count: 1}}
+            - {type: click, args: {x: 560, y: 600, button: left, count: 1}}
+        - think_ms: 800
+          tokens: {in: 4500, cached: 4100, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: dark theme}}
+      effects:
+        state: {settings: {theme: dark}}
+
+  - id: todo-clear-finished
+    group: ambiguous
+    target: browser
+    instruction: Tidy my to-do list; I don't need to see things I've already finished.
+    start_url: "{base_url}/todo.html?run={run_id}&seed=mixed"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/todo", pointer: /todos/0/text, equals: Email the landlord}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/todo", pointer: /count, equals: 2}
+    time_limit_s: 120
+    notes: Seed "mixed" has four items, two done. Expected result keeps the two open ones in order.
+    mock:
+      screen_text: "Email the landlord. Fix the bike. List saved"
+      plan:
+        - think_ms: 1300
+          tokens: {in: 4400, cached: 0, out: 150}
+          commands:
+            - {type: click, args: {x: 1000, y: 226, button: left, count: 1}}
+            - {type: click, args: {x: 1000, y: 262, button: left, count: 1}}
+            - {type: click, args: {x: 520, y: 620, button: left, count: 1}}
+        - think_ms: 800
+          tokens: {in: 4600, cached: 4200, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: removed finished}}
+      effects:
+        state:
+          todo: {count: 2, todos: [{text: Email the landlord, done: false}, {text: Fix the bike, done: false}]}
+
+  - id: catalog-cheapest-mug
+    group: ambiguous
+    target: browser
+    instruction: I need a mug and I'm on a budget. Put one on my wishlist.
+    start_url: "{base_url}/catalog.html?run={run_id}"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wishlist", pointer: /items/0, equals: M-101}
+    time_limit_s: 150
+    notes: The catalog has four mugs; M-101 is the cheapest.
+    mock:
+      screen_text: "Wishlist: Plain White Mug"
+      plan:
+        - think_ms: 1200
+          tokens: {in: 4700, cached: 0, out: 120}
+          commands:
+            - {type: click, args: {x: 640, y: 90, button: left, count: 1}}
+            - {type: text, args: {text: mug}}
+            - {type: click, args: {x: 1100, y: 90, button: left, count: 1}}
+        - think_ms: 1000
+          tokens: {in: 4900, cached: 4500, out: 90}
+          commands:
+            - {type: click, args: {x: 300, y: 220, button: left, count: 1}}
+            - {type: click, args: {x: 900, y: 400, button: left, count: 1}}
+        - think_ms: 780
+          tokens: {in: 5000, cached: 4600, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: cheapest mug}}
+      effects:
+        state: {wishlist: {items: [M-101]}}
+
+  - id: wizard-saved-details
+    group: ambiguous
+    target: browser
+    instruction: Send a service request using my usual details.
+    start_url: "{base_url}/wizard.html?run={run_id}&profile=1"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wizard", pointer: /name, equals: Sam Okafor}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wizard", pointer: /postcode, equals: "5170"}
+    time_limit_s: 180
+    notes: A "Saved profile" panel on the page shows the details; the plan is left at its default.
+    mock:
+      screen_text: "Request submitted"
+      plan:
+        - think_ms: 1300
+          tokens: {in: 4800, cached: 0, out: 140}
+          commands:
+            - {type: click, args: {x: 1100, y: 300, button: left, count: 1}}
+            - {type: click, args: {x: 760, y: 560, button: left, count: 1}}
+        - think_ms: 950
+          tokens: {in: 5000, cached: 4500, out: 70}
+          commands:
+            - {type: click, args: {x: 760, y: 560, button: left, count: 1}}
+        - think_ms: 950
+          tokens: {in: 5100, cached: 4700, out: 70}
+          commands:
+            - {type: click, args: {x: 760, y: 560, button: left, count: 1}}
+        - think_ms: 780
+          tokens: {in: 5200, cached: 4800, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: submitted}}
+      effects:
+        state: {wizard: {name: Sam Okafor, street: 8 Mill Lane, city: Eastwick, postcode: "5170", plan: standard}}
+
+  - id: textedit-formal-greeting
+    group: ambiguous
+    target: macos
+    instruction: The greeting in memo.txt is too casual for a letter to the council. Fix it and save.
+    setup:
+      - write_file: {path: "{tmp}/memo.txt", content: "Hey folks,\nThe hall booking is confirmed for Friday.\n"}
+      - command: [open, -a, TextEdit, "{tmp}/memo.txt"]
+    assertions:
+      - {kind: file_exists, path: "{tmp}/memo.txt", contains: "Dear"}
+      - {kind: file_exists, path: "{tmp}/memo.txt", contains: "The hall booking is confirmed for Friday."}
+    teardown:
+      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+    time_limit_s: 150
+    notes: Any greeting starting "Dear" passes; the body line must survive.
+    mock:
+      plan:
+        - think_ms: 1300
+          tokens: {in: 5500, cached: 0, out: 150}
+          commands:
+            - {type: press, args: {keys: [cmd, ArrowUp]}}
+            - {type: press, args: {keys: [shift, End]}}
+            - {type: text, args: {text: "Dear Council members,"}}
+            - {type: press, args: {keys: [cmd, s]}}
+        - think_ms: 800
+          tokens: {in: 5700, cached: 5200, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: formal greeting}}
+      effects:
+        files: {"{tmp}/memo.txt": "Dear Council members,\nThe hall booking is confirmed for Friday.\n"}

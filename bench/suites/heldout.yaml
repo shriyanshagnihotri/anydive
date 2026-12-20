@@ -1,0 +1,5 @@
+# Held-out tasks; see heldout/README.md. Only A-9 and A-0 run this suite.
+name: heldout
+files: [heldout/tasks.yaml]
+include: ["*"]
+repeats: 10

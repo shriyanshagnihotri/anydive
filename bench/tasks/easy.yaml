@@ -1,0 +1,190 @@
+# Easy: one screen, one to three actions. Schema: anydive_bench/schema/task.schema.json.
+tasks:
+  - id: textedit-hello-save
+    title: G-1 macOS task
+    group: easy
+    target: macos
+    instruction: >-
+      In TextEdit, type the sentence "AnyDive was here." into the open document note.txt and save it.
+    setup:
+      - write_file: {path: "{tmp}/note.txt", content: ""}
+      - command: [open, -a, TextEdit, "{tmp}/note.txt"]
+    assertions:
+      - {kind: file_exists, path: "{tmp}/note.txt", contains: "AnyDive was here."}
+    teardown:
+      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+    time_limit_s: 120
+    mock:
+      plan:
+        - think_ms: 1100
+          tokens: {in: 5400, cached: 0, out: 160}
+          commands:
+            - {type: click, args: {x: 400, y: 300, button: left, count: 1}}
+            - {type: text, args: {text: "AnyDive was here."}}
+            - {type: press, args: {keys: [cmd, s]}}
+        - think_ms: 850
+          tokens: {in: 5600, cached: 5100, out: 60}
+          commands:
+            - {type: stop, args: {outcome: done, reason: saved}}
+      effects:
+        files: {"{tmp}/note.txt": "AnyDive was here."}
+
+  - id: todo-add-item
+    group: easy
+    target: browser
+    instruction: Add "Buy oat milk" to the to-do list and save the list.
+    start_url: "{base_url}/todo.html?run={run_id}"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/todo", pointer: /todos/0/text, equals: Buy oat milk}
+      - {kind: text_visible, text: List saved}
+    time_limit_s: 90
+    mock:
+      screen_text: "To-do list. Buy oat milk. List saved"
+      plan:
+        - think_ms: 950
+          tokens: {in: 4200, cached: 0, out: 140}
+          commands:
+            - {type: click, args: {x: 520, y: 180, button: left, count: 1}}
+            - {type: text, args: {text: Buy oat milk}}
+            - {type: press, args: {keys: [Enter]}}
+            - {type: click, args: {x: 520, y: 620, button: left, count: 1}}
+        - think_ms: 800
+          tokens: {in: 4400, cached: 4000, out: 50}
+          commands:
+            - {type: stop, args: {outcome: done, reason: saved}}
+      effects:
+        state: {todo: {todos: [{text: Buy oat milk, done: false}]}}
+
+  - id: settings-pick-theme
+    group: easy
+    target: browser
+    instruction: Set the theme to Dark on the settings page and save.
+    start_url: "{base_url}/settings.html?run={run_id}"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/settings", pointer: /theme, equals: dark}
+    time_limit_s: 90
+    mock:
+      screen_text: "Settings. Theme Dark. Settings saved"
+      plan:
+        - think_ms: 1000
+          tokens: {in: 4300, cached: 0, out: 120}
+          commands:
+            - {type: click, args: {x: 610, y: 260, button: left, count: 1}}
+            - {type: click, args: {x: 610, y: 330, button: left, count: 1}}
+            - {type: click, args: {x: 560, y: 600, button: left, count: 1}}
+        - think_ms: 780
+          tokens: {in: 4500, cached: 4100, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: theme set}}
+      effects:
+        state: {settings: {theme: dark}}
+
+  - id: settings-enable-notifications
+    group: easy
+    target: browser
+    instruction: Turn on email notifications.
+    start_url: "{base_url}/settings.html?run={run_id}"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: element_state, selector: "#notifications", state: {checked: true}}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/settings", pointer: /notifications, equals: true}
+    time_limit_s: 90
+    notes: The page saves on toggle; no explicit save needed, which the model must notice.
+    mock:
+      screen_text: "Settings. Email notifications on. Settings saved"
+      plan:
+        - think_ms: 900
+          tokens: {in: 4300, cached: 0, out: 90}
+          commands:
+            - {type: click, args: {x: 470, y: 410, button: left, count: 1}}
+        - think_ms: 750
+          tokens: {in: 4500, cached: 4100, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: enabled}}
+      effects:
+        state: {settings: {notifications: true}}
+
+  - id: catalog-find-product
+    group: easy
+    target: browser
+    instruction: Find the product called "Blue Enamel Mug" in the catalog and open its details.
+    start_url: "{base_url}/catalog.html?run={run_id}"
+    assertions:
+      - {kind: text_visible, text: "SKU M-104"}
+    time_limit_s: 90
+    mock:
+      screen_text: "Blue Enamel Mug. SKU M-104. 350 ml"
+      plan:
+        - think_ms: 1000
+          tokens: {in: 4600, cached: 0, out: 110}
+          commands:
+            - {type: click, args: {x: 640, y: 90, button: left, count: 1}}
+            - {type: text, args: {text: Blue Enamel Mug}}
+        - think_ms: 900
+          tokens: {in: 4800, cached: 4400, out: 70}
+          commands:
+            - {type: click, args: {x: 300, y: 220, button: left, count: 1}}
+        - think_ms: 750
+          tokens: {in: 5000, cached: 4600, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: details open}}
+
+  - id: textedit-append-line
+    group: easy
+    target: macos
+    instruction: Add a new last line "Second line." to list.txt in TextEdit and save it.
+    setup:
+      - write_file: {path: "{tmp}/list.txt", content: "First line.\n"}
+      - command: [open, -a, TextEdit, "{tmp}/list.txt"]
+    assertions:
+      - {kind: file_exists, path: "{tmp}/list.txt", contains: "Second line."}
+      - {kind: file_exists, path: "{tmp}/list.txt", contains: "First line."}
+    teardown:
+      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+    time_limit_s: 120
+    mock:
+      plan:
+        - think_ms: 1050
+          tokens: {in: 5400, cached: 0, out: 150}
+          commands:
+            - {type: press, args: {keys: [cmd, ArrowDown]}}
+            - {type: text, args: {text: "Second line."}}
+            - {type: press, args: {keys: [cmd, s]}}
+        - think_ms: 800
+          tokens: {in: 5600, cached: 5100, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: saved}}
+      effects:
+        files: {"{tmp}/list.txt": "First line.\nSecond line.\n"}
+
+  - id: todo-complete-item
+    group: easy
+    target: browser
+    instruction: Mark "Water the plants" as done and save the list.
+    start_url: "{base_url}/todo.html?run={run_id}&seed=garden"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/todo", pointer: /todos/1/done, equals: true}
+    time_limit_s: 90
+    mock:
+      screen_text: "To-do list. Water the plants (done). List saved"
+      plan:
+        - think_ms: 950
+          tokens: {in: 4300, cached: 0, out: 110}
+          commands:
+            - {type: click, args: {x: 330, y: 262, button: left, count: 1}}
+            - {type: click, args: {x: 520, y: 620, button: left, count: 1}}
+        - think_ms: 760
+          tokens: {in: 4500, cached: 4100, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: saved}}
+      effects:
+        state:
+          todo:
+            todos: [{text: Buy stamps, done: false}, {text: Water the plants, done: true}, {text: Repot the fern, done: false}]

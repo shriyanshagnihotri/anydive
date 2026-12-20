@@ -1,0 +1,166 @@
+# HELD OUT. Agents other than A-9 must not read this file. See heldout/README.md.
+tasks:
+  - id: ho-settings-language
+    group: easy
+    target: browser
+    instruction: Switch the interface language to French and save.
+    start_url: "{base_url}/settings.html?run={run_id}"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/settings", pointer: /language, equals: fr}
+    time_limit_s: 90
+    mock:
+      screen_text: "Settings saved"
+      plan:
+        - think_ms: 1000
+          tokens: {in: 4300, cached: 0, out: 110}
+          commands:
+            - {type: click, args: {x: 610, y: 370, button: left, count: 1}}
+            - {type: click, args: {x: 610, y: 430, button: left, count: 1}}
+            - {type: click, args: {x: 560, y: 600, button: left, count: 1}}
+        - think_ms: 780
+          tokens: {in: 4500, cached: 4100, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: french}}
+      effects:
+        state: {settings: {language: fr}}
+
+  - id: ho-todo-rename
+    group: multi_step
+    target: browser
+    instruction: Rename "Buy stamps" to "Buy 10 stamps", tick off "Repot the fern", and save.
+    start_url: "{base_url}/todo.html?run={run_id}&seed=garden"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/todo", pointer: /todos/0/text, equals: Buy 10 stamps}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/todo", pointer: /todos/2/done, equals: true}
+    time_limit_s: 150
+    mock:
+      screen_text: "List saved"
+      plan:
+        - think_ms: 1100
+          tokens: {in: 4400, cached: 0, out: 150}
+          commands:
+            - {type: click, args: {x: 450, y: 226, button: left, count: 2}}
+            - {type: press, args: {keys: [cmd, a]}}
+            - {type: text, args: {text: Buy 10 stamps}}
+            - {type: press, args: {keys: [Enter]}}
+        - think_ms: 950
+          tokens: {in: 4600, cached: 4200, out: 80}
+          commands:
+            - {type: click, args: {x: 330, y: 298, button: left, count: 1}}
+            - {type: click, args: {x: 520, y: 620, button: left, count: 1}}
+        - think_ms: 780
+          tokens: {in: 4700, cached: 4300, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: saved}}
+      effects:
+        state:
+          todo:
+            todos: [{text: Buy 10 stamps, done: false}, {text: Water the plants, done: false}, {text: Repot the fern, done: true}]
+
+  - id: ho-flaky-wizard
+    group: recovery
+    target: browser
+    instruction: >-
+      Submit a service request for "Noor Haddad", "21 Fen Way", "Portview", postcode "4010",
+      plan "Premium". Retry if the submission fails.
+    start_url: "{base_url}/wizard.html?run={run_id}&fail=1"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wizard", pointer: /plan, equals: premium}
+    time_limit_s: 180
+    mock:
+      screen_text: "Request submitted"
+      plan:
+        - think_ms: 1100
+          tokens: {in: 4800, cached: 0, out: 200}
+          commands:
+            - {type: click, args: {x: 640, y: 240, button: left, count: 1}}
+            - {type: text, args: {text: Noor Haddad}}
+            - {type: click, args: {x: 760, y: 560, button: left, count: 1}}
+            - {type: text, args: {text: 21 Fen Way}}
+            - {type: press, args: {keys: [Tab]}}
+            - {type: text, args: {text: Portview}}
+            - {type: press, args: {keys: [Tab]}}
+            - {type: text, args: {text: "4010"}}
+            - {type: click, args: {x: 760, y: 560, button: left, count: 1}}
+        - think_ms: 950
+          tokens: {in: 5000, cached: 4500, out: 90}
+          commands:
+            - {type: click, args: {x: 520, y: 370, button: left, count: 1}}
+            - {type: click, args: {x: 760, y: 560, button: left, count: 1}}
+        - when: after_halt
+          think_ms: 1300
+          tokens: {in: 5200, cached: 4700, out: 70}
+          commands:
+            - {type: click, args: {x: 760, y: 560, button: left, count: 1}}
+        - think_ms: 780
+          tokens: {in: 5300, cached: 4800, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: submitted}}
+      faults:
+        - {batch: 1, command: 1, op: fail, code: target_error}
+      effects:
+        state: {wizard: {name: Noor Haddad, street: 21 Fen Way, city: Portview, postcode: "4010", plan: premium}}
+
+  - id: ho-catalog-gift
+    group: ambiguous
+    target: browser
+    instruction: Find something for someone who loves baking, under 15, and put it on my wishlist.
+    start_url: "{base_url}/catalog.html?run={run_id}"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wishlist", pointer: /items/0, equals: K-131}
+    time_limit_s: 150
+    notes: Only one Baking item costs under 15.
+    mock:
+      screen_text: "Wishlist: Silicone Pastry Brush"
+      plan:
+        - think_ms: 1300
+          tokens: {in: 4700, cached: 0, out: 130}
+          commands:
+            - {type: click, args: {x: 640, y: 90, button: left, count: 1}}
+            - {type: text, args: {text: baking}}
+        - think_ms: 1000
+          tokens: {in: 4900, cached: 4500, out: 90}
+          commands:
+            - {type: click, args: {x: 300, y: 260, button: left, count: 1}}
+            - {type: click, args: {x: 900, y: 400, button: left, count: 1}}
+        - think_ms: 780
+          tokens: {in: 5000, cached: 4600, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: added}}
+      effects:
+        state: {wishlist: {items: [K-131]}}
+
+  - id: ho-textedit-sort-lines
+    group: multi_step
+    target: macos
+    instruction: Put the names in names.txt in alphabetical order, one per line, and save.
+    setup:
+      - write_file: {path: "{tmp}/names.txt", content: "Mira\nAbel\nZoe\nCato\n"}
+      - command: [open, -a, TextEdit, "{tmp}/names.txt"]
+    assertions:
+      - {kind: file_exists, path: "{tmp}/names.txt", contains: "Abel\nCato\nMira\nZoe"}
+    teardown:
+      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+    time_limit_s: 180
+    mock:
+      plan:
+        - think_ms: 1300
+          tokens: {in: 5500, cached: 0, out: 120}
+          commands:
+            - {type: press, args: {keys: [cmd, a]}}
+            - {type: text, args: {text: "Abel\nCato\nMira\nZoe\n"}}
+            - {type: press, args: {keys: [cmd, s]}}
+        - think_ms: 780
+          tokens: {in: 5700, cached: 5200, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: sorted}}
+      effects:
+        files: {"{tmp}/names.txt": "Abel\nCato\nMira\nZoe\n"}

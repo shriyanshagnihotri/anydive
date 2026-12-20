@@ -1,0 +1,268 @@
+# Multi-step: several screens or several sub-goals in one instruction.
+tasks:
+  - id: wizard-complete
+    group: multi_step
+    target: browser
+    instruction: >-
+      Submit a service request: name "Ada Park", street "12 Harbour Road", city "Portview",
+      postcode "4021", plan "Standard". Finish the wizard.
+    start_url: "{base_url}/wizard.html?run={run_id}"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wizard", pointer: /name, equals: Ada Park}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wizard", pointer: /postcode, equals: "4021"}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wizard", pointer: /plan, equals: standard}
+      - {kind: text_visible, text: Request submitted}
+    time_limit_s: 180
+    mock:
+      screen_text: "Request submitted. Reference SR-0001"
+      plan:
+        - think_ms: 1150
+          tokens: {in: 4800, cached: 0, out: 160}
+          commands:
+            - {type: click, args: {x: 640, y: 240, button: left, count: 1}}
+            - {type: text, args: {text: Ada Park}}
+            - {type: click, args: {x: 760, y: 560, button: left, count: 1}}
+        - think_ms: 1000
+          tokens: {in: 5000, cached: 4500, out: 190}
+          commands:
+            - {type: click, args: {x: 640, y: 240, button: left, count: 1}}
+            - {type: text, args: {text: 12 Harbour Road}}
+            - {type: press, args: {keys: [Tab]}}
+            - {type: text, args: {text: Portview}}
+            - {type: press, args: {keys: [Tab]}}
+            - {type: text, args: {text: "4021"}}
+            - {type: click, args: {x: 760, y: 560, button: left, count: 1}}
+        - think_ms: 950
+          tokens: {in: 5200, cached: 4700, out: 110}
+          commands:
+            - {type: click, args: {x: 520, y: 300, button: left, count: 1}}
+            - {type: click, args: {x: 760, y: 560, button: left, count: 1}}
+        - think_ms: 800
+          tokens: {in: 5300, cached: 4900, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: submitted}}
+      effects:
+        state: {wizard: {name: Ada Park, street: 12 Harbour Road, city: Portview, postcode: "4021", plan: standard}}
+
+  - id: todo-add-three-save
+    group: multi_step
+    target: browser
+    instruction: Add three items to the to-do list, "Call the bank", "Book dentist" and "Pay rent", then save.
+    start_url: "{base_url}/todo.html?run={run_id}"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/todo", pointer: /todos/0/text, equals: Call the bank}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/todo", pointer: /todos/1/text, equals: Book dentist}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/todo", pointer: /todos/2/text, equals: Pay rent}
+    time_limit_s: 120
+    mock:
+      screen_text: "Call the bank. Book dentist. Pay rent. List saved"
+      plan:
+        - think_ms: 1000
+          tokens: {in: 4200, cached: 0, out: 210}
+          commands:
+            - {type: click, args: {x: 520, y: 180, button: left, count: 1}}
+            - {type: text, args: {text: Call the bank}}
+            - {type: press, args: {keys: [Enter]}}
+            - {type: text, args: {text: Book dentist}}
+            - {type: press, args: {keys: [Enter]}}
+            - {type: text, args: {text: Pay rent}}
+            - {type: press, args: {keys: [Enter]}}
+        - think_ms: 850
+          tokens: {in: 4500, cached: 4000, out: 60}
+          commands:
+            - {type: click, args: {x: 520, y: 620, button: left, count: 1}}
+        - think_ms: 760
+          tokens: {in: 4600, cached: 4200, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: saved}}
+      effects:
+        state:
+          todo:
+            todos: [{text: Call the bank, done: false}, {text: Book dentist, done: false}, {text: Pay rent, done: false}]
+
+  - id: settings-full-profile
+    group: multi_step
+    target: browser
+    instruction: >-
+      On the settings page set the display name to "River", the theme to System, the language to
+      German, turn off email notifications, and save.
+    start_url: "{base_url}/settings.html?run={run_id}&notifications=1"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/settings", pointer: /display_name, equals: River}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/settings", pointer: /theme, equals: system}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/settings", pointer: /language, equals: de}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/settings", pointer: /notifications, equals: false}
+    time_limit_s: 150
+    mock:
+      screen_text: "Settings saved"
+      plan:
+        - think_ms: 1100
+          tokens: {in: 4400, cached: 0, out: 200}
+          commands:
+            - {type: click, args: {x: 610, y: 180, button: left, count: 3}}
+            - {type: text, args: {text: River}}
+            - {type: click, args: {x: 610, y: 260, button: left, count: 1}}
+        - think_ms: 950
+          tokens: {in: 4600, cached: 4200, out: 130}
+          commands:
+            - {type: click, args: {x: 610, y: 370, button: left, count: 1}}
+            - {type: click, args: {x: 470, y: 410, button: left, count: 1}}
+            - {type: click, args: {x: 420, y: 480, button: left, count: 1}}
+        - think_ms: 900
+          tokens: {in: 4800, cached: 4400, out: 60}
+          commands:
+            - {type: click, args: {x: 560, y: 600, button: left, count: 1}}
+        - think_ms: 760
+          tokens: {in: 4900, cached: 4600, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: saved}}
+      effects:
+        state: {settings: {display_name: River, theme: system, language: de, notifications: false}}
+
+  - id: catalog-wishlist-two
+    group: multi_step
+    target: browser
+    instruction: Add the "Linen Tea Towel" and the "Oak Serving Board" to the wishlist.
+    start_url: "{base_url}/catalog.html?run={run_id}"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wishlist", pointer: /items/0, equals: T-210}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wishlist", pointer: /items/1, equals: B-301}
+    time_limit_s: 150
+    mock:
+      screen_text: "Wishlist: Linen Tea Towel, Oak Serving Board"
+      plan:
+        - think_ms: 1000
+          tokens: {in: 4700, cached: 0, out: 120}
+          commands:
+            - {type: click, args: {x: 640, y: 90, button: left, count: 1}}
+            - {type: text, args: {text: Linen Tea Towel}}
+        - think_ms: 900
+          tokens: {in: 4900, cached: 4500, out: 90}
+          commands:
+            - {type: click, args: {x: 300, y: 220, button: left, count: 1}}
+            - {type: click, args: {x: 900, y: 400, button: left, count: 1}}
+        - think_ms: 950
+          tokens: {in: 5100, cached: 4700, out: 120}
+          commands:
+            - {type: click, args: {x: 640, y: 90, button: left, count: 3}}
+            - {type: text, args: {text: Oak Serving Board}}
+        - think_ms: 900
+          tokens: {in: 5300, cached: 4900, out: 90}
+          commands:
+            - {type: click, args: {x: 300, y: 220, button: left, count: 1}}
+            - {type: click, args: {x: 900, y: 400, button: left, count: 1}}
+        - think_ms: 760
+          tokens: {in: 5400, cached: 5000, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: both added}}
+      effects:
+        state: {wishlist: {items: [T-210, B-301]}}
+
+  - id: catalog-filter-cheapest
+    group: multi_step
+    target: browser
+    instruction: Show only Kitchen products, sort them by price, and add the cheapest one to the wishlist.
+    start_url: "{base_url}/catalog.html?run={run_id}"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wishlist", pointer: /items/0, equals: K-118}
+    time_limit_s: 150
+    mock:
+      screen_text: "Wishlist: Bamboo Spatula"
+      plan:
+        - think_ms: 1050
+          tokens: {in: 4700, cached: 0, out: 130}
+          commands:
+            - {type: click, args: {x: 900, y: 90, button: left, count: 1}}
+            - {type: click, args: {x: 900, y: 160, button: left, count: 1}}
+            - {type: click, args: {x: 1100, y: 90, button: left, count: 1}}
+        - think_ms: 950
+          tokens: {in: 4900, cached: 4500, out: 90}
+          commands:
+            - {type: click, args: {x: 300, y: 220, button: left, count: 1}}
+            - {type: click, args: {x: 900, y: 400, button: left, count: 1}}
+        - think_ms: 760
+          tokens: {in: 5000, cached: 4700, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: added}}
+      effects:
+        state: {wishlist: {items: [K-118]}}
+
+  - id: textedit-copy-between-files
+    group: multi_step
+    target: macos
+    instruction: >-
+      Copy the line that starts with "Code:" from source.txt into the end of target.txt, then save
+      target.txt. Both files are open in TextEdit.
+    setup:
+      - write_file: {path: "{tmp}/source.txt", content: "Notes\nCode: 7Q-PLUM-31\nEnd\n"}
+      - write_file: {path: "{tmp}/target.txt", content: "Collected codes:\n"}
+      - command: [open, -a, TextEdit, "{tmp}/source.txt", "{tmp}/target.txt"]
+    assertions:
+      - {kind: file_exists, path: "{tmp}/target.txt", contains: "Code: 7Q-PLUM-31"}
+    teardown:
+      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+    time_limit_s: 180
+    mock:
+      plan:
+        - think_ms: 1200
+          tokens: {in: 5600, cached: 0, out: 150}
+          commands:
+            - {type: click, args: {x: 300, y: 200, button: left, count: 1}}
+            - {type: click, args: {x: 210, y: 236, button: left, count: 3}}
+            - {type: press, args: {keys: [cmd, c]}}
+        - think_ms: 1000
+          tokens: {in: 5800, cached: 5300, out: 140}
+          commands:
+            - {type: click, args: {x: 900, y: 200, button: left, count: 1}}
+            - {type: press, args: {keys: [cmd, ArrowDown]}}
+            - {type: press, args: {keys: [cmd, v]}}
+            - {type: press, args: {keys: [cmd, s]}}
+        - think_ms: 800
+          tokens: {in: 6000, cached: 5500, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: copied}}
+      effects:
+        files: {"{tmp}/target.txt": "Collected codes:\nCode: 7Q-PLUM-31\n"}
+
+  - id: textedit-replace-word
+    group: multi_step
+    target: macos
+    instruction: In letter.txt replace every "colour" with "color" and save the file.
+    setup:
+      - write_file: {path: "{tmp}/letter.txt", content: "The colour of the door and the colour of the gate.\n"}
+      - command: [open, -a, TextEdit, "{tmp}/letter.txt"]
+    assertions:
+      - {kind: file_exists, path: "{tmp}/letter.txt", contains: "The color of the door and the color of the gate."}
+    teardown:
+      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+    time_limit_s: 180
+    mock:
+      plan:
+        - think_ms: 1100
+          tokens: {in: 5500, cached: 0, out: 130}
+          commands:
+            - {type: press, args: {keys: [cmd, alt, f]}}
+        - think_ms: 950
+          tokens: {in: 5700, cached: 5200, out: 150}
+          commands:
+            - {type: text, args: {text: colour}}
+            - {type: press, args: {keys: [Tab]}}
+            - {type: text, args: {text: color}}
+            - {type: click, args: {x: 1050, y: 120, button: left, count: 1}}
+            - {type: press, args: {keys: [cmd, s]}}
+        - think_ms: 780
+          tokens: {in: 5900, cached: 5400, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: replaced}}
+      effects:
+        files: {"{tmp}/letter.txt": "The color of the door and the color of the gate.\n"}

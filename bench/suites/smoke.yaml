@@ -1,0 +1,6 @@
+# CI regression subset (A-9.6): five tasks, one per group plus the G-1 macOS task, replayed
+# from recorded model fixtures in fixtures/recorded/.
+name: smoke
+files: [tasks/*.yaml]
+include: [textedit-hello-save, todo-add-item, wizard-complete, flaky-save-retry, settings-easier-at-night]
+repeats: 1

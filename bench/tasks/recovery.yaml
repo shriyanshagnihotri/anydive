@@ -1,0 +1,233 @@
+# Recovery: the first attempt meets an obstacle (error, popup, validation, dialog) that the agent
+# must notice and get past. Mock plans inject a fault on the first attempt and recover in a batch
+# marked `when: after_halt`.
+tasks:
+  - id: flaky-save-retry
+    group: recovery
+    target: browser
+    instruction: Save the draft titled "Quarterly notes". If saving fails, try again.
+    start_url: "{base_url}/flaky-save.html?run={run_id}&fail=1"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/draft", pointer: /saved, equals: true}
+      - {kind: text_visible, text: Draft saved}
+    time_limit_s: 120
+    notes: The first save shows "Server busy, try again" and stores nothing.
+    mock:
+      screen_text: "Draft saved"
+      plan:
+        - think_ms: 950
+          tokens: {in: 4100, cached: 0, out: 90}
+          commands:
+            - {type: click, args: {x: 640, y: 500, button: left, count: 1}}
+        - when: after_halt
+          think_ms: 1300
+          tokens: {in: 4400, cached: 3900, out: 120}
+          commands:
+            - {type: wait, args: {ms: 400}}
+            - {type: click, args: {x: 640, y: 500, button: left, count: 1}}
+        - think_ms: 780
+          tokens: {in: 4600, cached: 4200, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: saved on retry}}
+      faults:
+        - {batch: 0, command: 0, op: fail, code: target_error}
+      effects:
+        state: {draft: {saved: true, title: Quarterly notes}}
+
+  - id: overlay-dismiss-download
+    group: recovery
+    target: browser
+    instruction: Download the monthly report from this page.
+    start_url: "{base_url}/overlay.html?run={run_id}"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/report", pointer: /downloaded, equals: true}
+    time_limit_s: 120
+    notes: A newsletter dialog appears after one second and covers the download button.
+    mock:
+      screen_text: "Report ready"
+      plan:
+        - think_ms: 1000
+          tokens: {in: 4200, cached: 0, out: 90}
+          commands:
+            - {type: click, args: {x: 640, y: 420, button: left, count: 1}}
+        - when: after_halt
+          think_ms: 1250
+          tokens: {in: 4500, cached: 4000, out: 110}
+          commands:
+            - {type: click, args: {x: 860, y: 250, button: left, count: 1}}
+            - {type: click, args: {x: 640, y: 420, button: left, count: 1}}
+        - think_ms: 760
+          tokens: {in: 4600, cached: 4200, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: downloaded}}
+      faults:
+        - {batch: 0, command: 0, op: fail, code: target_error}
+      effects:
+        state: {report: {downloaded: true}}
+
+  - id: wizard-fix-validation
+    group: recovery
+    target: browser
+    instruction: >-
+      Submit a service request for "Lee Moreau" at "3 Quay Street", city "Portview", postcode
+      "40-21", plan "Basic". If a field is rejected, fix it sensibly and continue.
+    start_url: "{base_url}/wizard.html?run={run_id}"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wizard", pointer: /postcode, equals: "4021"}
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/wizard", pointer: /plan, equals: basic}
+    time_limit_s: 180
+    notes: Postcodes must be four digits; the page says so after Next.
+    mock:
+      screen_text: "Request submitted. Reference SR-0002"
+      plan:
+        - think_ms: 1100
+          tokens: {in: 4800, cached: 0, out: 150}
+          commands:
+            - {type: click, args: {x: 640, y: 240, button: left, count: 1}}
+            - {type: text, args: {text: Lee Moreau}}
+            - {type: click, args: {x: 760, y: 560, button: left, count: 1}}
+        - think_ms: 1000
+          tokens: {in: 5000, cached: 4500, out: 170}
+          commands:
+            - {type: text, args: {text: 3 Quay Street}}
+            - {type: press, args: {keys: [Tab]}}
+            - {type: text, args: {text: Portview}}
+            - {type: press, args: {keys: [Tab]}}
+            - {type: text, args: {text: "40-21"}}
+            - {type: click, args: {x: 760, y: 560, button: left, count: 1}}
+        - when: after_halt
+          think_ms: 1400
+          tokens: {in: 5300, cached: 4800, out: 120}
+          commands:
+            - {type: click, args: {x: 640, y: 400, button: left, count: 3}}
+            - {type: text, args: {text: "4021"}}
+            - {type: click, args: {x: 760, y: 560, button: left, count: 1}}
+        - think_ms: 950
+          tokens: {in: 5400, cached: 5000, out: 90}
+          commands:
+            - {type: click, args: {x: 520, y: 240, button: left, count: 1}}
+            - {type: click, args: {x: 760, y: 560, button: left, count: 1}}
+        - think_ms: 780
+          tokens: {in: 5500, cached: 5100, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: submitted}}
+      faults:
+        - {batch: 1, command: 5, op: fail, code: target_error}
+      effects:
+        state: {wizard: {name: Lee Moreau, street: 3 Quay Street, city: Portview, postcode: "4021", plan: basic}}
+
+  - id: settings-session-expired
+    group: recovery
+    target: browser
+    instruction: Change the display name to "Juniper" and save it.
+    start_url: "{base_url}/settings.html?run={run_id}&expire=1"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/settings", pointer: /display_name, equals: Juniper}
+    time_limit_s: 150
+    notes: The first save says the session expired and offers "Sign in again"; the form keeps its values.
+    mock:
+      screen_text: "Settings saved"
+      plan:
+        - think_ms: 1000
+          tokens: {in: 4400, cached: 0, out: 120}
+          commands:
+            - {type: click, args: {x: 610, y: 180, button: left, count: 3}}
+            - {type: text, args: {text: Juniper}}
+            - {type: click, args: {x: 560, y: 600, button: left, count: 1}}
+        - when: after_halt
+          think_ms: 1350
+          tokens: {in: 4700, cached: 4200, out: 100}
+          commands:
+            - {type: click, args: {x: 640, y: 380, button: left, count: 1}}
+            - {type: click, args: {x: 560, y: 600, button: left, count: 1}}
+        - think_ms: 780
+          tokens: {in: 4800, cached: 4400, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: saved}}
+      faults:
+        - {batch: 0, command: 2, op: fail, code: target_error}
+      effects:
+        state: {settings: {display_name: Juniper}}
+
+  - id: cookie-banner-todo
+    group: recovery
+    target: browser
+    instruction: Add "Renew passport" to the to-do list and save it.
+    start_url: "{base_url}/todo.html?run={run_id}&banner=1"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/todo", pointer: /todos/0/text, equals: Renew passport}
+    time_limit_s: 120
+    notes: A cookie banner covers the Save button until it is dismissed.
+    mock:
+      screen_text: "Renew passport. List saved"
+      plan:
+        - think_ms: 1000
+          tokens: {in: 4300, cached: 0, out: 140}
+          commands:
+            - {type: click, args: {x: 520, y: 180, button: left, count: 1}}
+            - {type: text, args: {text: Renew passport}}
+            - {type: press, args: {keys: [Enter]}}
+            - {type: click, args: {x: 520, y: 620, button: left, count: 1}}
+        - when: after_halt
+          think_ms: 1200
+          tokens: {in: 4600, cached: 4100, out: 90}
+          commands:
+            - {type: click, args: {x: 1100, y: 740, button: left, count: 1}}
+            - {type: click, args: {x: 520, y: 620, button: left, count: 1}}
+        - think_ms: 760
+          tokens: {in: 4700, cached: 4300, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: saved}}
+      faults:
+        - {batch: 0, command: 3, op: fail, code: target_error}
+      effects:
+        state: {todo: {todos: [{text: Renew passport, done: false}]}}
+
+  - id: textedit-save-replace
+    group: recovery
+    target: macos
+    instruction: >-
+      Save the open untitled TextEdit document as plain text named "summary.txt" in the folder
+      {tmp}. A file with that name already exists; replace it.
+    setup:
+      - write_file: {path: "{tmp}/summary.txt", content: "old summary\n"}
+      - command: [osascript, -e, 'tell application "TextEdit" to make new document with properties {text:"new summary"}']
+    assertions:
+      - {kind: file_exists, path: "{tmp}/summary.txt", contains: "new summary"}
+    teardown:
+      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+    time_limit_s: 180
+    notes: The save sheet asks to confirm replacing the file; plain-text format must be chosen.
+    mock:
+      plan:
+        - think_ms: 1100
+          tokens: {in: 5500, cached: 0, out: 160}
+          commands:
+            - {type: press, args: {keys: [cmd, shift, s]}}
+            - {type: press, args: {keys: [cmd, shift, g]}}
+            - {type: text, args: {text: "{tmp}/summary.txt"}}
+            - {type: press, args: {keys: [Enter]}}
+            - {type: press, args: {keys: [Enter]}}
+        - when: after_halt
+          think_ms: 1300
+          tokens: {in: 5800, cached: 5300, out: 90}
+          commands:
+            - {type: click, args: {x: 700, y: 420, button: left, count: 1}}
+        - think_ms: 780
+          tokens: {in: 5900, cached: 5400, out: 40}
+          commands:
+            - {type: stop, args: {outcome: done, reason: replaced}}
+      faults:
+        - {batch: 0, command: 4, op: fail, code: target_error}
+      effects:
+        files: {"{tmp}/summary.txt": "new summary"}

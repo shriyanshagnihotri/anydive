@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anydive.invalid/bench/task.schema.json",
+  "x-anydive-version": "0.1.0",
+  "title": "BenchTaskFile",
+  "description": "A file of bench tasks (A-9.2). Strings in setup, assertions, teardown, start_url and mock effects may use the placeholders {tmp} (per-run temp dir), {base_url} (fixture server) and {run_id}.",
+  "type": "object",
+  "required": ["tasks"],
+  "additionalProperties": false,
+  "properties": {
+    "tasks": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/Task"}}
+  },
+  "$defs": {
+    "Task": {
+      "type": "object",
+      "required": ["id", "group", "target", "instruction", "assertions", "time_limit_s"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,62}$"},
+        "title": {"type": "string"},
+        "group": {"enum": ["easy", "multi_step", "recovery", "ambiguous", "calibration"]},
+        "target": {"enum": ["browser", "macos"]},
+        "instruction": {"type": "string", "minLength": 1},
+        "start_url": {"type": "string", "description": "Browser tasks: the page the run starts on."},
+        "setup": {"type": "array", "items": {"$ref": "#/$defs/Step"}},
+        "assertions": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/Assertion"}},
+        "teardown": {"type": "array", "items": {"$ref": "#/$defs/Step"}},
+        "time_limit_s": {"type": "number", "exclusiveMinimum": 0, "maximum": 1200},
+        "max_steps": {"type": "integer", "minimum": 1},
+        "calibration": {"type": "string", "description": "Calibration layout file in fixtures/web/ (group calibration)."},
+        "notes": {"type": "string"},
+        "mock": {"$ref": "#/$defs/Mock"}
+      }
+    },
+    "Step": {
+      "description": "One setup or teardown step. Exactly one key.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "write_file": {
+          "type": "object", "required": ["path", "content"], "additionalProperties": false,
+          "properties": {"path": {"type": "string"}, "content": {"type": "string"}}
+        },
+        "remove": {
+          "type": "object", "required": ["path"], "additionalProperties": false,
+          "properties": {"path": {"type": "string"}}
+        },
+        "http": {
+          "type": "object", "required": ["method", "url"], "additionalProperties": false,
+          "properties": {
+            "method": {"enum": ["GET", "POST", "PUT", "DELETE"]},
+            "url": {"type": "string"},
+            "json": {}
+          }
+        },
+        "command": {
+          "description": "argv run locally without a shell. Live macOS runs only; skipped by the mock driver.",
+          "type": "array", "minItems": 1, "items": {"type": "string"}
+        }
+      }
+    },
+    "Assertion": {
+      "description": "A C-10 assertion.",
+      "type": "object",
+      "required": ["kind"],
+      "properties": {"kind": {"enum": ["text_visible", "element_state", "url_is", "file_exists", "http_json"]}},
+      "allOf": [
+        {"if": {"properties": {"kind": {"const": "text_visible"}}},
+         "then": {"required": ["text"], "properties": {"text": {"type": "string", "minLength": 1}}}},
+        {"if": {"properties": {"kind": {"const": "element_state"}}},
+         "then": {"required": ["state"], "anyOf": [{"required": ["selector"]}, {"required": ["role", "name"]}],
+                  "properties": {"selector": {"type": "string"}, "role": {"type": "string"},
+                                 "name": {"type": "string"}, "state": {"type": "object", "minProperties": 1}}}},
+        {"if": {"properties": {"kind": {"const": "url_is"}}},
+         "then": {"required": ["url"], "properties": {"url": {"type": "string"},
+                                                       "match": {"enum": ["exact", "prefix"]}}}},
+        {"if": {"properties": {"kind": {"const": "file_exists"}}},
+         "then": {"required": ["path"], "properties": {"path": {"type": "string"},
+                                                        "contains": {"type": "string"}}}},
+        {"if": {"properties": {"kind": {"const": "http_json"}}},
+         "then": {"required": ["url", "pointer", "equals"],
+                  "properties": {"url": {"type": "string"}, "pointer": {"type": "string"}, "equals": {}}}}
+      ]
+    },
+    "Mock": {
+      "description": "How the mock driver plays this task against the mock executor (ADR-0006). It measures the harness, not a model.",
+      "type": "object",
+      "required": ["plan"],
+      "additionalProperties": false,
+      "properties": {
+        "screen_text": {"type": "string", "description": "Text the fake screen reads back once the plan succeeded."},
+        "plan": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/MockBatch"}},
+        "faults": {"type": "array", "items": {"$ref": "#/$defs/MockFault"}},
+        "effects": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "files": {"type": "object", "additionalProperties": {"type": "string"}},
+            "state": {"type": "object", "description": "Key to JSON value, stored on the fixture server for {run_id}."}
+          }
+        }
+      }
+    },
+    "MockBatch": {
+      "type": "object",
+      "required": ["commands"],
+      "additionalProperties": false,
+      "properties": {
+        "think_ms": {"type": "integer", "minimum": 0, "description": "Simulated model time before the batch. Default 900."},
+        "tokens": {
+          "type": "object", "additionalProperties": false,
+          "properties": {"in": {"type": "integer", "minimum": 0}, "cached": {"type": "integer", "minimum": 0},
+                         "out": {"type": "integer", "minimum": 0}}
+        },
+        "when": {"enum": ["always", "after_ok", "after_halt"], "description": "Default always."},
+        "commands": {"type": "array", "minItems": 1, "items": {
+          "type": "object", "required": ["type"], "additionalProperties": false,
+          "properties": {"type": {"type": "string"}, "args": {"type": "object"},
+                         "changes": {"type": "boolean", "description": "The screen changes when it finishes. Default true for input commands."}}
+        }}
+      }
+    },
+    "MockFault": {
+      "type": "object",
+      "required": ["batch", "command", "op"],
+      "additionalProperties": false,
+      "properties": {
+        "batch": {"type": "integer", "minimum": 0},
+        "command": {"type": "integer", "minimum": 0},
+        "op": {"enum": ["fail", "delay", "change"]},
+        "code": {"enum": ["target_error", "permission_missing"]},
+        "ms": {"type": "integer", "minimum": 0}
+      }
+    }
+  }
+}
