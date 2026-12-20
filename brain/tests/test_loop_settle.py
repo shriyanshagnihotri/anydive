@@ -99,6 +99,28 @@ async def test_waits_for_a_newer_frame_when_none_followed_the_action() -> None:
     assert took >= SETTLE_S * 0.9
 
 
+async def test_a_frame_from_before_the_change_does_not_end_the_wait() -> None:
+    client = StubClient(captured_at_us=800)
+
+    async def frames() -> None:
+        await asyncio.sleep(0.05)
+        client.frames.add(frame("f2", "bb").model_copy(update={"captured_at_us": 850}))
+        await asyncio.sleep(0.05)
+        client.frames.add(frame("f3", "cc").model_copy(update={"captured_at_us": 950}))
+
+    feeder = asyncio.create_task(frames())
+    took = await settle(client, (command("c1", CommandType.CLICK), done("c1", 900)))
+    await feeder
+    assert 0.08 <= took < SETTLE_S
+    assert client.latest_frame().frame_id == "f3"
+
+
+async def test_the_wait_for_a_post_change_frame_is_bounded() -> None:
+    client = StubClient(captured_at_us=800)
+    took = await settle(client, (command("c1", CommandType.CLICK), done("c1", 900)))
+    assert 3 * SETTLE_S * 0.9 <= took < 3 * SETTLE_S + 0.2
+
+
 async def test_waits_after_a_command_that_did_not_succeed() -> None:
     client = StubClient(captured_at_us=10_000)
     took = await settle(client, (command("c1", CommandType.INSPECT), done("c1", None, ok=False)))

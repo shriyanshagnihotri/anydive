@@ -163,6 +163,9 @@ class _Turn:
 
 ClientFactory = Callable[[], ExecutorClient]
 
+#: Settle waits up to this many ``settle_s`` for a frame newer than the turn's last change.
+_SETTLE_ROUNDS: Final = 3
+
 #: Commands that never change the screen: no settle wait after a turn made only of these.
 _NO_SCREEN_CHANGE: Final = frozenset({CommandType.INSPECT, CommandType.WAIT, CommandType.STOP})
 
@@ -409,8 +412,10 @@ class AgentLoop:
 
         Nothing to wait for after a turn of reads and waits only, or when a frame captured after
         the last screen-changing command finished is already here (both on the executor clock).
-        Otherwise, and after any command that did not succeed (a takeover or stop may still be
-        arriving), wait up to ``settle_s`` for a newer frame, as before.
+        After any command that did not succeed (a takeover or stop may still be arriving), wait
+        up to ``settle_s`` for a newer frame, as before. Otherwise wait for a frame captured
+        after the last change, up to ``3 * settle_s`` (A-6.8): planning on an older frame gets
+        the next click rejected as ``stale_frame``.
         """
         latest = client.latest_frame()
         if any(
@@ -431,9 +436,17 @@ class AgentLoop:
         ]
         if not finished:
             return
-        if latest is not None and latest.captured_at_us > max(finished):
-            return
-        await client.frames.wait_newer(latest.frame_id if latest else None, self._t.settle_s)
+        # A frame from before the last change would get the next click rejected as stale, so
+        # keep waiting for one captured after it, up to a bound (A-6.8).
+        deadline = time.monotonic() + _SETTLE_ROUNDS * self._t.settle_s
+        while latest is None or latest.captured_at_us <= max(finished):
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return
+            await client.frames.wait_newer(
+                latest.frame_id if latest else None, min(left, self._t.settle_s)
+            )
+            latest = client.latest_frame()
 
     async def _send(
         self,
