@@ -1,0 +1,109 @@
+"""``run_task``: the loop's public entry point (A-5, used by A-9's live driver and A-10's CLI)."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+
+from anydive.config import Config, ModelRef, load_config
+from anydive.interfaces import (
+    Assertion,
+    ConfiguredRouter,
+    Gate,
+    JsonLinesTraceSink,
+    Oracle,
+    Provider,
+    Router,
+    TraceSink,
+)
+from anydive.loop.agent import AgentLoop, Budgets, LoopTimings, RunOutcome
+from anydive.loop.client import ExecutorClient, ReconnectPolicy
+from anydive.planner.anthropic import AnthropicProvider
+from anydive.planner.claude import ClaudePlanner
+from anydive.proto import CaptureOptions, ImageFormat
+
+__all__ = ["DEFAULT_PLANNER", "run_task"]
+
+#: Planner model when neither the call nor the config names one.
+DEFAULT_PLANNER = "anthropic:claude-sonnet-5-5"
+
+
+async def run_task(
+    instruction: str,
+    config: Config | None = None,
+    *,
+    executor_url: str | None = None,
+    model: str | None = None,
+    target: str = "macos",
+    budgets: Budgets | None = None,
+    assertions: Sequence[Assertion] = (),
+    run_id: str | None = None,
+    trace_path: Path | None = None,
+    trace: TraceSink | None = None,
+    start_url: str | None = None,
+    time_limit_s: float | None = None,
+    max_steps: int | None = None,
+    provider: Provider | None = None,
+    gate: Gate | None = None,
+    oracle: Oracle | None = None,
+    router: Router | None = None,
+    timings: LoopTimings | None = None,
+    reconnect: ReconnectPolicy | None = None,
+    interactive: bool = True,
+) -> RunOutcome:
+    """Run one task against an executor and return how it ended.
+
+    ``config`` defaults to :func:`anydive.config.load_config`. ``model`` is a
+    ``provider:model`` reference for the planner (only ``anthropic`` is wired in W-1).
+    ``time_limit_s`` and ``max_steps`` override the matching ``budgets`` fields. The C-7 trace
+    goes to ``trace`` or, given ``trace_path``, to a JSON-lines file there. Gate, Oracle and
+    Router default to the W-1 implementations (allow all, unknown, configured models).
+    """
+    cfg = config or load_config()
+    planner_ref = ModelRef.parse(model or str(cfg.models.get("planner") or DEFAULT_PLANNER))
+    if provider is None:
+        if planner_ref.provider != "anthropic":
+            raise ValueError(f"no W-1 provider for {planner_ref.provider!r}; pass provider=")
+        provider = AnthropicProvider(cfg.anthropic_api_key)
+    limits = budgets or Budgets()
+    limits = Budgets(
+        max_steps=max_steps if max_steps is not None else limits.max_steps,
+        max_minutes=time_limit_s / 60 if time_limit_s is not None else limits.max_minutes,
+        max_cost_usd=limits.max_cost_usd,
+    )
+    url = executor_url or cfg.executor_url
+    capture = CaptureOptions(
+        max_fps=cfg.capture.max_fps, max_width=cfg.capture.max_width, format=ImageFormat.PNG
+    )
+
+    def make_client() -> ExecutorClient:
+        return ExecutorClient(url, capture, token=cfg.executor_token, interactive=interactive)
+
+    sink = trace
+    file_sink = None
+    if sink is None and trace_path is not None:
+        file_sink = sink = JsonLinesTraceSink(trace_path)
+    models = {role: str(ref) for role, ref in cfg.models.items()} | {"planner": str(planner_ref)}
+    planner = ClaudePlanner(
+        provider, planner_ref.model, target=target, keep_frames=cfg.loop.keep_frames
+    )
+    loop = AgentLoop(
+        planner,
+        make_client,
+        router=router or ConfiguredRouter(models),
+        gate=gate,
+        oracle=oracle,
+        trace=sink,
+        run_id=run_id,
+        target=target,
+        budgets=limits,
+        timings=timings,
+        keep_frames=cfg.loop.keep_frames,
+        reconnect=reconnect,
+        interactive=interactive,
+    )
+    try:
+        return await loop.run(instruction, assertions, start_url=start_url)
+    finally:
+        if file_sink is not None:
+            file_sink.close()

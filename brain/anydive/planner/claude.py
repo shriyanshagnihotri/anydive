@@ -121,6 +121,16 @@ class ClaudePlanner:
         """The current epoch (read-only use: tests and diagnostics)."""
         return self._conv
 
+    def interrupt(self, note: str = "") -> None:
+        """Drop the pending turn: the next turn starts a new epoch from the summary and frames.
+
+        The loop calls this after a disconnect or takeover, when the pending calls' results are
+        lost or meaningless.
+        """
+        self._interrupted = True
+        if note:
+            self.summary.add(note)
+
     def _new_id(self) -> str:
         return f"{self._prefix}{next(self._ids):05d}"
 
