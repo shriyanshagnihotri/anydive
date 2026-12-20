@@ -5,7 +5,9 @@ description = "Operate any desktop or browser app from an instruction, with any 
 license = "Apache-2.0"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.23",
     "pydantic>=2.9",
+    "websockets>=14.0",
 ]
 
 [project.scripts]
