@@ -134,3 +134,47 @@ def test_announce_types() -> None:
     assert first_command_type("left_click") is CommandType.CLICK
     assert first_command_type("type") is CommandType.TEXT
     assert first_command_type("screenshot") is None
+
+
+def test_draw_path_maps_to_one_drag_with_path() -> None:
+    c = ctx()
+    plan = map_call(
+        "t1",
+        "draw_path",
+        {
+            "points": [[10, 50], [20, 40], [30.4, 45], [40, 50]],
+            "duration_ms": 900,
+            "easing": "ease_in_out",
+        },
+        c,
+        toolset=None,
+    )
+    (cmd,) = plan.commands
+    assert cmd.type is CommandType.DRAG
+    assert cmd.based_on_frame == "f1"
+    assert cmd.args == {
+        "from": {"x": 10, "y": 50},
+        "to": {"x": 40, "y": 50},
+        "path": [{"x": 20, "y": 40}, {"x": 30, "y": 45}],
+        "duration_ms": 900,
+        "easing": "ease_in_out",
+    }
+    assert c.cursor == (40, 50)
+    two = map_call("t2", "draw_path", {"points": [[1, 2], [3, 4]]}, c, toolset=None)
+    assert two.commands[0].args == {"from": {"x": 1, "y": 2}, "to": {"x": 3, "y": 4}}
+
+
+@pytest.mark.parametrize(
+    "inp",
+    [
+        {"points": [[1, 2]]},
+        {"points": [[1, 2], [3]]},
+        {"points": "1,2 3,4"},
+        {"points": [[1, 2], [3, 4]], "easing": "bounce"},
+        {"points": [[i, i] for i in range(503)]},
+    ],
+)
+def test_draw_path_refuses_bad_input(inp: dict[str, object]) -> None:
+    plan = map_call("t1", "draw_path", inp, ctx(), toolset=None)
+    assert plan.error is not None
+    assert not plan.commands

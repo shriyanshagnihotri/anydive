@@ -52,17 +52,20 @@ type session struct {
 	wmu sync.Mutex
 	seq int64
 
-	mu           sync.Mutex
-	ready        bool
-	closed       bool
-	capture      proto.CaptureOptions
-	rules        proto.HardRules
-	revision     int64
-	paused       bool
-	brainSeq     int64
-	queue        []*entry
-	byID         map[string]*entry
-	halted       map[string]bool
+	mu       sync.Mutex
+	ready    bool
+	closed   bool
+	capture  proto.CaptureOptions
+	rules    proto.HardRules
+	revision int64
+	paused   bool
+	brainSeq int64
+	queue    []*entry
+	byID     map[string]*entry
+	halted   map[string]bool
+	// batchStart is the device change count when each batch's first command
+	// started (RFC 0010); later changes are the batch's own.
+	batchStart   map[string]int
 	runningCause context.CancelCauseFunc
 	runningID    string
 	frames       map[string]frameRec
@@ -376,6 +379,7 @@ func (s *session) takeover(kind proto.TakeoverKind) {
 	s.mu.Lock()
 	if !s.breaks("ignore_takeover") {
 		s.paused = true
+		s.batchStart = nil // nothing after human input is the batch's own
 		if s.runningCause != nil {
 			s.runningCause(errTakeover)
 		}

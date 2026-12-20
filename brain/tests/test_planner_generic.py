@@ -112,6 +112,13 @@ def test_input_hook_converts_norm1000_and_refuses_bad_input() -> None:
     assert "must be [x, y]" in str(pixels("left_click", {}, (10, 10)))
     assert "two numbers" in str(pixels("scroll", {"coordinate": ["a", 1]}, (10, 10)))
     assert pixels("type", {"text": "x"}, (10, 10)) == {"text": "x"}
+    assert norm("draw_path", {"points": [[0, 0], [500, 500.4]]}, (1280, 800)) == {
+        "points": [[0, 0], [640, 400]]
+    }
+    assert "points[1]" in str(pixels("draw_path", {"points": [[1, 1], [20, 1]]}, (10, 10)))
+    assert "at least 2" in str(pixels("draw_path", {"points": [[1, 1]]}, (10, 10)))
+    tool = next(t for t in generic_tools("norm1000") if t["name"] == "draw_path")
+    assert "0-1000" in tool["input_schema"]["properties"]["points"]["description"]
 
 
 def test_make_planner_picks_by_provider(tmp_path: Path) -> None:

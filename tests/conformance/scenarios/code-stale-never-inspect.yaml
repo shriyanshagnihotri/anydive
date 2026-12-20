@@ -1,0 +1,17 @@
+name: code-stale-never-inspect
+description: inspect only reads, so it is never stale, even over a region that changed since its frame (RFC 0010).
+covers: [c1-readback, rfc-0010]
+breaks: [stale_inspect]
+screen:
+  triggers:
+    - on: {command: c1}
+      do: [{op: change, region: {x: 0, y: 0, width: 1280, height: 800}}]
+steps:
+  - command: {id: c1, type: press, args: {keys: [cmd, s]}}
+  - results:
+      - {id: c1, status: succeeded}
+  - expect: {type: frame}
+  - command: {id: c2, type: inspect, batch: b2, based_on_frame: $frame0, args: {kind: text, region: {x: 0, y: 0, width: 200, height: 200}}}
+  - expect: {type: readback, body: {id: c2, kind: text}}
+  - results:
+      - {id: c2, status: succeeded}

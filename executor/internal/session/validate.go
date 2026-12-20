@@ -98,6 +98,15 @@ func validateArgs(args any) error {
 		if !validButton(a.Button) || !validDuration(a.DurationMs) {
 			return errors.New("bad button or duration_ms")
 		}
+		if a.Path != nil && (len(a.Path) < 1 || len(a.Path) > 500) {
+			return errors.New("path must have 1..500 points")
+		}
+		if a.Steps != nil && (*a.Steps < 2 || *a.Steps > 2000) {
+			return errors.New("steps must be 2..2000")
+		}
+		if a.Easing != nil && !a.Easing.Valid() {
+			return errors.New("bad easing")
+		}
 	case *proto.ScrollArgs:
 	case *proto.PressArgs:
 		if len(a.Keys) < 1 || len(a.Keys) > 6 {

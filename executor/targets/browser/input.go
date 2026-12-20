@@ -261,20 +261,25 @@ func (t *Target) click(ctx context.Context, a *proto.ClickArgs, animate bool) er
 	return nil
 }
 
+// drag presses at from, sends every move of targets.DragPlan with the button
+// held (buttons mask set on each), then releases at to (RFC 0009). Canvas
+// apps draw from the pointermove events between pointerdown and pointerup,
+// so a drag never jumps straight from press to release.
 func (t *Target) drag(ctx context.Context, a *proto.DragArgs) error {
 	b := cdpButton(a.Button)
-	ms := int64(300)
-	if a.DurationMs != nil {
-		ms = max(*a.DurationMs, 0)
-	}
 	if err := t.moveTo(ctx, float64(a.From.X), float64(a.From.Y), 0); err != nil {
 		return err
 	}
 	if err := t.mouse(ctx, input.DispatchMouseEventTypeMousePressed, b, 1, nil); err != nil {
 		return err
 	}
-	// Release even when the move is cancelled, so no button stays down.
-	err := t.moveWith(ctx, float64(a.To.X), float64(a.To.Y), max(ms, 2*moveStep.Milliseconds()), b)
+	// Release even when the moves are cancelled, so no button stays down.
+	err := t.dragMoves(ctx, targets.DragPlan(a), b)
+	if err == nil {
+		// Canvas apps take pointer moves on animation frames: let the page
+		// render the last move before the release, or the stroke ends short.
+		t.settle(ctx)
+	}
 	rctx := ctx
 	if err != nil {
 		var cancel context.CancelFunc
@@ -284,7 +289,46 @@ func (t *Target) drag(ctx context.Context, a *proto.DragArgs) error {
 	if rerr := t.mouse(rctx, input.DispatchMouseEventTypeMouseReleased, b, 1, nil); err == nil {
 		err = rerr
 	}
+	if err == nil {
+		// And let it finish the stroke before the next input: a press that
+		// comes in the same frame as this release can join the two strokes.
+		t.settle(ctx)
+	}
 	return err
+}
+
+// settleFrames is the JavaScript that resolves after two animation frames.
+const settleFrames = `new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))`
+
+// settleMax bounds settle when the page does not render (hidden tab).
+const settleMax = 150 * time.Millisecond
+
+// settle waits until the page has rendered twice, at most settleMax. It is
+// best effort: errors only end the wait.
+func (t *Target) settle(ctx context.Context) {
+	sctx, cancel := context.WithTimeout(ctx, settleMax)
+	defer cancel()
+	_, _ = t.evalIsolatedWith(sctx, settleFrames, true)
+}
+
+// dragMoves sends the planned moves, each at its time after now.
+func (t *Target) dragMoves(ctx context.Context, plan []targets.DragSample, b input.MouseButton) error {
+	start := time.Now()
+	held := func(p *input.DispatchMouseEventParams) { p.Buttons = buttonMask(b) }
+	for _, s := range plan {
+		if d := s.At - time.Since(start); d > 0 {
+			if err := sleep(ctx, d); err != nil {
+				return err
+			}
+		}
+		t.mu.Lock()
+		t.mouseX, t.mouseY = s.X, s.Y
+		t.mu.Unlock()
+		if err := t.mouse(ctx, input.DispatchMouseEventTypeMouseMoved, b, 0, held); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // key sends one key event. mods are the modifier bits in effect.

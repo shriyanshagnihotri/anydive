@@ -1,0 +1,11 @@
+name: c2-drag-path
+description: A drag with a path runs; a path point outside the frame is out_of_bounds like from and to (RFC 0009).
+covers: [code:out_of_bounds, c2-drag-path]
+breaks: [drag_path_unchecked]
+steps:
+  - command: {id: c1, type: drag, args: {from: {x: 100, y: 300}, path: [{x: 150, y: 200}, {x: 250, y: 400}, {x: 350, y: 200}], to: {x: 400, y: 300}, duration_ms: 50, steps: 12, easing: ease_in_out}}
+  - results:
+      - {id: c1, status: succeeded}
+  - command: {id: c2, type: drag, batch: b2, args: {from: {x: 100, y: 300}, path: [{x: 150, y: 200}, {x: 5000, y: 200}], to: {x: 400, y: 300}}}
+  - results:
+      - {id: c2, status: rejected, error_code: out_of_bounds}

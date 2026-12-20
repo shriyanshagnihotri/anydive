@@ -49,3 +49,5 @@ decides within the session that receives the RFC.
 | [0006](0006-gate-context-session.md) | Session and instruction on the gate context | proposed | none (Python interface only) |
 | [0007](0007-repair-model-role.md) | `repair` model role | proposed | next patch |
 | [0008](0008-form-target-on-dom-readback.md) | Form target on dom readback | proposed | next patch |
+| [0009](0009-drag-path.md) | Drag along a path | proposed | 0.1.5 |
+| [0010](0010-batch-own-changes-not-stale.md) | A batch's own changes do not make it stale; inspect is never stale | proposed | none (meaning only) |

@@ -148,6 +148,11 @@ func (t *Target) inspectPage(ctx context.Context, req targets.InspectRequest, ma
 // what readback reports by patching prototypes or globals (RFC 0008). The
 // world is made once per document and made again if it has gone.
 func (t *Target) evalIsolated(ctx context.Context, expr string) (runtime.EvaluateResult, error) {
+	return t.evalIsolatedWith(ctx, expr, false)
+}
+
+// evalIsolatedWith is evalIsolated; await waits for a returned promise.
+func (t *Target) evalIsolatedWith(ctx context.Context, expr string, await bool) (runtime.EvaluateResult, error) {
 	yes := true
 	for attempt := 0; ; attempt++ {
 		id, err := t.isolatedWorld(ctx, attempt > 0)
@@ -155,7 +160,7 @@ func (t *Target) evalIsolated(ctx context.Context, expr string) (runtime.Evaluat
 			return runtime.EvaluateResult{}, err
 		}
 		res, err := cdp.Call(ctx, t.tab, runtime.Evaluate, runtime.EvaluateParams{
-			Expression: expr, ContextID: id, ReturnByValue: &yes, Silent: &yes,
+			Expression: expr, ContextID: id, ReturnByValue: &yes, Silent: &yes, AwaitPromise: &await,
 		})
 		if err != nil && attempt == 0 && ctx.Err() == nil {
 			continue // the world went with a navigation between the two calls

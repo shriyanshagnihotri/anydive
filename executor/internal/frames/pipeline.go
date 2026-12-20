@@ -325,6 +325,49 @@ func (p *Pipeline) ChangedSince(seq uint64, r geom.Rect) bool {
 	return false
 }
 
+// Mark is a copy of the per-tile change log at one moment: which capture
+// last changed each tile up to then. The session takes one when a batch
+// starts, so later checks of that batch can ignore the batch's own changes.
+type Mark struct {
+	p    *Pipeline
+	seq  uint64
+	last []uint64
+}
+
+// Mark copies the change log as of the newest processed capture.
+func (p *Pipeline) Mark() Mark {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return Mark{p: p, seq: p.seq, last: append([]uint64(nil), p.lastChange...)}
+}
+
+// Seq is the newest capture included in the mark.
+func (m Mark) Seq() uint64 { return m.seq }
+
+// Of reports whether m was taken from p.
+func (m Mark) Of(p *Pipeline) bool { return m.p == p && p != nil }
+
+// ChangedBefore reports whether any tile overlapping r (native pixels)
+// changed in a capture after seq and no later than the mark m. Changes after
+// the mark are not seen. m must come from p.
+func (p *Pipeline) ChangedBefore(m Mark, seq uint64, r geom.Rect) bool {
+	if !m.Of(p) {
+		return p.ChangedSince(seq, r)
+	}
+	r = r.Intersect(geom.Rect{X1: p.grid.w, Y1: p.grid.h})
+	if r.Empty() || seq >= m.seq {
+		return false
+	}
+	for ty := r.Y0 / TileSize; ty <= (r.Y1-1)/TileSize; ty++ {
+		for tx := r.X0 / TileSize; tx <= (r.X1-1)/TileSize; tx++ {
+			if m.last[ty*p.grid.tx+tx] > seq {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Changes returns a channel closed at the next detected screen change.
 func (p *Pipeline) Changes() <-chan struct{} {
 	p.mu.Lock()

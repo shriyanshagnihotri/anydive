@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://anydive.invalid/proto/c1/hello.schema.json",
-  "x-anydive-version": "0.1.4",
+  "x-anydive-version": "0.1.5",
   "title": "HelloBody",
   "description": "executor to brain. First message of every session. Lists what the executor speaks and can do.",
   "type": "object",

@@ -117,7 +117,43 @@ async def test_batch_then_finish_succeeds_with_trace_and_metrics(
     assert len(sink.kinds(TraceKind.MODEL_CALL)) == 2
 
 
+class _SlowFirstTurn(ScriptedProvider):
+    """Answers the first request only after ``delay`` s, as a slow model would."""
+
+    def __init__(self, delay: float, *turns: Any) -> None:
+        super().__init__(*turns)
+        self.delay = delay
+
+    async def stream(self, request: Any) -> AsyncIterator[Any]:
+        if not self.requests:
+            await asyncio.sleep(self.delay)
+        return await super().stream(request)
+
+
 async def test_stale_frame_is_reported_and_the_run_recovers(mock_bin: Path, tmp_path: Path) -> None:
+    # The screen changes at the click while the model is still thinking about the old frame:
+    # not the batch's own change (RFC 0010), so the click is stale and the batch halts.
+    region = {"x": 600, "y": 360, "width": 80, "height": 80}
+    script = {"triggers": [{"on": {"after_ms": 400}, "do": [{"op": "change", "region": region}]}]}
+    provider = _SlowFirstTurn(
+        1.2,
+        turn(
+            ("t1", "left_click", {"coordinate": [640, 400]}),
+            ("t2", "type", {"text": "x"}),
+        ),
+        turn(FINISH),
+    )
+    async with mock_executor(mock_bin, tmp_path, script) as url:
+        outcome, _ = await run(url, provider)
+    assert outcome.outcome is Outcome.SUCCESS, outcome
+    texts = results_text(provider, 1)
+    assert "stale_frame" in texts[0]
+    assert texts[1] == HALT_TEXT
+    assert outcome.metrics.stale_rejections == 1
+
+
+async def test_own_batch_change_is_not_stale(mock_bin: Path, tmp_path: Path) -> None:
+    # The batch's own first command changes where its second one clicks (RFC 0010).
     region = {"x": 600, "y": 360, "width": 80, "height": 80}
     script = {
         "triggers": [
@@ -138,11 +174,8 @@ async def test_stale_frame_is_reported_and_the_run_recovers(mock_bin: Path, tmp_
     async with mock_executor(mock_bin, tmp_path, script) as url:
         outcome, _ = await run(url, provider)
     assert outcome.outcome is Outcome.SUCCESS, outcome
-    texts = results_text(provider, 1)
-    assert texts[0] == "OK"
-    assert "stale_frame" in texts[1]
-    assert texts[2] == HALT_TEXT
-    assert outcome.metrics.stale_rejections == 1
+    assert results_text(provider, 1) == ["OK", "OK", "OK"]
+    assert outcome.metrics.stale_rejections == 0
 
 
 async def test_takeover_cancels_the_turn_and_resumes_with_a_new_revision(

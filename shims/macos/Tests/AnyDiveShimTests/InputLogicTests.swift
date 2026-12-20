@@ -127,3 +127,48 @@ import Testing
     #expect(results == [false, false, false])
   }
 }
+
+@Suite struct DragPlanTests {
+  @Test func straightZeroDurationStillMoves() {
+    let plan = dragPlan(
+      from: (0, 0), path: [], to: (100, 0), durationMs: 0, steps: nil, easeInOut: false)
+    #expect(plan.count == 8 + dragDwell.count)
+    #expect(plan.prefix(8).allSatisfy { $0.atMs == 0 && $0.y == 0 })
+    #expect(plan[7] == DragSample(x: 100, y: 0, atMs: 0))
+    #expect(plan.last == DragSample(x: 100, y: 0, atMs: 48))
+  }
+
+  @Test func visitsEveryWaypointInOrder() {
+    let path: [(x: Double, y: Double)] = [(50, 0), (50, 50), (0, 50)]
+    let plan = dragPlan(
+      from: (0, 0), path: path, to: (0, 0), durationMs: 400, steps: 4, easeInOut: false)
+    #expect(plan.count == 7 + dragDwell.count)
+    var next = 0
+    for sample in plan
+    where next < path.count && sample.x == path[next].x && sample.y == path[next].y {
+      next += 1
+    }
+    #expect(next == path.count)
+    #expect(zip(plan, plan.dropFirst()).allSatisfy { $0.atMs <= $1.atMs })
+    #expect(plan.contains(DragSample(x: 50, y: 50, atMs: 200)))
+    #expect(plan[6] == DragSample(x: 0, y: 0, atMs: 400))
+    #expect(plan.last == DragSample(x: 0, y: 0, atMs: 448))
+  }
+
+  @Test func endsSettlingOntoToAlongTheLastDirection() {
+    let plan = dragPlan(
+      from: (0, 0), path: [], to: (100, 0), durationMs: 160, steps: nil, easeInOut: false)
+    #expect(
+      Array(plan.suffix(3)) == [
+        DragSample(x: 100.5, y: 0, atMs: 176), DragSample(x: 100.25, y: 0, atMs: 192),
+        DragSample(x: 100, y: 0, atMs: 208),
+      ])
+  }
+
+  @Test func easeInOutIsSlowAtTheEnds() {
+    let plan = dragPlan(
+      from: (0, 0), path: [], to: (100, 0), durationMs: 100, steps: 10, easeInOut: true)
+    #expect(plan[0].x < plan[5].x - plan[4].x)
+    #expect(plan[4].x == 50)
+  }
+}

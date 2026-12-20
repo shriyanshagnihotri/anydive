@@ -1,0 +1,18 @@
+name: code-stale-own-batch
+description: A change made by a batch's own earlier command does not make its later commands stale; another batch planned on the same old frame is stale there (RFC 0010).
+covers: [code:stale_frame, rfc-0010]
+breaks: [self_stale, no_stale]
+screen:
+  triggers:
+    - on: {command: c1}
+      do: [{op: change, region: {x: 600, y: 180, width: 40, height: 40}}, {op: delay, ms: 300}]
+steps:
+  - command: {id: c1, type: click, based_on_frame: $frame0, args: {x: 100, y: 100}}
+  - command: {id: c2, type: click, based_on_frame: $frame0, args: {x: 610, y: 190}}
+  - results:
+      - {id: c1, status: succeeded}
+      - {id: c2, status: succeeded}
+  - expect: {type: frame, changed_region_intersects: {x: 600, y: 180, width: 40, height: 40}}
+  - command: {id: c3, type: click, batch: b2, based_on_frame: $frame0, args: {x: 610, y: 190}}
+  - results:
+      - {id: c3, status: rejected, error_code: stale_frame}

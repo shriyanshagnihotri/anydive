@@ -133,7 +133,10 @@ func (s *session) check(e *queue.Entry) *queue.Verdict {
 	if why := forbidden(e.Args, s.rules); why != "" {
 		return queue.Reject(proto.ResultErrorCodeNotAllowed, why)
 	}
-	if c.BasedOnFrame == nil {
+	if c.BasedOnFrame == nil || c.Type == proto.CommandTypeInspect {
+		// inspect only reads, and reads the screen as it is now; its region
+		// maps through its frame, else the latest one (RFC 0010). It is never
+		// stale, so a check right after the brain's own action is answered.
 		return nil
 	}
 	fid := *c.BasedOnFrame
@@ -152,9 +155,15 @@ func (s *session) check(e *queue.Entry) *queue.Verdict {
 				fmt.Sprintf("(%d,%d) outside %dx%d frame %s", p.X, p.Y, m.FrameW, m.FrameH, fid))
 		}
 	}
+	mark, inBatch := s.marks.get(c.Batch, s.pipe)
 	for _, r := range regions(e.Args) {
-		if s.pipe.ChangedSince(info.Seq, m.FrameToNative(r)) {
+		nr := m.FrameToNative(r)
+		if !inBatch && s.pipe.ChangedSince(info.Seq, nr) {
 			return queue.Reject(proto.ResultErrorCodeStaleFrame, "target region changed since "+fid)
+		}
+		if inBatch && s.pipe.ChangedBefore(mark, info.Seq, nr) {
+			return queue.Reject(proto.ResultErrorCodeStaleFrame,
+				"target region changed since "+fid+" before batch "+c.Batch+" started")
 		}
 	}
 	return nil
@@ -211,16 +220,22 @@ func points(args any) []proto.Point {
 	case *proto.ScrollArgs:
 		return []proto.Point{{X: a.X, Y: a.Y}}
 	case *proto.DragArgs:
-		return []proto.Point{a.From, a.To}
+		return append([]proto.Point{a.From, a.To}, a.Path...)
 	}
 	return nil
 }
 
 // regions is the target region of a command in frame pixels: a 24x24 box
-// around each point, and an inspect's region (ADR-0002).
+// around each point, and an inspect's region (ADR-0002). A drag's path
+// waypoints are checked for bounds only, not for freshness: the region of a
+// drag is where it presses and releases (RFC 0009).
 func regions(args any) []geom.Rect {
 	var out []geom.Rect
-	for _, p := range points(args) {
+	pts := points(args)
+	if _, ok := args.(*proto.DragArgs); ok {
+		pts = pts[:2]
+	}
+	for _, p := range pts {
 		x, y := int(p.X), int(p.Y)
 		out = append(out, geom.Rect{X0: x - box, Y0: y - box, X1: x + box, Y1: y + box})
 	}
@@ -250,6 +265,7 @@ func (s *session) execute(e *queue.Entry, picked time.Time) {
 	s.run = &running{id: e.Cmd.ID, cancel: cancel}
 	since := later(e.ReceivedAt, s.lastWritten)
 	pipe := s.pipe
+	s.marks.start(e.Cmd.Batch, pipe)
 	s.mu.Unlock()
 
 	start := time.Now()
@@ -457,6 +473,12 @@ func mapArgs(args any, m geom.Mapper) (any, error) {
 	case *proto.DragArgs:
 		c := *a
 		c.From, c.To = m.ToPoint(a.From), m.ToPoint(a.To)
+		if a.Path != nil {
+			c.Path = make([]proto.Point, len(a.Path))
+			for i, p := range a.Path {
+				c.Path[i] = m.ToPoint(p)
+			}
+		}
 		return &c, nil
 	case *proto.ScrollArgs:
 		c := *a

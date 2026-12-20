@@ -294,3 +294,37 @@ func TestWaitShownWakesOnCapture(t *testing.T) {
 		t.Fatal("WaitShown must time out without a later capture")
 	}
 }
+
+func TestChangedBeforeIgnoresChangesAfterTheMark(t *testing.T) {
+	r := newRig(t, 1280, 800, 1280, 10, proto.ImageFormatPng)
+	r.capture(t, 0)
+	first, _ := r.p.Lookup("f-000001")
+	before := geom.Rect{X0: 98, Y0: 98, X1: 122, Y1: 122}
+	after := geom.Rect{X0: 598, Y0: 178, X1: 622, Y1: 202}
+	r.paint(100, 100, 16, 16, 10) // changes before the batch starts
+	r.capture(t, 50)
+	m := r.p.Mark()
+	r.paint(600, 180, 40, 40, 10) // the batch's own change
+	r.paint(100, 100, 16, 16, 90) // and it touches the earlier change too
+	r.capture(t, 400)
+	if !r.p.ChangedBefore(m, first.Seq, before) {
+		t.Error("a change before the mark must stay stale even when changed again after it")
+	}
+	if r.p.ChangedBefore(m, first.Seq, after) {
+		t.Error("a change after the mark counted")
+	}
+	if !r.p.ChangedSince(first.Seq, after) {
+		t.Error("ChangedSince must still see every change")
+	}
+	if r.p.ChangedBefore(m, m.Seq(), before) {
+		t.Error("a frame at or after the mark has nothing stale before it")
+	}
+	other := newRig(t, 1280, 800, 1280, 10, proto.ImageFormatPng)
+	other.capture(t, 0)
+	if m.Of(other.p) || !m.Of(r.p) {
+		t.Error("Of")
+	}
+	if !r.p.ChangedBefore(Mark{}, first.Seq, after) {
+		t.Error("a mark from no pipeline falls back to ChangedSince")
+	}
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://anydive.invalid/proto/c2/args.schema.json",
-  "x-anydive-version": "0.1.4",
+  "x-anydive-version": "0.1.5",
   "title": "CommandArgs",
   "description": "C-2 argument objects, one per command type. Coordinates are frame pixels of the command's based_on_frame (D-7).",
   "$defs": {
@@ -46,8 +46,17 @@
         "from": {"$ref": "../common.schema.json#/$defs/Point"},
         "to": {"$ref": "../common.schema.json#/$defs/Point"},
         "button": {"$ref": "../common.schema.json#/$defs/MouseButton", "description": "Default left."},
-        "duration_ms": {"type": "integer", "minimum": 0, "maximum": 5000}
+        "duration_ms": {"type": "integer", "minimum": 0, "maximum": 5000, "description": "Time from press to release, spread along the whole path by distance. Default 300."},
+        "path": {"type": "array", "items": {"$ref": "../common.schema.json#/$defs/Point"}, "minItems": 1, "maxItems": 500, "description": "RFC 0009: waypoints visited in order between from and to, with the button held: from, path[0], ..., to. Use it for freehand strokes and curves. Absent: a straight drag from from to to."},
+        "steps": {"type": "integer", "minimum": 2, "maximum": 2000, "description": "RFC 0009: pointer moves sent between press and release, at even times and spaced by distance along the path. Every waypoint is also visited. Default max(8, duration_ms / 16)."},
+        "easing": {"$ref": "#/$defs/DragEasing"}
       }
+    },
+    "DragEasing": {
+      "title": "DragEasing",
+      "description": "RFC 0009: how the pointer's progress along the path follows time. linear: constant speed. ease_in_out: slow at both ends. Default linear.",
+      "type": "string",
+      "enum": ["linear", "ease_in_out"]
     },
     "ScrollArgs": {
       "title": "ScrollArgs",

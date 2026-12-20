@@ -190,14 +190,19 @@ func points(args any) []proto.Point {
 	case *proto.ScrollArgs:
 		return []proto.Point{{X: a.X, Y: a.Y}}
 	case *proto.DragArgs:
-		return []proto.Point{a.From, a.To}
+		return append([]proto.Point{a.From, a.To}, a.Path...)
 	}
 	return nil
 }
 
+// regions is the target region: from and to of a drag, not its path (RFC 0009).
 func regions(args any) []proto.Region {
 	var out []proto.Region
-	for _, p := range points(args) {
+	pts := points(args)
+	if _, ok := args.(*proto.DragArgs); ok {
+		pts = pts[:2]
+	}
+	for _, p := range pts {
 		out = append(out, proto.Region{X: p.X - box, Y: p.Y - box, Width: 2 * box, Height: 2 * box})
 	}
 	if a, ok := args.(*proto.InspectArgs); ok && a.Region != nil {
@@ -208,8 +213,8 @@ func regions(args any) []proto.Region {
 
 // checkFrame does the freshness and bounds checks (stale_frame, out_of_bounds).
 func (s *session) checkFrame(e *entry, now time.Time) *proto.ResultBody {
-	if e.cmd.BasedOnFrame == nil {
-		return nil
+	if e.cmd.BasedOnFrame == nil || (e.cmd.Type == proto.CommandTypeInspect && !s.breaks("stale_inspect")) {
+		return nil // inspect only reads the screen as it is now (RFC 0010)
 	}
 	fid := *e.cmd.BasedOnFrame
 	rec, known := s.frames[fid]
@@ -221,7 +226,11 @@ func (s *session) checkFrame(e *entry, now time.Time) *proto.ResultBody {
 		return reject(e, proto.ResultErrorCodeStaleFrame, "no capture within the freshness window")
 	}
 	if known && !s.breaks("no_bounds") {
-		for _, p := range points(e.args) {
+		pts := points(e.args)
+		if _, ok := e.args.(*proto.DragArgs); ok && s.breaks("drag_path_unchecked") {
+			pts = pts[:2]
+		}
+		for _, p := range pts {
 			if p.X < 0 || p.Y < 0 || p.X >= rec.width || p.Y >= rec.height {
 				return reject(e, proto.ResultErrorCodeOutOfBounds,
 					fmt.Sprintf("(%d,%d) outside %dx%d frame %s", p.X, p.Y, rec.width, rec.height, fid))
@@ -231,7 +240,11 @@ func (s *session) checkFrame(e *entry, now time.Time) *proto.ResultBody {
 	if noStale || !known {
 		return nil
 	}
-	for _, ch := range s.srv.dev.changesSince(rec.changes) {
+	chs := s.srv.dev.changesSince(rec.changes)
+	if mark, ok := s.batchStart[e.cmd.Batch]; ok && !s.breaks("self_stale") {
+		chs = chs[:min(len(chs), max(0, mark-rec.changes))] // later ones are the batch's own
+	}
+	for _, ch := range chs {
 		cr := scaleRegion(ch.region, rec.scale)
 		for _, r := range regions(e.args) {
 			if intersects(cr, r) {
@@ -259,6 +272,12 @@ func (s *session) execute(e *entry) {
 	}
 	s.mu.Lock()
 	s.runningCause, s.runningID = cancel, e.cmd.ID
+	if _, ok := s.batchStart[e.cmd.Batch]; !ok {
+		if s.batchStart == nil {
+			s.batchStart = map[string]int{}
+		}
+		s.batchStart[e.cmd.Batch], _ = s.srv.dev.changeState()
+	}
 	s.mu.Unlock()
 
 	start := time.Now()

@@ -202,3 +202,98 @@ public struct MouseMotionFilter: Sendable {
     return false
   }
 }
+
+/// One pointer move of a drag: where, and when after the press (ms).
+public struct DragSample: Equatable, Sendable {
+  public let x: Double
+  public let y: Double
+  public let atMs: Double
+
+  public init(x: Double, y: Double, atMs: Double) {
+    self.x = x
+    self.y = y
+    self.atMs = atMs
+  }
+}
+
+/// The pointer moves of a drag (RFC 0009), the same plan as the executor's
+/// targets.DragPlan: from, path..., to with the button held; moves at even
+/// times over durationMs, spaced along the path by distance and shaped by the
+/// easing; every waypoint visited; the last move at `to` at the full time.
+/// Default steps: max(8, durationMs / 16).
+public func dragPlan(
+  from: (x: Double, y: Double), path: [(x: Double, y: Double)], to: (x: Double, y: Double),
+  durationMs: Int?, steps: Int?, easeInOut: Bool
+) -> [DragSample] {
+  let ms = Double(max(durationMs ?? 300, 0))
+  let count = steps.map { max($0, 2) } ?? max(8, Int(ms) / 16)
+  let ease: (Double) -> Double = easeInOut ? { $0 * $0 * (3 - 2 * $0) } : { $0 }
+  let inverse: (Double) -> Double = { y in
+    guard easeInOut else { return y }
+    var lo = 0.0
+    var hi = 1.0
+    for _ in 0..<40 {
+      let mid = (lo + hi) / 2
+      if ease(mid) < y { lo = mid } else { hi = mid }
+    }
+    return (lo + hi) / 2
+  }
+  let verts = [from] + path + [to]
+  var cum = [0.0]
+  for i in 1..<verts.count {
+    cum.append(cum[i - 1] + hypot(verts[i].x - verts[i - 1].x, verts[i].y - verts[i - 1].y))
+  }
+  let length = cum[cum.count - 1]
+  // (arc length, time fraction, vertex index or -1)
+  var marks: [(s: Double, t: Double, v: Int)] = (1...count).map { i in
+    let t = Double(i) / Double(count)
+    return (ease(t) * length, t, -1)
+  }
+  if verts.count > 2 {
+    for v in 1..<(verts.count - 1) {
+      let t = length > 0 ? inverse(cum[v] / length) : Double(v) / Double(verts.count - 1)
+      marks.append((cum[v], t, v))
+    }
+  }
+  marks.sort { $0.t != $1.t ? $0.t < $1.t : $0.s < $1.s }
+  var out: [DragSample] = []
+  var seg = 0
+  for mark in marks {
+    var point: (x: Double, y: Double)
+    if mark.v >= 0 {
+      point = verts[mark.v]
+      seg = max(seg, mark.v - 1)
+    } else {
+      while seg < verts.count - 2 && cum[seg + 1] < mark.s { seg += 1 }
+      let a = verts[seg]
+      let b = verts[seg + 1]
+      let span = cum[seg + 1] - cum[seg]
+      let f = span > 0 ? min(1, max(0, (mark.s - cum[seg]) / span)) : 1
+      point = (a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f)
+    }
+    out.append(DragSample(x: point.x, y: point.y, atMs: mark.t * ms))
+  }
+  out[out.count - 1] = DragSample(x: to.x, y: to.y, atMs: ms)
+  // Settle onto `to` like a hand does: half and a quarter point past it along
+  // the last direction, then `to` itself, 16 ms apart. Apps that smooth
+  // strokes drop or trail the last point; without this a stroke ends short.
+  var ux = 0.0
+  var uy = 0.0
+  for i in stride(from: verts.count - 1, to: 0, by: -1) {
+    let dx = verts[i].x - verts[i - 1].x
+    let dy = verts[i].y - verts[i - 1].y
+    let d = hypot(dx, dy)
+    if d > 0 {
+      ux = dx / d
+      uy = dy / d
+      break
+    }
+  }
+  for (i, f) in dragDwell.enumerated() {
+    out.append(DragSample(x: to.x + ux * f, y: to.y + uy * f, atMs: ms + Double((i + 1) * 16)))
+  }
+  return out
+}
+
+/// How far past `to`, in points, each closing dwell move of a drag lands.
+public let dragDwell: [Double] = [0.5, 0.25, 0]

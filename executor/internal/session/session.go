@@ -120,6 +120,10 @@ type session struct {
 	tkDone      chan struct{}
 	lastWritten time.Time
 	approvals   map[string]bool // approval.request ids being answered
+	// marks holds the change log as of the start of recent batches (RFC
+	// 0009): changes after it are the batch's own and never make a later
+	// command of that batch stale. Cleared on takeover.
+	marks batchMarks
 
 	action actionState // worker goroutine only (RFC 0002)
 	// follow moves capture to the display of the action window (RFC 0003);
@@ -563,6 +567,7 @@ func (s *session) takeover(tk targets.Takeover) {
 		return
 	}
 	s.q.Pause()
+	s.marks.clear() // human input: nothing after this is the batch's own
 	done := make(chan struct{})
 	s.tkDone = done
 	if s.run != nil {

@@ -8,6 +8,7 @@ or more C-2 commands, or a local answer the brain gives without the executor:
 | --- | --- |
 | ``left_click``, ``right_click``, ``middle_click``, ``double_click``, ``triple_click`` | click |
 | ``left_click_drag`` | ``drag`` (modifiers: ``hold`` ... ``release``) |
+| ``draw_path`` | ``drag`` with ``path`` (RFC 0009) |
 | ``mouse_move`` | ``move`` |
 | ``scroll`` | ``scroll`` (modifiers: ``hold`` ... ``release``) |
 | ``type`` | ``text`` |
@@ -332,6 +333,28 @@ def _drag(inp: Mapping[str, Any], ctx: MapContext) -> tuple[list[Spec], str]:
     return _wrap_held(_modifier_keys(inp.get("text")), [drag]), f"drag {start}->{end}"
 
 
+def _draw_path(inp: Mapping[str, Any], ctx: MapContext) -> tuple[list[Spec], str]:
+    raw = inp["points"]
+    if not isinstance(raw, Sequence) or isinstance(raw, str) or not 2 <= len(raw) <= 502:
+        raise _BadInput("points must be a list of 2 to 502 [x, y] points")
+    pts = [_point(p, ctx, f"points[{i}]") for i, p in enumerate(raw)]
+    args: dict[str, Any] = {
+        "from": {"x": pts[0][0], "y": pts[0][1]},
+        "to": {"x": pts[-1][0], "y": pts[-1][1]},
+    }
+    if len(pts) > 2:
+        args["path"] = [{"x": x, "y": y} for x, y in pts[1:-1]]
+    if inp.get("duration_ms") is not None:
+        args["duration_ms"] = max(0, min(5000, int(inp["duration_ms"])))
+    easing = inp.get("easing")
+    if easing is not None:
+        if easing not in ("linear", "ease_in_out"):
+            raise _BadInput("easing must be linear or ease_in_out")
+        args["easing"] = str(easing)
+    ctx.cursor = pts[-1]
+    return [(CommandType.DRAG, args)], f"draw path of {len(pts)} points {pts[0]}->{pts[-1]}"
+
+
 def _move(inp: Mapping[str, Any], ctx: MapContext) -> tuple[list[Spec], str]:
     x, y = _point(inp["coordinate"], ctx)
     ctx.cursor = (x, y)
@@ -421,6 +444,7 @@ def _finish(inp: Mapping[str, Any], ctx: MapContext) -> tuple[list[Spec], str]:
 _BUILDERS: Final[Mapping[str, Builder]] = {
     **{name: _click(name) for name in _CLICKS},
     "left_click_drag": _drag,
+    "draw_path": _draw_path,
     "mouse_move": _move,
     "scroll": _scroll,
     "type": _type,

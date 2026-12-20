@@ -80,7 +80,9 @@ Stale when: the region intersects any change captured after `based_on_frame` (se
 sent); or `based_on_frame` is unknown to the executor (it keeps at least the last 64 frames); or
 the executor's latest capture is older than `freshness_ms` (it cannot vouch for the screen).
 A frame that is merely old but whose region is unchanged is fresh, so a blinking cursor elsewhere
-rejects nothing. `based_on_frame` is required on ready `move`, `click`, `drag`, `scroll`, and on
+rejects nothing. RFC 0010: within a batch, only changes captured before the batch's first command
+started count (its own changes never make it stale; takeover resets this), and `inspect` is never
+stale. `based_on_frame` is required on ready `move`, `click`, `drag`, `scroll`, and on
 `inspect` with a region; elsewhere it is optional and only checked for being known.
 
 **Takeover and resume.** On human input or the stop key the executor pauses, releases all input,

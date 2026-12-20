@@ -47,6 +47,12 @@ bin/anydive-executor --target browser --addr 127.0.0.1:7879 --target-opt headles
   coordinates the model uses are the same.
 - **Input.** Every C-2 command (`click`, `move`, `drag`, `scroll`, `text`, `press`, `hold`, `release`,
   `launch`, `wait`, `inspect`) through DevTools input events.
+  A `drag` presses, sends every planned move along its `path` with the button held (at least 8,
+  so canvas apps such as Excalidraw draw it), settles onto `to` with three short moves, waits two
+  rendered frames, releases and waits two more frames, so the next stroke starts fresh (RFC 0009).
+  In a headed browser, keep the real pointer off the window while a run draws: a physical mouse
+  move over the page is not taken as a takeover (only clicks, wheel and keys are), and while our
+  button is held the page sees it as part of the stroke.
 - **Readback** for checks and grounding: `dom` (a compact element tree with bounds, and for form
   controls the form's `action` and `method`, and a submit button's own `formaction`), `text`,
   `accessibility` and `still`. Every readback carries the page URL, so a `url_is` check can be

@@ -11,6 +11,7 @@ from typing import Any, Final
 
 __all__ = [
     "CUSTOM_TOOLS",
+    "DRAW_PATH_TOOL",
     "HAND_OFF_TOOL",
     "SYSTEM_PROMPT",
     "TOOLSET_TYPE",
@@ -53,6 +54,52 @@ HAND_OFF_TOOL: Final[Mapping[str, Any]] = {
             }
         },
         "required": ["task"],
+        "additionalProperties": False,
+    },
+}
+
+#: Most points of one draw_path call: from, up to 500 waypoints, to (RFC 0009).
+MAX_PATH_POINTS: Final = 502
+
+#: A freehand stroke along a polyline with the button held (RFC 0009 drag ``path``). The
+#: computer toolset's ``left_click_drag`` only draws a straight line from start to end.
+DRAW_PATH_TOOL: Final[Mapping[str, Any]] = {
+    "name": "draw_path",
+    "description": (
+        "Drag along a path with the left mouse button held: press at the first point, pass "
+        "through every point in order, release at the last. Use it to draw freehand strokes "
+        "and curves on a canvas (waves, hills, ripples, birds, outlines) after choosing the "
+        "drawing tool; left_click_drag only draws a straight line. Put a point every 10-30 "
+        "pixels along curves so they come out smooth. Each call is one stroke."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "points": {
+                "type": "array",
+                "items": {
+                    "type": "array",
+                    "items": {"type": "number"},
+                    "minItems": 2,
+                    "maxItems": 2,
+                },
+                "minItems": 2,
+                "maxItems": MAX_PATH_POINTS,
+                "description": "[[x, y], ...] in latest-screenshot pixels, in drawing order.",
+            },
+            "duration_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5000,
+                "description": "Time for the whole stroke. Default 300; longer for long strokes.",
+            },
+            "easing": {
+                "type": "string",
+                "enum": ["linear", "ease_in_out"],
+                "description": "linear (default): constant speed. ease_in_out: slow at both ends.",
+            },
+        },
+        "required": ["points"],
         "additionalProperties": False,
     },
 }
@@ -117,6 +164,7 @@ CUSTOM_TOOLS: Final[tuple[Mapping[str, Any], ...]] = (
             "additionalProperties": False,
         },
     },
+    DRAW_PATH_TOOL,
     HAND_OFF_TOOL,
 )
 

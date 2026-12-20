@@ -152,18 +152,27 @@ def generic_tools(coords: str = "pixels") -> list[Mapping[str, Any]]:
     point descriptions in the model's coordinate convention."""
     tools: list[Mapping[str, Any]] = [_with_coords(t, coords) for t in GENERIC_TOOLS]
     for custom in CUSTOM_TOOLS:
-        tools.append(
-            _tool(
-                str(custom["name"]),
-                str(custom["description"]),
-                custom["input_schema"]["properties"],
-                list(custom["input_schema"].get("required", [])),
-            )
+        tool = _tool(
+            str(custom["name"]),
+            str(custom["description"]),
+            custom["input_schema"]["properties"],
+            list(custom["input_schema"].get("required", [])),
         )
+        tools.append(_with_coords(tool, coords))
     return tools
 
 
 def _with_coords(tool: Mapping[str, Any], coords: str) -> Mapping[str, Any]:
+    if coords != "pixels" and tool["name"] == "draw_path":
+        schema = tool["input_schema"]
+        pts = {
+            **schema["properties"]["points"],
+            "description": _XY_HINT[coords] + " A list of them, in drawing order.",
+        }
+        return {
+            **tool,
+            "input_schema": {**schema, "properties": {**schema["properties"], "points": pts}},
+        }
     if coords == "pixels" or tool["name"] not in _POINTS:
         return tool
     schema = tool["input_schema"]
@@ -223,6 +232,8 @@ def make_input_hook(coords: str = "pixels") -> InputHook:
     ) -> Mapping[str, Any] | str:
         if _INVALID_ARGS in tool_input:
             return f"invalid {name} call: the arguments are not valid JSON. Call it again."
+        if name == "draw_path":
+            return _path_input(tool_input, size, coords)
         fields = _POINTS.get(name)
         if not fields:
             return tool_input
@@ -247,6 +258,33 @@ def make_input_hook(coords: str = "pixels") -> InputHook:
         return out
 
     return hook
+
+
+def _path_input(
+    tool_input: Mapping[str, Any], size: tuple[int, int], coords: str
+) -> Mapping[str, Any] | str:
+    """Check and convert draw_path points like the single points of other tools."""
+    points = tool_input.get("points")
+    if not isinstance(points, list | tuple) or len(points) < 2:
+        return "invalid draw_path call: points must be a list of at least 2 [x, y] points"
+    width, height = size
+    out: list[list[int]] = []
+    for i, point in enumerate(points):
+        if not isinstance(point, list | tuple) or len(point) != 2:
+            return f"invalid draw_path call: points[{i}] must be [x, y]"
+        try:
+            x, y = float(point[0]), float(point[1])
+        except (TypeError, ValueError):
+            return f"invalid draw_path call: points[{i}] must be two numbers"
+        if coords == "norm1000":
+            x, y = x * width / 1000, y * height / 1000
+        if width and height and not (0 <= x < width and 0 <= y < height):
+            return (
+                f"invalid draw_path call: points[{i}] [{point[0]}, {point[1]}] is outside the "
+                f"{width}x{height} screenshot"
+            )
+        out.append([round(x), round(y)])
+    return {**tool_input, "points": out}
 
 
 class GenericPlanner(ClaudePlanner):

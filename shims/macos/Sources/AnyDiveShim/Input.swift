@@ -185,8 +185,29 @@ final class Input: @unchecked Sendable {
         }
       }
     }
+    // RFC 0009: every planned move goes out as a dragged event with the
+    // button held, at its time after the press.
+    let plan = dragPlan(
+      from: (Double(args.from.x), Double(args.from.y)),
+      path: (args.path ?? []).map { (Double($0.x), Double($0.y)) },
+      to: (Double(args.to.x), Double(args.to.y)),
+      durationMs: args.durationMs, steps: args.steps,
+      easeInOut: args.easing == .easeInOut)
     usleep(16_000)
-    try move(to: to, durationMs: args.durationMs ?? 300, button: button)
+    let started = DispatchTime.now().uptimeNanoseconds
+    for sample in plan {
+      try checkAbort()
+      let dueNs = started + UInt64(sample.atMs * 1_000_000)
+      let now = DispatchTime.now().uptimeNanoseconds
+      if dueNs > now { usleep(useconds_t((dueNs - now) / 1_000)) }
+      let point = display.toGlobal(x: sample.x, y: sample.y)
+      try locked {
+        postMouse(
+          types.dragged, at: CGPoint(x: point.x, y: point.y), button: button, clickState: 0,
+          flags: heldFlags())
+      }
+      onPointer?(point.x, point.y)
+    }
     usleep(16_000)
   }
 
