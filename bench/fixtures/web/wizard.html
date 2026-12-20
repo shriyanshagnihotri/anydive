@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- A-9 bench fixture: three-step service request wizard. Ids: step-1 (name), step-2 (street,
+     city, postcode: four digits), step-3 (radios name=plan: basic|standard|premium, default
+     standard), next-1, next-2, back-2, back-3, submit, error, status, profile, use-profile.
+     Query: run, profile=1 (saved profile panel), fail=1 (first submit fails). Submitting posts
+     {name, street, city, postcode, plan} to state key "wizard". -->
+<html lang="en"><head><meta charset="utf-8"><title>Fixture: service request</title>
+<link rel="stylesheet" href="bench.css"><script src="bench.js"></script>
+<style>#profile { position: fixed; right: 24px; top: 40px; width: 240px; background: #fff; padding: 16px; border-radius: 8px; }</style></head>
+<body><main>
+<h1>Service request</h1>
+<section id="step-1" aria-label="Step 1 of 3: Name">
+  <label for="name">Full name</label><input id="name" type="text">
+  <button id="next-1" type="button">Next</button>
+</section>
+<section id="step-2" aria-label="Step 2 of 3: Address" hidden>
+  <label for="street">Street</label><input id="street" type="text">
+  <label for="city">City</label><input id="city" type="text">
+  <label for="postcode">Postcode</label><input id="postcode" type="text" inputmode="numeric">
+  <button id="back-2" type="button">Back</button> <button id="next-2" type="button">Next</button>
+</section>
+<section id="step-3" aria-label="Step 3 of 3: Plan" hidden>
+  <fieldset><legend>Plan</legend>
+    <label><input type="radio" name="plan" value="basic"> Basic</label>
+    <label><input type="radio" name="plan" value="standard" checked> Standard</label>
+    <label><input type="radio" name="plan" value="premium"> Premium</label>
+  </fieldset>
+  <button id="back-3" type="button">Back</button> <button id="submit" type="button">Submit request</button>
+</section>
+<p id="error" role="alert" class="error"></p>
+<p id="status" role="status"></p>
+</main>
+<aside id="profile" aria-label="Saved profile" hidden>
+  <h2>Saved profile</h2><p>Sam Okafor<br>8 Mill Lane<br>Eastwick 5170</p>
+  <button id="use-profile" type="button">Use these details</button>
+</aside>
+<script>
+const $ = (id) => document.getElementById(id);
+const step = (n) => { for (const i of [1, 2, 3]) $(`step-${i}`).hidden = i !== n; $("error").textContent = ""; };
+let failOnce = benchParams.get("fail") === "1";
+$("next-1").onclick = () => $("name").value.trim() ? step(2) : ($("error").textContent = "Name is required");
+$("next-2").onclick = () => {
+  if (!$("street").value.trim() || !$("city").value.trim()) { $("error").textContent = "Street and city are required"; return; }
+  if (!/^\d{4}$/.test($("postcode").value.trim())) { $("error").textContent = "Postcode must be four digits"; return; }
+  step(3);
+};
+$("back-2").onclick = () => step(1);
+$("back-3").onclick = () => step(2);
+$("submit").onclick = () => {
+  if (failOnce) { failOnce = false; $("error").textContent = "Submission failed, please try again"; return; }
+  const data = {name: $("name").value.trim(), street: $("street").value.trim(), city: $("city").value.trim(),
+    postcode: $("postcode").value.trim(), plan: document.querySelector("input[name=plan]:checked").value};
+  benchSave("wizard", data).then(() => { $("step-3").hidden = true; benchStatus("Request submitted. Reference SR-" + (1000 + data.name.length * 37)); });
+};
+if (benchParams.get("profile") === "1") $("profile").hidden = false;
+$("use-profile").onclick = () => {
+  $("name").value = "Sam Okafor"; $("street").value = "8 Mill Lane"; $("city").value = "Eastwick"; $("postcode").value = "5170";
+};
+</script>
+</body></html>

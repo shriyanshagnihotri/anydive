@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- A-9 bench fixture: a save that fails once. Ids: title, body, save, status. Query: run,
+     fail=1 (first save shows "Server busy, try again" and stores nothing). Saves
+     {saved: true, title} to state key "draft". -->
+<html lang="en"><head><meta charset="utf-8"><title>Fixture: draft</title>
+<link rel="stylesheet" href="bench.css"><script src="bench.js"></script></head>
+<body><main>
+<h1>Draft</h1>
+<label for="title">Title</label><input id="title" type="text" value="Quarterly notes">
+<label for="body">Text</label><textarea id="body" rows="6">Revenue flat, costs down.</textarea>
+<button id="save" type="button">Save draft</button>
+<p id="status" role="status"></p>
+</main>
+<script>
+let failOnce = benchParams.get("fail") === "1";
+document.getElementById("save").onclick = () => {
+  if (failOnce) { failOnce = false; benchStatus("Server busy, try again"); return; }
+  benchSave("draft", {saved: true, title: document.getElementById("title").value}).then(() => benchStatus("Draft saved"));
+};
+</script>
+</body></html>

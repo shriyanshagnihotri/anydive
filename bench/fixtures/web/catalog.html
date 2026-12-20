@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- A-9 bench fixture: product catalog (fictional products). Ids: q (search), category, sort
+     (name|price), products (li[data-sku] > button), detail, detail-name, detail-sku,
+     detail-price, add-wishlist, wishlist, status. Adding posts {items:[sku...]} to state key
+     "wishlist". -->
+<html lang="en"><head><meta charset="utf-8"><title>Fixture: catalog</title>
+<link rel="stylesheet" href="bench.css"><script src="bench.js"></script>
+<style>.bar { display: flex; gap: 12px; } .bar > * { flex: 1; } #products { list-style: none; padding: 0; }
+#products button { width: 100%; text-align: left; margin: 4px 0; } #detail { border: 1px solid #ccc; padding: 12px; margin-top: 12px; }</style></head>
+<body><main>
+<h1>Catalog</h1>
+<div class="bar">
+  <div><label for="q">Search</label><input id="q" type="text" autocomplete="off"></div>
+  <div><label for="category">Category</label><select id="category">
+    <option value="">All</option><option>Mugs</option><option>Kitchen</option><option>Baking</option><option>Textiles</option><option>Serving</option></select></div>
+  <div><label for="sort">Sort by</label><select id="sort"><option value="name">Name</option><option value="price">Price, low to high</option></select></div>
+</div>
+<ul id="products" aria-label="Products"></ul>
+<section id="detail" aria-label="Product details" hidden>
+  <h2 id="detail-name"></h2><p>SKU <span id="detail-sku"></span> · Price <span id="detail-price"></span></p>
+  <p id="detail-text"></p>
+  <button id="add-wishlist" type="button">Add to wishlist</button>
+</section>
+<p>Wishlist: <span id="wishlist">empty</span></p>
+<p id="status" role="status"></p>
+</main>
+<script>
+const products = [
+  ["M-101", "Plain White Mug", "Mugs", 6.50, "300 ml"], ["M-104", "Blue Enamel Mug", "Mugs", 12.00, "350 ml"],
+  ["M-107", "Stoneware Mug", "Mugs", 9.80, "400 ml"], ["M-112", "Travel Mug", "Mugs", 18.00, "450 ml"],
+  ["K-118", "Bamboo Spatula", "Kitchen", 4.20, "30 cm"], ["K-120", "Chef Knife", "Kitchen", 39.00, "20 cm"],
+  ["K-122", "Cutting Mat", "Kitchen", 7.90, "Flexible"], ["K-131", "Silicone Pastry Brush", "Baking", 8.50, "Heat safe"],
+  ["K-133", "Stand Mixer Bowl", "Baking", 45.00, "5 l"], ["K-135", "Springform Tin", "Baking", 22.00, "24 cm"],
+  ["T-210", "Linen Tea Towel", "Textiles", 11.00, "Natural linen"], ["T-214", "Canvas Apron", "Textiles", 24.00, "One size"],
+  ["B-301", "Oak Serving Board", "Serving", 32.00, "40 cm"], ["B-305", "Slate Platter", "Serving", 27.00, "35 cm"],
+].map(([sku, name, category, price, text]) => ({sku, name, category, price, text}));
+const $ = (id) => document.getElementById(id);
+const wishlist = [];
+let selected = null;
+function render() {
+  const q = $("q").value.trim().toLowerCase(), cat = $("category").value;
+  let shown = products.filter((p) => (!cat || p.category === cat) &&
+    (!q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)));
+  shown.sort($("sort").value === "price" ? (a, b) => a.price - b.price : (a, b) => a.name.localeCompare(b.name));
+  $("products").replaceChildren(...shown.map((p) => {
+    const li = document.createElement("li"); li.dataset.sku = p.sku;
+    const b = Object.assign(document.createElement("button"), {type: "button",
+      textContent: `${p.name} (${p.category}) ${p.price.toFixed(2)}`});
+    b.onclick = () => show(p); li.append(b); return li;
+  }));
+}
+function show(p) {
+  selected = p; $("detail").hidden = false;
+  $("detail-name").textContent = p.name; $("detail-sku").textContent = p.sku;
+  $("detail-price").textContent = p.price.toFixed(2); $("detail-text").textContent = p.text;
+}
+$("add-wishlist").onclick = () => {
+  if (!selected || wishlist.includes(selected.sku)) return;
+  wishlist.push(selected.sku);
+  $("wishlist").textContent = wishlist.map((s) => products.find((p) => p.sku === s).name).join(", ");
+  benchSave("wishlist", {items: wishlist}).then(() => benchStatus(`Added ${selected.name}`));
+};
+for (const id of ["q", "category", "sort"]) $(id).oninput = render;
+render();
+</script>
+</body></html>

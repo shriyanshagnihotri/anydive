@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- A-9.5 calibration page. Targets come from calibration.json (CSS pixels, 1280x800 viewport,
+     top-left origin); each is a numbered square. Every click on the page is counted and logged
+     with its position; state key "calibration" gets {clicks, log:[{x, y, target}]}. -->
+<html lang="en"><head><meta charset="utf-8"><title>Fixture: calibration</title>
+<script src="bench.js"></script>
+<style>html, body { margin: 0; width: 1280px; height: 800px; overflow: hidden; background: #fff; font: 12px system-ui; }
+.target { position: absolute; box-sizing: border-box; background: #0a5; border: 1px solid #063; }
+.label { position: absolute; color: #333; } #status { position: absolute; left: 520px; top: 8px; font-size: 16px; }</style></head>
+<body>
+<p id="status" role="status">0 clicks recorded</p>
+<script>
+const log = [];
+fetch("calibration.json").then((r) => r.json()).then((layout) => {
+  for (const [i, t] of layout.targets.entries()) {
+    const d = document.createElement("div");
+    d.className = "target"; d.dataset.target = t.id; d.setAttribute("role", "button");
+    d.setAttribute("aria-label", `Target ${i + 1}`);
+    Object.assign(d.style, {left: `${t.x}px`, top: `${t.y}px`, width: `${t.w}px`, height: `${t.h}px`});
+    const l = Object.assign(document.createElement("span"), {className: "label", textContent: String(i + 1)});
+    Object.assign(l.style, {left: `${t.x + t.w + 4}px`, top: `${t.y}px`});
+    document.body.append(d, l);
+  }
+});
+document.addEventListener("click", (e) => {
+  log.push({x: e.pageX, y: e.pageY, target: e.target.dataset ? e.target.dataset.target || null : null});
+  benchSave("calibration", {clicks: log.length, log});
+  benchStatus(`${log.length} clicks recorded`);
+});
+</script>
+</body></html>

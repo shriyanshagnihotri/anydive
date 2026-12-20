@@ -189,7 +189,7 @@ def resolve_suite(name_or_path: str, bench_dir: Path = BENCH_DIR) -> Path:
 
 
 def expand(value: Any, values: Mapping[str, str]) -> Any:
-    """Replace ``{tmp}``, ``{base_url}`` and ``{run_id}`` in every string, recursively.
+    """Replace ``{tmp}``, ``{base_url}`` and ``{run_id}`` in every string and key, recursively.
 
     Only these names are replaced, so other braces (JSON, CSS) pass through untouched.
     """
@@ -200,7 +200,7 @@ def expand(value: Any, values: Mapping[str, str]) -> Any:
                 out = out.replace("{" + name + "}", values[name])
         return out
     if isinstance(value, Mapping):
-        return {k: expand(v, values) for k, v in value.items()}
+        return {expand(k, values): expand(v, values) for k, v in value.items()}
     if isinstance(value, list | tuple):
         return [expand(v, values) for v in value]
     return value

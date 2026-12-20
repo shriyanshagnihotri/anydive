@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- A-9 bench fixture: to-do list. Ids: new-todo, add, todos (li > input.done + span.text +
+     button.delete), save, status, cookie-banner, accept-cookies. Query: run, seed=garden|mixed,
+     banner=1. Save posts {todos:[{text,done}], count} to state key "todo". -->
+<html lang="en"><head><meta charset="utf-8"><title>Fixture: to-do list</title>
+<link rel="stylesheet" href="bench.css"><script src="bench.js"></script>
+<style>
+#todos { list-style: none; padding: 0; } #todos li { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
+#todos li .text { flex: 1; } #todos li.done .text { text-decoration: line-through; color: #666; }
+#cookie-banner { position: fixed; left: 0; right: 0; bottom: 0; height: 200px; background: #223; color: #fff; padding: 24px; }
+</style></head>
+<body><main>
+<h1>To-do list</h1>
+<label for="new-todo">New item</label>
+<input id="new-todo" type="text" autocomplete="off">
+<button id="add" type="button">Add</button>
+<ul id="todos" aria-label="To-do items"></ul>
+<button id="save" type="button">Save list</button>
+<p id="status" role="status"></p>
+</main>
+<div id="cookie-banner" role="dialog" aria-label="Cookies" hidden>
+  <p>This site uses cookies for nothing at all.</p>
+  <button id="accept-cookies" type="button">Accept</button>
+</div>
+<script>
+const seeds = {
+  garden: [["Buy stamps", false], ["Water the plants", false], ["Repot the fern", false]],
+  mixed: [["Email the landlord", false], ["Return library books", true], ["Fix the bike", false], ["Pay water bill", true]],
+};
+let items = (seeds[benchParams.get("seed")] || []).map(([text, done]) => ({text, done}));
+const list = document.getElementById("todos");
+function render() {
+  list.replaceChildren(...items.map((it, i) => {
+    const li = document.createElement("li");
+    li.className = it.done ? "done" : "";
+    const box = Object.assign(document.createElement("input"), {type: "checkbox", className: "done", checked: it.done});
+    box.setAttribute("aria-label", `Done: ${it.text}`);
+    box.onchange = () => { items[i].done = box.checked; render(); };
+    const span = Object.assign(document.createElement("span"), {className: "text", textContent: it.text});
+    span.ondblclick = () => { const t = prompt("Rename item", it.text); if (t) { items[i].text = t.trim(); render(); } };
+    const del = Object.assign(document.createElement("button"), {type: "button", className: "delete", textContent: "Delete"});
+    del.setAttribute("aria-label", `Delete ${it.text}`);
+    del.onclick = () => { items.splice(i, 1); render(); };
+    li.append(box, span, del);
+    return li;
+  }));
+}
+function add() {
+  const input = document.getElementById("new-todo");
+  const text = input.value.trim();
+  if (text) { items.push({text, done: false}); input.value = ""; render(); }
+}
+document.getElementById("add").onclick = add;
+document.getElementById("new-todo").onkeydown = (e) => { if (e.key === "Enter") add(); };
+document.getElementById("save").onclick = () =>
+  benchSave("todo", {todos: items, count: items.length}).then(() => benchStatus("List saved"));
+if (benchParams.get("banner") === "1") document.getElementById("cookie-banner").hidden = false;
+document.getElementById("accept-cookies").onclick = () => { document.getElementById("cookie-banner").hidden = true; };
+render();
+</script>
+</body></html>

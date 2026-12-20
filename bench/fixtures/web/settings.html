@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- A-9 bench fixture: settings. Ids: display-name, theme (light|dark|system), language
+     (en|de|fr), notifications (saves on toggle), save, status, session-expired, sign-in.
+     Query: run, notifications=1 (start on), expire=1 (first Save reports an expired session).
+     Saves {display_name, theme, language, notifications} to state key "settings". -->
+<html lang="en"><head><meta charset="utf-8"><title>Fixture: settings</title>
+<link rel="stylesheet" href="bench.css"><script src="bench.js"></script>
+<style>body.dark { background: #111; } body.dark main { background: #222; color: #eee; }</style></head>
+<body><main>
+<h1>Settings</h1>
+<label for="display-name">Display name</label>
+<input id="display-name" type="text" value="Guest">
+<label for="theme">Theme</label>
+<select id="theme"><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select>
+<label for="language">Language</label>
+<select id="language"><option value="en">English</option><option value="de">German</option><option value="fr">French</option></select>
+<label><input id="notifications" type="checkbox"> Email notifications</label>
+<button id="save" type="button">Save settings</button>
+<p id="status" role="status"></p>
+<div id="session-expired" role="alert" class="error" hidden>
+  Your session expired. Your changes are kept. <button id="sign-in" type="button">Sign in again</button>
+</div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+$("notifications").checked = benchParams.get("notifications") === "1";
+let expired = benchParams.get("expire") === "1";
+let signedIn = !expired;
+const current = () => ({display_name: $("display-name").value.trim(), theme: $("theme").value,
+  language: $("language").value, notifications: $("notifications").checked});
+function save() {
+  if (!signedIn) { $("session-expired").hidden = false; benchStatus(""); return; }
+  document.body.classList.toggle("dark", $("theme").value === "dark");
+  benchSave("settings", current()).then(() => benchStatus("Settings saved"));
+}
+$("save").onclick = save;
+$("notifications").onchange = save;
+$("sign-in").onclick = () => { signedIn = true; $("session-expired").hidden = true; benchStatus("Signed in"); };
+</script>
+</body></html>

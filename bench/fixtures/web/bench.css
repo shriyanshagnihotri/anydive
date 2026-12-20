@@ -1,0 +1,10 @@
+/* Shared style for the A-9 bench pages: plain, high contrast, fixed layout. */
+body { font: 16px/1.4 system-ui, sans-serif; margin: 0; background: #f4f6f8; color: #111; }
+main { width: 720px; margin: 40px auto; background: #fff; padding: 24px 32px; border-radius: 8px; }
+h1 { font-size: 24px; margin: 0 0 16px; }
+label { display: block; margin: 12px 0 4px; font-weight: 600; }
+input[type=text], select, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; }
+button { font: inherit; padding: 8px 16px; margin-top: 12px; cursor: pointer; }
+#status { min-height: 24px; margin-top: 16px; font-weight: 600; }
+.error { color: #a00; }
+[hidden] { display: none !important; }
