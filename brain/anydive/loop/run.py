@@ -11,19 +11,22 @@ from anydive.interfaces import (
     ConfiguredRouter,
     Gate,
     JsonLinesTraceSink,
+    Judge,
     Oracle,
     Provider,
     Router,
     TraceSink,
     VoiceFront,
 )
+from anydive.judge import is_decisions_model, make_judge
 from anydive.loop.agent import AgentLoop, Budgets, LoopTimings, RunOutcome
 from anydive.loop.client import ExecutorClient, ReconnectPolicy
 from anydive.planner.anthropic import AnthropicProvider
 from anydive.planner.select import make_planner
 from anydive.proto import CaptureOptions, ImageFormat, InstructionSource
 from anydive.providers import make_provider
-from anydive.verify import ReadbackOracle
+from anydive.providers.registry import load_registry
+from anydive.verify import JudgedOracle, ReadbackOracle
 
 __all__ = ["DEFAULT_PLANNER", "run_task"]
 
@@ -49,6 +52,7 @@ async def run_task(
     provider: Provider | None = None,
     gate: Gate | None = None,
     oracle: Oracle | None = None,
+    judge: Judge | None = None,
     router: Router | None = None,
     timings: LoopTimings | None = None,
     reconnect: ReconnectPolicy | None = None,
@@ -67,7 +71,9 @@ async def run_task(
     default to the W-1 implementations (allow all, configured models); Oracle defaults to A-8's
     :class:`~anydive.verify.ReadbackOracle` (ADR-0012). With ``voice``, each event of that
     front is a revision of this run; ``instruction_source`` is the C-1 source of
-    ``instruction`` (ADR-0014).
+    ``instruction`` (ADR-0014). With a ``judge`` (given, or built when the ``judge`` role names a
+    Decisions API model such as ``openrouter:typesafe/jev-1.16``), the default oracle asks it
+    about screen checks the readback leaves ``unknown`` (A-6.4).
     """
     cfg = config or load_config()
     planner_ref = ModelRef.parse(model or str(cfg.models.get("planner") or DEFAULT_PLANNER))
@@ -101,7 +107,7 @@ async def run_task(
         make_client,
         router=router or ConfiguredRouter(models),
         gate=gate,
-        oracle=oracle or ReadbackOracle(),
+        oracle=oracle or _default_oracle(cfg, judge),
         trace=sink,
         run_id=run_id,
         target=target,
@@ -119,3 +125,20 @@ async def run_task(
     finally:
         if file_sink is not None:
             file_sink.close()
+
+
+def _default_oracle(cfg: Config, judge: Judge | None) -> Oracle:
+    """ReadbackOracle, wrapped by a judge when one is given or configured as a Decisions model.
+
+    A chat-model judge (the Claude fallback of the ``judge`` role) is used only when passed in,
+    so runs without an explicit judge keep their cost and latency (A-6.4).
+    """
+    if judge is None:
+        ref = cfg.models.get("judge")
+        if (
+            ref is not None
+            and cfg.key_for(ref.provider)
+            and is_decisions_model(ref, load_registry(cfg.home))
+        ):
+            judge = make_judge(cfg, ref)
+    return JudgedOracle(ReadbackOracle(), judge) if judge is not None else ReadbackOracle()
