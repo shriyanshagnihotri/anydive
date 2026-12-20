@@ -1,0 +1,12 @@
+{
+  "name": "anydive-local",
+  "owner": {"name": "AnyDive contributors"},
+  "description": "The AnyDive plugin, installed from a local checkout.",
+  "plugins": [
+    {
+      "name": "anydive",
+      "source": "./",
+      "description": "Run AnyDive tasks from Claude Code through the AnyDive MCP server."
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "anydive": {
+      "command": "anydive",
+      "args": ["--env-file", "~/.anydive/env", "mcp", "serve", "--target", "browser"]
+    }
+  }
+}

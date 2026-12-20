@@ -1,0 +1,9 @@
+{
+  "name": "anydive",
+  "version": "0.0.1",
+  "description": "Operate a browser or macOS app from a plain instruction with AnyDive: run a task, observe the screen, act, check the result and read the trace.",
+  "author": {"name": "AnyDive contributors"},
+  "homepage": "https://github.com/shriyanshagnihotri/anydive",
+  "license": "Apache-2.0",
+  "keywords": ["computer-use", "browser", "macos", "automation", "mcp"]
+}
