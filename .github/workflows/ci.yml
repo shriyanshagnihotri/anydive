@@ -94,7 +94,9 @@ jobs:
       - name: No images outside assets/ and bench/fixtures/ (R-8)
         run: .github/scripts/check-images.sh
       - name: Secret scan (D-12)
-        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --redact --no-banner
+        # Scan only history reachable from the checked-out commit (main + this PR),
+        # not every remote branch: one bad branch must not fail every PR.
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --redact --no-banner --log-opts=HEAD
 
   docs:
     # A-11: relative links and anchors in README.md and docs/, checked offline.
