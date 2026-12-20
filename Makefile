@@ -16,9 +16,8 @@ setup: ## Install toolchains' dependencies (Go modules, Python venv via uv)
 gen: ## Regenerate Go, Python and Swift types from proto/ (A-1)
 	@if [ -x tools/codegen/gen.sh ]; then tools/codegen/gen.sh; else echo "gen: no generator yet (A-1.2)"; fi
 
-gen-check: gen ## Fail when generated code is out of date
-	@git diff --exit-code -- executor/internal/proto brain/anydive/proto shims/macos/Sources/Proto \
-		|| (echo "generated code is stale: run 'make gen' and commit" && exit 1)
+gen-check: ## Fail when any generated output (Go, Python, Swift, mock copy) is out of date
+	uv run --project brain python tools/codegen/gen.py --check
 
 lint: lint-go lint-py lint-swift check-images ## Lint and format-check all languages
 
