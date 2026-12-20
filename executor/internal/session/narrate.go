@@ -19,6 +19,26 @@ import (
 // already in display points. A full overlay queue drops the update: the
 // visualisation never delays a command.
 func (s *session) showAction(args any) {
+	if a := actionFor(args); a != nil {
+		s.draw(targets.OverlayUpdate{Action: a})
+	}
+}
+
+// Pill texts for a takeover and the resume after it (ADR-0013, UX 5).
+const (
+	pausedLabel   = "Paused, you're driving"
+	resumingLabel = "Resuming"
+)
+
+// showState puts a run state in the overlay's label pill. The brain's next
+// label replaces it.
+func (s *session) showState(text string) {
+	s.draw(targets.OverlayUpdate{Label: &text})
+}
+
+// draw queues u for the overlay in interactive sessions on targets that
+// draw, without waiting; a full queue drops it.
+func (s *session) draw(u targets.OverlayUpdate) {
 	if !s.srv.caps.Overlay {
 		return
 	}
@@ -28,12 +48,8 @@ func (s *session) showAction(args any) {
 	if !interactive {
 		return // headless runs draw nothing (DR-6)
 	}
-	a := actionFor(args)
-	if a == nil {
-		return
-	}
 	select {
-	case s.overlay <- targets.OverlayUpdate{Action: a}:
+	case s.overlay <- u:
 	default:
 	}
 }

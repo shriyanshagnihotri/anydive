@@ -113,3 +113,31 @@ func connectHeadless(h *harness) *brain {
 	b.waitFrame(5 * time.Second)
 	return b
 }
+
+func TestTakeoverShowsPausedThenResuming(t *testing.T) {
+	fs := fastScreen()
+	id := "c1"
+	// The delay keeps c1 running until the takeover reaches the session, so
+	// the takeover message precedes c1's result whatever the scheduling.
+	fs.Triggers = []proto.Trigger{{On: proto.TriggerOn{Command: &id},
+		Do: []proto.Action{{Op: proto.ActionOpTakeover}, {Op: proto.ActionOpDelay, Ms: i64(2000)}}}}
+	h := newHarness(t, fs, Config{}, nil)
+	b := h.connect(nil)
+	defer b.close()
+	b.command("c1", "b1", proto.CommandTypeClick, proto.ClickArgs{X: 10, Y: 10}, b.latestFrame())
+	b.next(proto.MessageTypeTakeover, 5*time.Second)
+	b.send(proto.MessageTypeResume, proto.ResumeBody{Revision: 2})
+	var labels []string
+	eventually(t, 5*time.Second, "paused and resuming labels", func() bool {
+		labels = labels[:0]
+		for _, u := range h.fake.Overlays() {
+			if u.Label != nil {
+				labels = append(labels, *u.Label)
+			}
+		}
+		return len(labels) >= 2
+	})
+	if labels[0] != pausedLabel || labels[1] != resumingLabel {
+		t.Fatalf("labels %q", labels)
+	}
+}

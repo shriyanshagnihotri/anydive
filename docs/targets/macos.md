@@ -144,6 +144,8 @@ are drawn on the captured display, which is the one holding the action window:
 - A cyan outline glows around the action window (the front app's focused window), with its name
   above it, for example `TextEdit — note.txt`. It follows the window as it moves or changes, from
   the first command until the run ends.
+- When you take the mouse or keyboard, the label pill at the top says `Paused, you're driving`,
+  and `Resuming` when the brain resumes.
 - The current step label from the brain sits at the top of the screen, and the brain's own
   strokes are drawn as before.
 

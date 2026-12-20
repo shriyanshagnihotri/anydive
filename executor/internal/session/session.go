@@ -516,6 +516,9 @@ func (s *session) raise(rev int64, resume bool, ref int64) {
 		s.protoError(proto.ProtocolErrorCodeBadRevision, fmt.Sprintf("revision %d is not above the current one", rev), ref)
 		return
 	}
+	if resume {
+		s.showState(resumingLabel)
+	}
 	s.kick()
 }
 
@@ -567,6 +570,7 @@ func (s *session) takeover(tk targets.Takeover) {
 	}
 	s.mu.Unlock()
 	s.srv.releaseAll("takeover")
+	s.showState(pausedLabel)
 	at := tk.At
 	if at.IsZero() {
 		at = time.Now()
