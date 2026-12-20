@@ -18,7 +18,8 @@ call with timing and token counts, every command and result, approvals, and veri
 ## Reading and exporting
 
 `anydive.trace` reads both forms: `show_run` summarises a run, `export_jsonl` writes it as JSON
-lines of C-7 events. Export is redacted by default: typed text is kept as its length only, URLs
+lines of C-7 events. Export is redacted by default: typed text is kept as its length only; the instruction
+text, and screen text a check looks for, are kept as their length and a short hash; URLs
 lose their query strings, and anything that looks like a key, token or password is replaced by
 `[redacted]`.
 

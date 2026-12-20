@@ -132,3 +132,36 @@ async def test_run_task_records_frames_only_when_asked(
     # images only: no audio or other files in the run directory
     names = {p.suffix for p in run_dir.rglob("*") if p.is_file()}
     assert names <= {".db", ".db-wal", ".db-shm", ".png", ".jpg", ".webp", ".img", ""}
+
+
+async def test_run_task_records_through_a_caller_supplied_store(
+    mock_bin: Path, tmp_path: Path
+) -> None:
+    from anydive.cli.progress import TeeSink
+
+    store = SqliteTraceSink.for_run(tmp_path / "runs", "own", record=True)
+    seen: list[TraceKind] = []
+    provider = ScriptedProvider(
+        turn(("t1", "key", {"text": "Return"})),
+        turn(("t2", "finish", {"outcome": "impossible", "reason": "done"})),
+    )
+    async with mock_executor(mock_bin, tmp_path) as url:
+        await asyncio.wait_for(
+            run_task(
+                "Press return",
+                load_config(env={"ANYDIVE_HOME": str(tmp_path)}),
+                executor_url=url,
+                provider=provider,
+                run_id="own",
+                trace=TeeSink([store], [lambda e: seen.append(e.kind)]),
+                recorder=store.recorder,
+                time_limit_s=30,
+                budgets=Budgets(max_steps=5),
+                timings=LoopTimings(settle_s=0.1),
+            ),
+            30,
+        )
+    await store.aclose()
+    assert TraceKind.COMMAND in seen
+    stored = [f.stored_path for f in load_trace("own", tmp_path).frames if f.stored_path]
+    assert stored and all((tmp_path / "runs" / "own" / p).is_file() for p in stored)

@@ -112,7 +112,7 @@ def _trace_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> N
     )
     t.add_argument("run")
     t.add_argument("--json", action="store_true")
-    t.add_argument("--no-redact", action="store_true", help="keep typed text")
+    t.add_argument("--no-redact", action="store_true", help="keep typed text and instruction text")
     t.set_defaults(func=cmd_trace)
     t = tsub.add_parser(
         "export",
@@ -122,7 +122,7 @@ def _trace_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> N
     )
     t.add_argument("run")
     t.add_argument("--html", action="store_true", help="one self-contained HTML report")
-    t.add_argument("--no-redact", action="store_true", help="keep typed text")
+    t.add_argument("--no-redact", action="store_true", help="keep typed text and instruction text")
     t.add_argument("-o", "--output", type=Path, help="file (default stdout)")
     t.set_defaults(func=cmd_trace)
 

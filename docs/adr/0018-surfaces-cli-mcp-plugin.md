@@ -38,3 +38,14 @@ rebuild them, and `loop/agent.py` must not change.
   echoed as extra approval rows (the loop's gate row is still written). An additive
   `run_task(listeners=...)` or a recorder hook for a caller's sink would remove this.
 - A terminal deny produces two rows: the surface's (`by=terminal`) and the loop's policy row.
+
+## Addendum 2026-12-20 (A-8): both consequences above are resolved
+- `run_task(recorder=...)` takes a frame recorder for a caller's own sink (a supplied
+  `SqliteTraceSink` with a recorder is used without it). The runner always opens the run's store,
+  with `record` when `--record` is given, tees it and passes `store.recorder`, so recorded runs
+  keep live steps and surface approval rows.
+- The runner wraps its sink in `anydive.trace.OneApprovalPerCommand`: the first approval row per
+  command is the decision. The surface writes its row (`by=terminal` or `timeout`) before its
+  gate returns, so the loop's later policy row for the same deny is dropped. The cleaner seam
+  fix, a deciding party on `GateDecision` with the loop writing the only row, belongs to the
+  A-7 gate and approver work and to `loop/agent.py`.

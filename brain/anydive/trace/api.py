@@ -21,7 +21,7 @@ from typing import Any, Final, TextIO
 from anydive.config import DEFAULT_HOME
 from anydive.proto import TraceEvent
 from anydive.trace.model import Trace, TraceError, read_jsonl, trace_from_events
-from anydive.trace.redact import redact_event, redact_text
+from anydive.trace.redact import fingerprint, redact_event, redact_text
 from anydive.trace.store import DB_NAME, read_events
 
 __all__ = [
@@ -287,7 +287,11 @@ def summarize(trace: Trace, path: str = "", *, redact: bool = True) -> RunSummar
         version=run.version if run else None,
         duration_ms=end / 1000 if end is not None else None,
         instructions=tuple(
-            {"revision": i.revision, "source": str(i.source), "text": clean(i.text)}
+            {
+                "revision": i.revision,
+                "source": str(i.source),
+                "text": fingerprint(i.text) if redact else i.text,
+            }
             for i in trace.instructions
         ),
         commands=len(trace.commands),

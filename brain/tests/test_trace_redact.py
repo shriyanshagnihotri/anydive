@@ -81,3 +81,45 @@ def test_numbers_and_ids_survive() -> None:
     }
     event = TraceEvent(run_id="r", kind=TraceKind.MODEL_CALL, row=row)
     assert redact_event(event).row == row
+
+
+def test_instruction_text_becomes_length_and_hash() -> None:
+    from anydive.trace.redact import fingerprint
+
+    row = {"revision": 1, "source": "voice", "text": "Email Ana Lima her invoice", "at_us": 3}
+    out = redact_event(TraceEvent(run_id="r", kind=TraceKind.INSTRUCTION, row=row)).row
+    assert out["text"] == fingerprint("Email Ana Lima her invoice")
+    assert out["text"].startswith("[redacted: 26 chars, sha256:")
+    assert "Ana" not in out["text"]
+    assert fingerprint("a") != fingerprint("b") and fingerprint("a") == fingerprint("a")
+
+
+def test_screen_text_that_echoes_input_is_fingerprinted_in_checks() -> None:
+    from anydive.trace.redact import fingerprint
+
+    def check(assertion: dict[str, object]) -> dict[str, object]:
+        row = {
+            "check_id": "k",
+            "assertion_json": json.dumps(assertion),
+            "kind": "x",
+            "started_us": 1,
+            "verdict": "pass",
+        }
+        out = redact_event(TraceEvent(run_id="r", kind=TraceKind.CHECK, row=row)).row
+        return dict(json.loads(str(out["assertion_json"])))
+
+    seen = check({"kind": "text_visible", "text": "Ana Lima"})
+    assert seen == {"kind": "text_visible", "text": fingerprint("Ana Lima")}
+    state = check(
+        {
+            "kind": "element_state",
+            "selector": "#name",
+            "state": {"value": "Ana Lima", "text": "Ana", "enabled": True},
+        }
+    )
+    assert state["selector"] == "#name"
+    assert state["state"] == {
+        "value": fingerprint("Ana Lima"),
+        "text": fingerprint("Ana"),
+        "enabled": True,
+    }

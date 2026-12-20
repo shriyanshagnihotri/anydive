@@ -50,7 +50,7 @@ def test_report_is_self_contained_and_redacted(home: Path, tmp_path: Path) -> No
     assert page.startswith("<!doctype html>")
     assert "default-src 'none'" in page
     assert not re.search(r"<script|src=|href=|@import|url\(", page)
-    assert "&lt;script&gt;alert(1)&lt;/script&gt; &amp; go" in page
+    assert "alert(1)" not in page  # instruction text is fingerprinted when redacted
     assert TYPED not in page and SECRET not in page and "abc123def456" not in page
     assert "text_length" in page
     for section in (
@@ -71,6 +71,8 @@ def test_report_is_self_contained_and_redacted(home: Path, tmp_path: Path) -> No
 def test_unredacted_report_on_request(home: Path) -> None:
     page = export_html(RUN, home, redact=False)
     assert TYPED in page
+    assert "&lt;script&gt;alert(1)&lt;/script&gt; &amp; go" in page  # escaped, never raw
+    assert "<script>" not in page
 
 
 def test_commands_belong_to_the_latest_planning_call() -> None:

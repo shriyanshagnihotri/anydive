@@ -27,13 +27,15 @@ from anydive.trace.api import (
 )
 from anydive.trace.metrics import RunMetrics, metrics_for, run_metrics
 from anydive.trace.model import Trace, TraceError, parse_jsonl, trace_from_events
-from anydive.trace.redact import redact_event, redact_text
+from anydive.trace.redact import fingerprint, redact_event, redact_text
 from anydive.trace.report import export_html, render_html
+from anydive.trace.sinks import OneApprovalPerCommand
 from anydive.trace.store import DB_NAME, SqliteTraceSink, read_events, run_dir
 
 __all__ = [
     "DB_NAME",
     "JSONL_NAME",
+    "OneApprovalPerCommand",
     "RoleUsage",
     "RunInfo",
     "RunMetrics",
@@ -46,6 +48,7 @@ __all__ = [
     "export_events",
     "export_html",
     "export_jsonl",
+    "fingerprint",
     "list_runs",
     "load_trace",
     "metrics_for",

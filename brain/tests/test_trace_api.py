@@ -91,6 +91,8 @@ def test_show_summarises_without_typed_text(home: Path) -> None:
         assert SECRET not in out
         assert "abc123def456" not in out
     assert "planner" in text and "0.0150 USD" in text
+    assert "Fill the order form" not in text  # instruction: length and hash only
+    assert "Fill the order form" in show_run(RUN, home, redact=False).to_text()
 
 
 def test_export_is_redacted_by_default(home: Path) -> None:
@@ -99,6 +101,7 @@ def test_export_is_redacted_by_default(home: Path) -> None:
     assert TYPED not in blob
     assert SECRET not in blob
     assert "abc123def456" not in blob
+    assert "Fill the order form" not in blob and "Order confirmed" not in blob
     events = [TraceEvent.model_validate_json(line) for line in lines]
     for e in events:
         e.decode_row()  # still valid C-7 rows

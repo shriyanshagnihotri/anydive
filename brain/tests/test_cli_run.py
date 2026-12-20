@@ -167,7 +167,7 @@ def test_run_command_output_and_exit_codes(
         assert main(["trace", "show", "nope"]) == codes.USAGE
 
 
-async def test_execute_record_lets_run_task_own_the_store(
+async def test_execute_record_keeps_live_rows_and_stores_frames(
     executor_bin: Path, fake_script: Path, tmp_path: Path
 ) -> None:
     cfg = load_config(env={"ANYDIVE_HOME": str(tmp_path)})
@@ -189,9 +189,47 @@ async def test_execute_record_lets_run_task_own_the_store(
             provider=ScriptedProvider(turn(TYPE), turn(DONE)),
         )
     assert outcome.outcome is RunOutcome.SUCCESS
-    assert seen == []  # no tee: run_task's own store (with the A-8.2 recorder) gets the rows
-    assert (tmp_path / "runs" / "r-rec" / "trace.db").is_file()
-    assert any(e.kind is TraceKind.COMMAND for e in export_events("r-rec", tmp_path))
+    assert TraceKind.COMMAND in seen  # live output still flows with --record (A-8 follow-up)
+    run_dir = tmp_path / "runs" / "r-rec"
+    assert (run_dir / "trace.db").is_file()
+    frames = [e.row for e in export_events("r-rec", tmp_path) if e.kind is TraceKind.FRAME]
+    stored = [f["stored_path"] for f in frames if f.get("stored_path")]
+    assert stored and all((run_dir / p).is_file() for p in stored)
+
+
+class No:
+    async def approve(self, request: ApprovalRequest) -> ApprovalAnswer:
+        return ApprovalAnswer(False, "terminal")
+
+
+async def test_a_terminal_deny_writes_exactly_one_approval_row(
+    executor_bin: Path, fake_script: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runner, "load_gate", lambda path, interactive: AskGate())
+    cfg = load_config(env={"ANYDIVE_HOME": str(tmp_path)})
+    printed: list[TraceEvent] = []
+    async with real_executor(
+        executor_bin, "--target", "fake", "--fake-script", str(fake_script)
+    ) as url:
+        await execute(
+            cfg,
+            RunRequest(
+                "Type the name",
+                target="browser",
+                executor_url=url,
+                run_id="r-deny",
+                budgets=Budgets(max_steps=5, max_minutes=1),
+            ),
+            listeners=[printed.append],
+            approver=No(),
+            provider=ScriptedProvider(turn(TYPE), turn(DONE)),
+        )
+    rows = [e.row for e in export_events("r-deny", tmp_path) if e.kind is TraceKind.APPROVAL]
+    assert len(rows) == 1
+    assert (rows[0]["decision"], rows[0]["by"]) == ("deny", "terminal")
+    assert len([e for e in printed if e.kind is TraceKind.APPROVAL]) == 1
+    exported = "\n".join(e.to_json() for e in export_events("r-deny", tmp_path))
+    assert "Type the name" not in exported and "Ana Lima" not in exported
 
 
 def test_run_command_unreachable_executor_exits_3(

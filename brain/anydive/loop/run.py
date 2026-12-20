@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from anydive.chain import ChainRunner, ModelLocator
 from anydive.config import Config, ModelRef, load_config
@@ -33,6 +34,9 @@ from anydive.providers import make_provider
 from anydive.providers.registry import load_registry
 from anydive.router import RuleRouter
 from anydive.trace.store import SqliteTraceSink
+
+if TYPE_CHECKING:  # the recorder imports anydive.loop
+    from anydive.trace.recorder import FrameRecorder
 from anydive.verify import JudgedOracle, ReadbackOracle
 
 __all__ = ["DEFAULT_PLANNER", "run_task"]
@@ -66,6 +70,7 @@ async def run_task(
     interactive: bool = True,
     voice: VoiceFront | None = None,
     instruction_source: InstructionSource = InstructionSource.API,
+    recorder: FrameRecorder | None = None,
 ) -> RunOutcome:
     """Run one task against an executor and return how it ended.
 
@@ -76,7 +81,11 @@ async def run_task(
     ``time_limit_s`` and ``max_steps`` override the matching ``budgets`` fields. The C-7 trace
     goes to ``trace``; else, given ``trace_path``, to a JSON-lines file there; else to A-8's
     SQLite store at ``$ANYDIVE_HOME/runs/<run_id>/trace.db``, which also keeps the frames the
-    executor sent when ``ANYDIVE_RECORD=1`` (A-8.2). Gate defaults to
+    executor sent when ``ANYDIVE_RECORD=1`` (A-8.2). A caller that supplies its own ``trace``
+    and wants frames recorded passes ``recorder`` (e.g. the ``recorder`` of a
+    :class:`~anydive.trace.SqliteTraceSink` opened with ``record=True``, which then fills
+    ``stored_path``); a supplied :class:`~anydive.trace.SqliteTraceSink` with a recorder is used
+    without it. Gate defaults to
     the W-1 implementation (allow all), Router to A-6's :class:`~anydive.router.RuleRouter`;
     Oracle defaults to A-8's :class:`~anydive.verify.ReadbackOracle` (ADR-0012). With ``voice``,
     each event of that front is a revision of this run; ``instruction_source`` is the C-1
@@ -106,10 +115,11 @@ async def run_task(
 
     def make_client() -> ExecutorClient:
         client = ExecutorClient(url, capture, token=cfg.executor_token, interactive=interactive)
-        if store is not None and store.recorder is not None:  # ANYDIVE_RECORD=1 (A-8.2)
+        frames_to = recorder or (store.recorder if store is not None else None)
+        if frames_to is not None:  # ANYDIVE_RECORD=1 (A-8.2)
             from anydive.trace.recorder import RecordingFrameCache
 
-            client.frames = RecordingFrameCache(store.recorder)
+            client.frames = RecordingFrameCache(frames_to)
         return client
 
     sink = trace
@@ -156,6 +166,8 @@ async def run_task(
     if sink is None:  # real runs: the SQLite store under $ANYDIVE_HOME (A-8.1, C-7)
         run_id = run_id or uuid.uuid4().hex[:12]
         store = sink = SqliteTraceSink.for_run(cfg.runs_dir, run_id, record=cfg.record)
+    elif recorder is None and isinstance(sink, SqliteTraceSink):
+        recorder = sink.recorder
     loop = AgentLoop(
         planner,
         make_client,

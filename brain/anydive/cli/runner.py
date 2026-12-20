@@ -25,6 +25,7 @@ from anydive.config import Config
 from anydive.interfaces import Assertion, Gate, Judge, Provider, TraceSink, VoiceFront
 from anydive.loop import Budgets, RunOutcome, run_task
 from anydive.proto import TraceEvent, TraceKind
+from anydive.trace import OneApprovalPerCommand
 
 __all__ = ["RunRequest", "execute", "new_run_id"]
 
@@ -68,19 +69,15 @@ async def execute(
     """
     run_id = req.run_id or new_run_id()
     gate: Gate = load_gate(req.policy or cfg.policy_path, interactive=req.interactive)
-    store = None
-    tee: TraceSink | None = None
     if req.record:
-        # run_task installs A-8.2's frame recorder only on the store it creates itself, so a
-        # recorded run gets no tee: no live rows, and surface approvals are not echoed as rows
-        # (the loop's own gate row still is). See docs/status/a10.md.
         cfg = dataclasses.replace(cfg, record=True)
-    else:
-        store = open_run_sink(cfg, run_id)
-        tee = TeeSink([store], listeners)
+    # One store per run; with --record it owns the frame recorder (A-8.2), handed to run_task
+    # so frames are kept while live rows still reach the listeners. One approval row per
+    # command: the surface's (by terminal or timeout) wins over the loop's echo of its deny.
+    store = open_run_sink(cfg, run_id)
+    tee: TraceSink = OneApprovalPerCommand(TeeSink([store], listeners))
     if approver is not None and req.interactive:
-        record = _recorder(tee, run_id, time.monotonic_ns()) if tee is not None else None
-        gate = ApprovingGate(gate, approver, record=record)
+        gate = ApprovingGate(gate, approver, record=_recorder(tee, run_id, time.monotonic_ns()))
     try:
         return await run_task(
             req.instruction,
@@ -98,10 +95,10 @@ async def execute(
             judge=judge,
             interactive=req.interactive,
             voice=voice,
+            recorder=store.recorder,
         )
     finally:
-        if store is not None:
-            await store.aclose()
+        await store.aclose()
 
 
 def _recorder(tee: TraceSink, run_id: str, t0_ns: int) -> ApprovalRecorder:
