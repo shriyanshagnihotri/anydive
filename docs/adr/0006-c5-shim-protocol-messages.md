@@ -53,8 +53,11 @@ D-7). The helper adds the display's global origin. Numbers are JSON numbers; fra
   (top-down BGRA, 8 bits per channel, no padding). Frames arrive only when the screen content
   changed, never faster than `max_fps`. The helper's own process (overlay windows) is always
   excluded. `exclude_apps` match an app's name or bundle id exactly; `exclude_windows` match a
-  window title exactly. The filter is refreshed on every app launch and once a second, so newly
-  opened excluded windows drop out within a second (newly launched excluded apps immediately).
+  window title exactly. Without window exclusions the filter excludes the matching apps (an app
+  launched later is added on its launch notification). With window exclusions it becomes an
+  include-list of every other app minus the matching windows, so a newly launched app stays
+  invisible until the next refresh; it is refreshed every 500 ms and on every app launch, so a
+  newly opened window with an excluded title drops out within 500 ms.
 - `input.do` takes one C-2 command whose `args` follow C-2 with every coordinate and distance
   in points. It blocks until the input was posted. Types: `move`, `click`, `drag`, `scroll`,
   `press`, `hold`, `release`, `text`, `launch`. `wait`, `stop` and `inspect` are handled by Go.
@@ -90,7 +93,7 @@ D-7). The helper adds the display's global origin. Numbers are JSON numbers; fra
 
 | Method | Params |
 | --- | --- |
-| `frame` | `{display, captured_at_ns, width, height, format, data}` (`data` base64; `captured_at_ns` on the `mach_continuous_time` clock, for ordering only) |
+| `frame` | `{display, captured_at_ns, width, height, format, data}` (`data` base64; `captured_at_ns` on the helper's monotonic uptime clock, for ordering only) |
 | `takeover` | `{kind: "mouse" \| "keyboard"}` |
 | `stop_key` | `{}` |
 | `approval` | `{command_id, decision: "allow" \| "deny", by: "overlay" \| "timeout"}` |
