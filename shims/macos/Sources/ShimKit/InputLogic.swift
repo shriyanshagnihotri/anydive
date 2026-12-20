@@ -163,3 +163,42 @@ public struct TakeoverThrottle: Sendable {
     return true
   }
 }
+
+/// Tells a deliberate mouse move from sensor drift (A-3.4). Clicks, scrolls and keys are human
+/// input at once; a plain move counts only once the pointer has travelled `thresholdPoints`
+/// within `windowNs`. A hand moving the mouse crosses this within a few milliseconds; a resting
+/// or jittery sensor moving fractions of a point per event never does.
+public struct MouseMotionFilter: Sendable {
+  public let thresholdPoints: Double
+  public let windowNs: UInt64
+  private var windowStartNs: UInt64?
+  private var travelled = 0.0
+  private var last: (x: Double, y: Double)?
+
+  /// Creates a filter; defaults are 6 points within 250 ms.
+  public init(thresholdPoints: Double = 6, windowNs: UInt64 = 250_000_000) {
+    self.thresholdPoints = thresholdPoints
+    self.windowNs = windowNs
+  }
+
+  /// Records a mouse-moved event at a location in points; true when it completes a deliberate move.
+  public mutating func moved(x: Double, y: Double, atNs now: UInt64) -> Bool {
+    defer { last = (x, y) }
+    guard let last else {
+      windowStartNs = now
+      return false
+    }
+    if let start = windowStartNs, now >= start, now - start <= windowNs {
+      travelled += abs(x - last.x) + abs(y - last.y)
+    } else {
+      windowStartNs = now
+      travelled = abs(x - last.x) + abs(y - last.y)
+    }
+    if travelled >= thresholdPoints {
+      windowStartNs = nil
+      travelled = 0
+      return true
+    }
+    return false
+  }
+}

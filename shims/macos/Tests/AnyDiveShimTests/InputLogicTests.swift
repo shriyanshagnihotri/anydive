@@ -79,3 +79,34 @@ import Testing
     #expect(results == [true, false, false, true, false, true])
   }
 }
+
+@Suite struct MouseMotionFilterTests {
+  @Test func driftNeverCountsAsHuman() {
+    var f = MouseMotionFilter()
+    var x = 0.0
+    var t: UInt64 = 0
+    var reported = false
+    for _ in 0..<200 {  // 0.26 pt every ~100 ms: what a resting sensor produced on a real Mac
+      x += 0.26
+      t += 100_000_000
+      reported = f.moved(x: x, y: 0, atNs: t) || reported
+    }
+    #expect(!reported)
+  }
+
+  @Test func deliberateMoveCountsWithinAFewEvents() {
+    var f = MouseMotionFilter()
+    let results = [(100.0, 100.0, 0), (103, 101, 8), (107, 102, 16)].map {
+      f.moved(x: $0.0, y: $0.1, atNs: UInt64($0.2) * 1_000_000)
+    }
+    #expect(results == [false, false, true])
+  }
+
+  @Test func travelOutsideTheWindowDoesNotAccumulate() {
+    var f = MouseMotionFilter()
+    let results = [(0.0, 0), (4, 10), (8, 400)].map {
+      f.moved(x: $0.0, y: 0, atNs: UInt64($0.1) * 1_000_000)
+    }
+    #expect(results == [false, false, false])
+  }
+}

@@ -10,6 +10,7 @@ final class EventTap: @unchecked Sendable {
   private var tap: CFMachPort?
   private let lock = NSLock()
   private var stopKey = StopKeyDetector()
+  private var motion = MouseMotionFilter()
   private var suspended = false
   /// Called for human mouse or keyboard input (not while suspended).
   var onHuman: ((TakeoverKindName) -> Void)?
@@ -76,7 +77,13 @@ final class EventTap: @unchecked Sendable {
     }
     lock.lock()
     let quiet = suspended
+    // Plain moves are ignored until they add up to a deliberate move (sensor drift, R-3).
+    let drift =
+      type == .mouseMoved
+      && !motion.moved(
+        x: event.location.x, y: event.location.y, atNs: DispatchTime.now().uptimeNanoseconds)
     lock.unlock()
+    if drift { return }
     if !quiet { onHuman?(keyboard ? .keyboard : .mouse) }
   }
 }
