@@ -1,0 +1,2 @@
+# A-1 mock brain: brain's ruff settings.
+extend = "../../brain/pyproject.toml"

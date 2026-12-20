@@ -1,0 +1,16 @@
+name: smoke
+description: A short session any executor can run; replay with python -m mockbrain.
+covers: [c1-hello]
+steps:
+  - command: {id: c1, type: click, args: {x: 10, y: 10}}
+  - command: {id: c2, type: hold, args: {key: shift}}
+  - command: {id: c3, type: inspect, args: {kind: text}}
+  - command: {id: c4, type: release, args: {key: shift}}
+  - results:
+      - {id: c1, status: succeeded}
+      - {id: c2, status: succeeded, held_modifiers: [shift]}
+      - {id: c3, status: succeeded}
+      - {id: c4, status: succeeded, held_modifiers: []}
+  - stop: {reason: done}
+  - expect: {type: stop, body: {reason: ack}}
+  - expect_closed: true
