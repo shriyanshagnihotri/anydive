@@ -20,10 +20,13 @@ import threading
 from collections.abc import Iterator, Mapping
 from contextlib import closing
 from pathlib import Path
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from anydive.proto import TraceEvent, TraceKind
 from anydive.trace.schema import COLUMNS, DDL, SCHEMA_VERSION, TABLES
+
+if TYPE_CHECKING:  # the recorder imports the loop, which imports this module
+    from anydive.trace.recorder import FrameRecorder
 
 __all__ = [
     "DB_NAME",
@@ -123,9 +126,13 @@ class SqliteTraceSink:
     everything queued so far is committed (for readers in the same process and for tests).
     """
 
-    def __init__(self, path: Path, *, max_queue: int = MAX_QUEUE) -> None:
+    def __init__(
+        self, path: Path, *, max_queue: int = MAX_QUEUE, recorder: FrameRecorder | None = None
+    ) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
+        #: Stores frame images when recording is on (A-8.2); frame rows get its ``stored_path``.
+        self.recorder = recorder
         self.dropped = 0
         self.failed = 0
         self._max = max_queue
@@ -137,9 +144,23 @@ class SqliteTraceSink:
         self._thread.start()
 
     @classmethod
-    def for_run(cls, runs_dir: Path, run_id: str) -> SqliteTraceSink:
-        """The store of one run: ``<runs_dir>/<run_id>/trace.db``."""
-        return cls(run_dir(runs_dir, run_id) / DB_NAME)
+    def for_run(
+        cls,
+        runs_dir: Path,
+        run_id: str,
+        *,
+        record: bool = False,
+        max_frame_bytes: int | None = None,
+    ) -> SqliteTraceSink:
+        """The store of one run: ``<runs_dir>/<run_id>/trace.db``, with a frame recorder for
+        ``<runs_dir>/<run_id>/frames/`` when ``record`` (``ANYDIVE_RECORD=1``)."""
+        directory = run_dir(runs_dir, run_id)
+        recorder = None
+        if record:
+            from anydive.trace.recorder import DEFAULT_MAX_BYTES, FrameRecorder
+
+            recorder = FrameRecorder(directory, max_bytes=max_frame_bytes or DEFAULT_MAX_BYTES)
+        return cls(directory / DB_NAME, recorder=recorder)
 
     # --- TraceSink ----------------------------------------------------------------------------
 
@@ -154,6 +175,12 @@ class SqliteTraceSink:
         if self._queue.qsize() >= self._max:
             self.dropped += 1
             return
+        if self.recorder is not None and event.kind is TraceKind.FRAME:
+            stored = self.recorder.path_for(str(event.row.get("frame_id")))
+            if stored is not None and not event.row.get("stored_path"):
+                event = TraceEvent(
+                    run_id=event.run_id, kind=event.kind, row=event.row | {"stored_path": stored}
+                )
         self._queue.put(event)
 
     # --- lifecycle ----------------------------------------------------------------------------
@@ -171,6 +198,8 @@ class SqliteTraceSink:
         if self._closed:
             return
         self._closed = True
+        if self.recorder is not None:
+            self.recorder.close(timeout)
         self._queue.put(None)
         self._thread.join(timeout)
         if self._thread.is_alive():

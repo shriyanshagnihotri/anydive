@@ -75,7 +75,8 @@ async def run_task(
     function-tool planner.
     ``time_limit_s`` and ``max_steps`` override the matching ``budgets`` fields. The C-7 trace
     goes to ``trace``; else, given ``trace_path``, to a JSON-lines file there; else to A-8's
-    SQLite store at ``$ANYDIVE_HOME/runs/<run_id>/trace.db``. Gate defaults to
+    SQLite store at ``$ANYDIVE_HOME/runs/<run_id>/trace.db``, which also keeps the frames the
+    executor sent when ``ANYDIVE_RECORD=1`` (A-8.2). Gate defaults to
     the W-1 implementation (allow all), Router to A-6's :class:`~anydive.router.RuleRouter`;
     Oracle defaults to A-8's :class:`~anydive.verify.ReadbackOracle` (ADR-0012). With ``voice``,
     each event of that front is a revision of this run; ``instruction_source`` is the C-1
@@ -101,8 +102,15 @@ async def run_task(
         max_fps=cfg.capture.max_fps, max_width=cfg.capture.max_width, format=ImageFormat.PNG
     )
 
+    store: SqliteTraceSink | None = None
+
     def make_client() -> ExecutorClient:
-        return ExecutorClient(url, capture, token=cfg.executor_token, interactive=interactive)
+        client = ExecutorClient(url, capture, token=cfg.executor_token, interactive=interactive)
+        if store is not None and store.recorder is not None:  # ANYDIVE_RECORD=1 (A-8.2)
+            from anydive.trace.recorder import RecordingFrameCache
+
+            client.frames = RecordingFrameCache(store.recorder)
+        return client
 
     sink = trace
     file_sink = None
@@ -145,10 +153,9 @@ async def run_task(
     ):
         planner = make_routed_planner(planner, easy_ref, cfg, target=target, registry=registry)
         routed = True
-    store: SqliteTraceSink | None = None
     if sink is None:  # real runs: the SQLite store under $ANYDIVE_HOME (A-8.1, C-7)
         run_id = run_id or uuid.uuid4().hex[:12]
-        store = sink = SqliteTraceSink.for_run(cfg.runs_dir, run_id)
+        store = sink = SqliteTraceSink.for_run(cfg.runs_dir, run_id, record=cfg.record)
     loop = AgentLoop(
         planner,
         make_client,
