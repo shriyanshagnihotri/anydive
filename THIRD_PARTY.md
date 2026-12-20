@@ -13,3 +13,6 @@ Every direct dependency is listed here with its licence. Update this file in the
 | anthropic's dependencies: httpx2, httpcore2 (BSD-3-Clause); anyio, jiter, docstring-parser, truststore, h11 (MIT); sniffio (MIT OR Apache-2.0); idna (BSD-3-Clause); opentelemetry-api (Apache-2.0) | `brain` runtime, via anthropic (A-5) | as listed | Python, transitive |
 | types-jsonschema | `brain` dev group: type stubs for mypy (A-1) | Apache-2.0 | Python, typing only |
 | github.com/gorilla/websocket | `mocks/executor` (A-1 mock executor) | BSD-2-Clause | Go |
+| github.com/chromedp/chromedp | `executor/targets/browser` (A-4): DevTools client | MIT | Go |
+| github.com/chromedp/cdproto | `executor/targets/browser` (A-4): generated DevTools protocol types | MIT | Go |
+| github.com/go-json-experiment/json | `executor` via cdproto (A-4) | BSD-3-Clause | Go, transitive |

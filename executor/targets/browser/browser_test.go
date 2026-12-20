@@ -1,0 +1,439 @@
+package browser
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"image/png"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+	"github.com/shriyanshagnihotri/anydive/executor/targets"
+)
+
+// Integration tests drive a real headless Chromium against the local fixtures
+// in bench/fixtures/web. They run only with ANYDIVE_BROWSER_TESTS=1 (the
+// browser CI job sets it), optionally with ANYDIVE_BROWSER_TESTS_CHROME as
+// the browser binary. Nothing here touches the network beyond loopback.
+
+// extra pages for behaviours the fixtures do not cover.
+var testPages = map[string]string{
+	"/dialog.html": `<!doctype html><title>dialog</title>
+<button id="ask" style="width:200px;height:60px" onclick="document.body.dataset.answer = String(confirm('Proceed?'))">Ask</button>
+<button id="tell" style="width:200px;height:60px" onclick="alert('Hello'); document.body.dataset.told = 'yes'">Tell</button>`,
+	"/popup.html": `<!doctype html><title>popup</title>
+<a id="open" href="/fixtures/table.html" target="_blank" style="display:block;width:200px;height:60px">Open table</a>
+<a id="dl" href="/file.txt" download="file.txt" style="display:block;width:200px;height:60px">Download</a>`,
+	"/keys.html": `<!doctype html><title>keys</title>
+<input id="k" style="width:300px" autofocus>
+<script>document.getElementById('k').addEventListener('keydown', e => { document.title = 'down:' + e.key + ':' + e.shiftKey; });</script>`,
+}
+
+func startTarget(t *testing.T) (*Target, string) {
+	t.Helper()
+	if os.Getenv("ANYDIVE_BROWSER_TESTS") != "1" {
+		t.Skip("set ANYDIVE_BROWSER_TESTS=1 to run browser integration tests")
+	}
+	mux := http.NewServeMux()
+	fixtures, err := filepath.Abs("../../../bench/fixtures/web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux.Handle("/fixtures/", http.StripPrefix("/fixtures/", http.FileServer(http.Dir(fixtures))))
+	for p, body := range testPages {
+		body := body
+		mux.HandleFunc(p, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte(body))
+		})
+	}
+	mux.HandleFunc("/file.txt", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte("synthetic download"))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	opts := map[string]string{}
+	if c := os.Getenv("ANYDIVE_BROWSER_TESTS_CHROME"); c != "" {
+		opts[OptChrome] = c
+	}
+	if runtime.GOOS == "linux" {
+		opts[OptNoSandbox] = "true"
+	}
+	f, ok := targets.Lookup(Name)
+	if !ok {
+		t.Fatal("browser target not registered")
+	}
+	tg, err := f(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("start browser: %v", err)
+	}
+	t.Cleanup(func() { _ = tg.Close() })
+	return tg.(*Target), srv.URL
+}
+
+func do(t *testing.T, tg *Target, typ proto.CommandType, args any) targets.Outcome {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, err := tg.Do(ctx, targets.Command{ID: string(typ), Type: typ, Display: DisplayID, Args: args})
+	if err != nil {
+		t.Fatalf("%s %+v: %v", typ, args, err)
+	}
+	return out
+}
+
+func inspect(t *testing.T, tg *Target, kind proto.InspectKind, q *proto.InspectQuery) targets.Readback {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	rb, err := tg.Inspect(ctx, targets.InspectRequest{ID: "i", Kind: kind, Display: DisplayID, Query: q})
+	if err != nil {
+		t.Fatalf("inspect %s: %v", kind, err)
+	}
+	return rb
+}
+
+func sel(s string) *proto.InspectQuery { return &proto.InspectQuery{Selector: &s} }
+
+// node returns the first dom node matching the CSS selector.
+func node(t *testing.T, tg *Target, selector string) proto.UINode {
+	t.Helper()
+	rb := inspect(t, tg, proto.InspectKindDom, sel(selector))
+	nodes := rb.Payload.(*proto.TreePayload).Nodes
+	if len(nodes) == 0 {
+		t.Fatalf("no node for %s", selector)
+	}
+	return nodes[0]
+}
+
+// eventually polls f until it is true or the time is up.
+func eventually(t *testing.T, what string, f func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(8 * time.Second)
+	for time.Now().Before(deadline) {
+		if f() {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s", what)
+}
+
+func clickNode(t *testing.T, tg *Target, selector string) {
+	t.Helper()
+	n := node(t, tg, selector)
+	if n.Bounds == nil {
+		t.Fatalf("%s has no bounds", selector)
+	}
+	b := n.Bounds
+	do(t, tg, proto.CommandTypeClick, &proto.ClickArgs{X: b.X + b.Width/2, Y: b.Y + b.Height/2})
+}
+
+func launch(t *testing.T, tg *Target, url string) {
+	t.Helper()
+	do(t, tg, proto.CommandTypeLaunch, &proto.LaunchArgs{URL: &url})
+	eventually(t, "page "+url, func() bool {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		rb, err := tg.Inspect(ctx, targets.InspectRequest{Kind: proto.InspectKindDom})
+		return err == nil && len(rb.Payload.(*proto.TreePayload).Nodes) > 0
+	})
+}
+
+func payloadJSON(t *testing.T, rb targets.Readback) string {
+	t.Helper()
+	b, err := json.Marshal(rb.Payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestDescribeAndCapture(t *testing.T) {
+	tg, base := startTarget(t)
+	caps, err := tg.Describe(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if caps.Target != "browser" || len(caps.Displays) != 1 || caps.Displays[0].Width != 1280 || caps.Displays[0].Scale != 1 || len(caps.Commands) != 12 || len(caps.InspectKinds) != 4 {
+		t.Fatalf("caps: %+v", caps)
+	}
+	launch(t, tg, base+"/fixtures/table.html")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	frames, err := tg.StartCapture(ctx, targets.CaptureOptions{MaxFPS: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	n := 0
+	for f := range frames {
+		if f.Display != DisplayID || f.Image.Bounds().Dx() != 1280 || f.Image.Bounds().Dy() != 800 {
+			t.Fatalf("frame %v %v", f.Display, f.Image.Bounds())
+		}
+		if n++; n == 5 {
+			cancel()
+		}
+	}
+	if n < 5 {
+		t.Fatalf("got %d frames", n)
+	}
+	// Frames keep coming on a static page and respect max_fps.
+	if el := time.Since(start); el < 350*time.Millisecond {
+		t.Fatalf("5 frames at 10 fps took only %v", el)
+	}
+}
+
+// TestFormFill is the A-4 acceptance run: fill and submit the form fixture
+// with input commands only, then read the confirmation through dom readback.
+func TestFormFill(t *testing.T) {
+	tg, base := startTarget(t)
+	launch(t, tg, base+"/fixtures/form.html")
+
+	clickNode(t, tg, "#name")
+	do(t, tg, proto.CommandTypeText, &proto.TextArgs{Text: "Ada Lovelace"})
+	clickNode(t, tg, "#email")
+	do(t, tg, proto.CommandTypeText, &proto.TextArgs{Text: "ada@example.test"})
+	clickNode(t, tg, "#password")
+	do(t, tg, proto.CommandTypeText, &proto.TextArgs{Text: "hunter2-secret"})
+	// Tab to the select and pick "Pro" by type-ahead.
+	do(t, tg, proto.CommandTypePress, &proto.PressArgs{Keys: []string{"Tab"}})
+	do(t, tg, proto.CommandTypeText, &proto.TextArgs{Text: "p"})
+	clickNode(t, tg, "#quantity")
+	do(t, tg, proto.CommandTypePress, &proto.PressArgs{Keys: []string{"End"}})
+	do(t, tg, proto.CommandTypePress, &proto.PressArgs{Keys: []string{"Backspace"}})
+	do(t, tg, proto.CommandTypeText, &proto.TextArgs{Text: "3"})
+	clickNode(t, tg, "#contact-phone")
+	clickNode(t, tg, "#notes")
+	do(t, tg, proto.CommandTypeText, &proto.TextArgs{Text: "Line one\nLine two"})
+	clickNode(t, tg, "#newsletter")
+	clickNode(t, tg, "#terms")
+
+	// Before submitting: values read back, the password never.
+	rb := inspect(t, tg, proto.InspectKindDom, sel("#order-form"))
+	js := payloadJSON(t, rb)
+	if strings.Contains(js, "hunter2") {
+		t.Fatalf("password value leaked in dom readback: %s", js)
+	}
+	pw := node(t, tg, "#password")
+	if pw.Value != nil || !contains(pw.States, "secure") {
+		t.Fatalf("password node: %+v", pw)
+	}
+	if v := node(t, tg, "#plan").Value; v == nil || *v != "Pro" {
+		t.Fatalf("plan value %v", v)
+	}
+	ax := payloadJSON(t, inspect(t, tg, proto.InspectKindAccessibility, nil))
+	if strings.Contains(ax, "hunter2") || !strings.Contains(ax, "secure") {
+		t.Fatalf("accessibility readback must mark the password secure and not read it")
+	}
+
+	clickNode(t, tg, "#submit")
+	eventually(t, "confirmation", func() bool {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		rb, err := tg.Inspect(ctx, targets.InspectRequest{Kind: proto.InspectKindDom, Query: sel("#confirmation")})
+		return err == nil && len(rb.Payload.(*proto.TreePayload).Nodes) == 1
+	})
+	conf := node(t, tg, "#confirmation")
+	if conf.Role != "status" || conf.Name == nil || *conf.Name != "Order confirmed" {
+		t.Fatalf("confirmation node %+v", conf)
+	}
+	want := map[string]string{
+		"#summary-name": "Ada Lovelace", "#summary-email": "ada@example.test", "#summary-plan": "Pro",
+		"#summary-quantity": "3", "#summary-contact": "phone", "#summary-newsletter": "yes",
+		"#summary-notes": "Line one Line two",
+	}
+	for s, v := range want {
+		n := node(t, tg, s)
+		if n.Name == nil || *n.Name != v {
+			t.Errorf("%s = %v, want %q", s, n.Name, v)
+		}
+	}
+	id := node(t, tg, "#confirmation-id")
+	if id.Name == nil || !strings.HasPrefix(*id.Name, "ORD-") {
+		t.Errorf("confirmation id %+v", id)
+	}
+	text := inspect(t, tg, proto.InspectKindText, nil).Payload.(*proto.TextPayload).Text
+	if !strings.Contains(text, "Order confirmed") || strings.Contains(text, "hunter2") {
+		t.Errorf("text readback: %q", text)
+	}
+	ax = payloadJSON(t, inspect(t, tg, proto.InspectKindAccessibility, &proto.InspectQuery{Name: ptr("order confirmed")}))
+	if !strings.Contains(ax, `"bounds"`) {
+		t.Errorf("accessibility query: %s", ax)
+	}
+}
+
+func TestTableAndDelayed(t *testing.T) {
+	tg, base := startTarget(t)
+	launch(t, tg, base+"/fixtures/table.html")
+	clickNode(t, tg, "#next")
+	clickNode(t, tg, "#next")
+	if n := node(t, tg, "#page-indicator"); n.Name == nil || *n.Name != "Page 3 of 3" {
+		t.Fatalf("indicator %+v", n)
+	}
+	if !contains(node(t, tg, "#next").States, "disabled") {
+		t.Fatal("next should be disabled on the last page")
+	}
+	rows := inspect(t, tg, proto.InspectKindDom, sel("tr[data-id]")).Payload.(*proto.TreePayload).Nodes
+	if len(rows) != 5 {
+		t.Fatalf("page 3 rows %d", len(rows))
+	}
+	// max_nodes truncates.
+	ctx := context.Background()
+	rb, err := tg.Inspect(ctx, targets.InspectRequest{Kind: proto.InspectKindDom, MaxNodes: 3})
+	if err != nil || !rb.Truncated || len(payloadJSON(t, rb)) == 0 {
+		t.Fatalf("truncation: %v %v", rb.Truncated, err)
+	}
+
+	launch(t, tg, base+"/fixtures/delayed.html?delay=300&banner=0")
+	clickNode(t, tg, "#load")
+	eventually(t, "results", func() bool {
+		rb, err := tg.Inspect(ctx, targets.InspectRequest{Kind: proto.InspectKindDom, Query: sel("#status")})
+		nodes := rb.Payload.(*proto.TreePayload).Nodes
+		return err == nil && len(nodes) == 1 && nodes[0].Name != nil && *nodes[0].Name == "Loaded 3 results"
+	})
+	text := inspect(t, tg, proto.InspectKindText, &proto.InspectQuery{Text: ptr("dive")}).Payload.(*proto.TextPayload).Text
+	if !strings.Contains(text, "Bravo wreck dive") || strings.Contains(text, "Search results") {
+		t.Fatalf("filtered text %q", text)
+	}
+}
+
+func TestScrollStillKeys(t *testing.T) {
+	tg, base := startTarget(t)
+	launch(t, tg, base+"/keys.html")
+	clickNode(t, tg, "#k")
+	out := do(t, tg, proto.CommandTypeHold, &proto.HoldArgs{Key: "shift"})
+	if len(out.HeldKeys) != 1 || out.HeldKeys[0] != "shift" {
+		t.Fatalf("held %v", out.HeldKeys)
+	}
+	do(t, tg, proto.CommandTypePress, &proto.PressArgs{Keys: []string{"a"}})
+	do(t, tg, proto.CommandTypeRelease, &proto.ReleaseArgs{Key: "shift"})
+	out = do(t, tg, proto.CommandTypeRelease, &proto.ReleaseArgs{Key: "shift"}) // not held: fine
+	if len(out.HeldKeys) != 0 {
+		t.Fatalf("held after release %v", out.HeldKeys)
+	}
+	do(t, tg, proto.CommandTypeText, &proto.TextArgs{Text: "b"})
+	if v := node(t, tg, "#k").Value; v == nil || *v != "Ab" {
+		t.Fatalf("value %v", v)
+	}
+	do(t, tg, proto.CommandTypeHold, &proto.HoldArgs{Key: "alt"})
+	if err := tg.ReleaseAll(context.Background()); err != nil || len(tg.heldKeys()) != 0 {
+		t.Fatalf("ReleaseAll: %v %v", err, tg.heldKeys())
+	}
+	do(t, tg, proto.CommandTypeMove, &proto.MoveArgs{X: 10, Y: 10})
+	do(t, tg, proto.CommandTypeScroll, &proto.ScrollArgs{X: 100, Y: 100, Dy: 200})
+	do(t, tg, proto.CommandTypeDrag, &proto.DragArgs{From: proto.Point{X: 5, Y: 5}, To: proto.Point{X: 50, Y: 50}})
+	do(t, tg, proto.CommandTypeWait, &proto.WaitArgs{Ms: 20})
+	do(t, tg, proto.CommandTypeStop, &proto.StopArgs{Outcome: proto.StopOutcomeDone, Reason: "test"})
+	app := "TextEdit"
+	if d := do(t, tg, proto.CommandTypeLaunch, &proto.LaunchArgs{App: &app}).Detail; !strings.Contains(d, "no apps") {
+		t.Fatalf("launch app detail %q", d)
+	}
+
+	r := proto.Region{X: 10, Y: 20, Width: 100, Height: 50}
+	rb, err := tg.Inspect(context.Background(), targets.InspectRequest{Kind: proto.InspectKindStill, Region: &r})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := rb.Payload.(*proto.StillPayload)
+	raw, _ := base64.StdEncoding.DecodeString(st.Image.Data)
+	img, err := png.Decode(bytes.NewReader(raw))
+	if err != nil || img.Bounds().Dx() != 100 || img.Bounds().Dy() != 50 || st.Region != r {
+		t.Fatalf("still: %v %v", err, st.Region)
+	}
+
+	ctx := context.Background()
+	bad := "javascript:alert(1)"
+	if _, err := tg.Do(ctx, targets.Command{Type: proto.CommandTypeLaunch, Args: &proto.LaunchArgs{URL: &bad}}); targets.CodeOf(err) != proto.ResultErrorCodeTargetError {
+		t.Fatalf("javascript: URL: %v", err)
+	}
+	if _, err := tg.Do(ctx, targets.Command{Type: proto.CommandTypePress, Args: &proto.PressArgs{Keys: []string{"Nope"}}}); err == nil {
+		t.Fatal("unknown key accepted")
+	}
+	if _, err := tg.Inspect(ctx, targets.InspectRequest{Kind: proto.InspectKindDom, Query: sel("##")}); targets.CodeOf(err) != proto.ResultErrorCodeTargetError {
+		t.Fatalf("bad selector: %v", err)
+	}
+	// Cancelled Do returns promptly and ReleaseAll still works.
+	cctx, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := tg.Do(cctx, targets.Command{Type: proto.CommandTypeText, Args: &proto.TextArgs{Text: "xyz"}}); err == nil {
+		t.Fatal("cancelled Do succeeded")
+	}
+	if err := tg.ReleaseAll(cctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDialogsPopupsDownloads(t *testing.T) {
+	tg, base := startTarget(t)
+	launch(t, tg, base+"/dialog.html")
+	n := node(t, tg, "#ask")
+	out := do(t, tg, proto.CommandTypeClick, &proto.ClickArgs{X: n.Bounds.X + 10, Y: n.Bounds.Y + 10})
+	eventually(t, "confirm dismissed", func() bool {
+		return bodyData(t, tg, "answer") == "false"
+	})
+	notes := out.Detail + tg.takeNotes()
+	if !strings.Contains(notes, "confirm dialog") || !strings.Contains(notes, "dismissed") {
+		t.Errorf("confirm note: %q", notes)
+	}
+	n = node(t, tg, "#tell")
+	do(t, tg, proto.CommandTypeClick, &proto.ClickArgs{X: n.Bounds.X + 10, Y: n.Bounds.Y + 10})
+	eventually(t, "alert accepted", func() bool { return bodyData(t, tg, "told") == "yes" })
+
+	launch(t, tg, base+"/popup.html")
+	clickNode(t, tg, "#dl")
+	eventually(t, "download denied note", func() bool { return strings.Contains(tg.peekNotes(), "denied") })
+	tg.takeNotes()
+	clickNode(t, tg, "#open")
+	eventually(t, "popup opened in display tab", func() bool {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		rb, err := tg.Inspect(ctx, targets.InspectRequest{Kind: proto.InspectKindDom, Query: sel("#page-indicator")})
+		return err == nil && len(rb.Payload.(*proto.TreePayload).Nodes) == 1
+	})
+	if notes := tg.takeNotes(); !strings.Contains(notes, "opened in the display tab") {
+		t.Errorf("popup note %q", notes)
+	}
+}
+
+func bodyData(t *testing.T, tg *Target, key string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	// Data attributes are not in the readback; a selector on the value proves it.
+	for _, v := range []string{"true", "false", "yes"} {
+		rb3, err := tg.Inspect(ctx, targets.InspectRequest{Kind: proto.InspectKindDom, Query: sel(fmt.Sprintf("body[data-%s=%q] button", key, v))})
+		if err == nil && len(rb3.Payload.(*proto.TreePayload).Nodes) > 0 {
+			return v
+		}
+	}
+	return ""
+}
+
+func (t *Target) peekNotes() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return strings.Join(t.notes, "; ")
+}
+
+func contains(xs []string, s string) bool {
+	for _, x := range xs {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func ptr[T any](v T) *T { return &v }

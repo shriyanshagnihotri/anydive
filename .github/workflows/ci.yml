@@ -84,6 +84,25 @@ jobs:
           uv run --project ../brain --frozen mypy
           uv run --project ../brain --frozen pytest -q
 
+  browser:
+    # A-4: browser target against headless Chrome and the local fixtures (no display, no internet).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: executor/go.mod
+          cache: false
+      - name: Chrome is available
+        run: google-chrome --version
+      - name: Browser target integration tests
+        working-directory: executor
+        env:
+          ANYDIVE_BROWSER_TESTS: "1"
+          ANYDIVE_BROWSER_TESTS_CHROME: google-chrome
+        run: go test -race -count=1 -v ./targets/browser/...
+
   hygiene:
     runs-on: ubuntu-latest
     timeout-minutes: 5

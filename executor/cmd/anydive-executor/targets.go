@@ -8,5 +8,6 @@ package main
 // package to this block, keep it sorted, and put any build constraints in your
 // own package (for example a darwin-only file plus a stub for other systems).
 import (
+	_ "github.com/shriyanshagnihotri/anydive/executor/targets/browser"
 	_ "github.com/shriyanshagnihotri/anydive/executor/targets/fake"
 )
