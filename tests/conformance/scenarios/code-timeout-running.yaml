@@ -1,0 +1,14 @@
+name: code-timeout-running
+description: A command still running at its deadline is cancelled with failed timeout and halts its batch (C-3 timeout).
+covers: [code:timeout]
+breaks: [no_timeout]
+screen:
+  triggers:
+    - on: {command: c1}
+      do: [{op: delay, ms: 1500}]
+steps:
+  - command: {id: c1, type: click, deadline_ms: 200, args: {x: 10, y: 10}}
+  - command: {id: c2, type: press, args: {keys: [a]}}
+  - results:
+      - {id: c1, status: failed, error_code: timeout}
+      - {id: c2, status: skipped, error_code: batch_halted}

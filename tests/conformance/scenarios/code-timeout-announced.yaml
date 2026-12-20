@@ -1,0 +1,10 @@
+name: code-timeout-announced
+description: An announced command never made ready times out at its deadline and unblocks the queue (C-3 timeout, C-1 rule 1).
+covers: [code:timeout, rule-1]
+breaks: [no_timeout]
+steps:
+  - command: {id: c1, state: announced, type: click, deadline_ms: 300}
+  - command: {id: c2, type: press, batch: b2, args: {keys: [a]}}
+  - results:
+      - {id: c1, status: failed, error_code: timeout}
+      - {id: c2, status: succeeded}

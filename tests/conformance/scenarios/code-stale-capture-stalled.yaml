@@ -1,0 +1,16 @@
+name: code-stale-capture-stalled
+description: When capture has stalled for longer than the freshness window the executor cannot vouch for any frame (C-3 stale_frame).
+covers: [code:stale_frame]
+breaks: [no_stale]
+screen:
+  triggers:
+    - on: {command: c1}
+      do: [{op: stall_capture}]
+steps:
+  - command: {id: c1, type: wait, args: {ms: 1}}
+  - results:
+      - {id: c1, status: succeeded}
+  - sleep: 1700
+  - command: {id: c2, type: click, args: {x: 10, y: 10}}
+  - results:
+      - {id: c2, status: rejected, error_code: stale_frame}

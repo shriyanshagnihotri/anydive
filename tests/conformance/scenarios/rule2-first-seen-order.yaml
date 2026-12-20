@@ -1,0 +1,13 @@
+name: rule2-first-seen-order
+description: Commands run in the order their ids were first seen, not the order they became ready (C-1 rule 2).
+covers: [rule-2]
+breaks: [ready_order]
+steps:
+  - command: {id: c1, state: announced, type: press}
+  - command: {id: c2, state: announced, type: press, batch: b2}
+  - command: {id: c2, type: press, batch: b2, args: {keys: [b]}}
+  - sleep: 150
+  - command: {id: c1, type: press, args: {keys: [a]}}
+  - results:
+      - {id: c1, status: succeeded}
+      - {id: c2, status: succeeded}

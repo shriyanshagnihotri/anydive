@@ -1,0 +1,24 @@
+name: rule4-takeover-rejects
+description: After takeover the running command fails, queued ones and new ones are rejected with takeover until resume with a new revision (C-1 rule 4).
+covers: [rule-4, code:takeover]
+breaks: [ignore_takeover]
+screen:
+  triggers:
+    - on: {command: c1}
+      do: [{op: takeover, kind: mouse}]
+steps:
+  - command: {id: c1, type: wait, args: {ms: 300}}
+  - command: {id: c2, type: press, args: {keys: [a]}}
+  - command: {id: c3, type: press, batch: b2, args: {keys: [b]}}
+  - expect: {type: takeover, body: {kind: mouse}}
+  - results:
+      - {id: c1, status: failed, error_code: takeover}
+      - {id: c2, status: rejected, error_code: takeover}
+      - {id: c3, status: rejected, error_code: takeover}
+  - command: {id: c4, type: press, batch: b3, args: {keys: [c]}}
+  - results:
+      - {id: c4, status: rejected, error_code: takeover}
+  - resume: {revision: 2}
+  - command: {id: c5, type: press, batch: b4, args: {keys: [d]}}
+  - results:
+      - {id: c5, status: succeeded}

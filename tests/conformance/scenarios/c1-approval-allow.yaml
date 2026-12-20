@@ -1,0 +1,8 @@
+name: c1-approval-allow
+description: approval.request is answered once by the overlay (C-1 approvals).
+covers: [c1-approval]
+screen:
+  approval: allow
+steps:
+  - approval_request: {command_id: c9, summary: Submit the form, timeout_s: 5, class: submit_form}
+  - expect: {type: approval.reply, body: {command_id: c9, decision: allow, by: overlay}}

@@ -1,0 +1,10 @@
+name: c1-unknown-type
+description: An unknown message type gets error unknown_type and the session continues (C-1).
+covers: [c1-unknown-type]
+breaks: [drop_unknown]
+steps:
+  - send: {type: ping, body: {}}
+  - expect_error: unknown_type
+  - command: {id: c1, type: press, args: {keys: [a]}}
+  - results:
+      - {id: c1, status: succeeded}

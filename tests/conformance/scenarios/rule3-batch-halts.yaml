@@ -1,0 +1,15 @@
+name: rule3-batch-halts
+description: A rejected command skips the rest of its batch, including commands that arrive later; other batches run (C-1 rule 3).
+covers: [rule-3, code:batch_halted, code:out_of_bounds]
+breaks: [no_batch_halt, no_bounds]
+steps:
+  - command: {id: c1, type: click, args: {x: 5000, y: 10}}
+  - command: {id: c2, type: press, args: {keys: [a]}}
+  - command: {id: c3, type: press, batch: b2, args: {keys: [b]}}
+  - results:
+      - {id: c1, status: rejected, error_code: out_of_bounds}
+      - {id: c2, status: skipped, error_code: batch_halted}
+      - {id: c3, status: succeeded}
+  - command: {id: c4, type: press, args: {keys: [c]}}
+  - results:
+      - {id: c4, status: skipped, error_code: batch_halted}

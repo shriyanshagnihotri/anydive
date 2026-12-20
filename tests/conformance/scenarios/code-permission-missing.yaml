@@ -1,0 +1,14 @@
+name: code-permission-missing
+description: A target reporting missing OS permission gives failed permission_missing and halts the batch (C-3 permission_missing).
+covers: [code:permission_missing]
+breaks: [swallow_failures]
+screen:
+  triggers:
+    - on: {command: c1}
+      do: [{op: fail, code: permission_missing, detail: accessibility denied}]
+steps:
+  - command: {id: c1, type: click, args: {x: 10, y: 10}}
+  - command: {id: c2, type: press, args: {keys: [a]}}
+  - results:
+      - {id: c1, status: failed, error_code: permission_missing}
+      - {id: c2, status: skipped, error_code: batch_halted}

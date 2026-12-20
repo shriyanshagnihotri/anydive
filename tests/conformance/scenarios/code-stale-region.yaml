@@ -1,0 +1,20 @@
+name: code-stale-region
+description: A command aimed at a region that changed since its frame is stale; one aimed elsewhere in the same old frame still runs (C-3 stale_frame, judged per region).
+covers: [code:stale_frame, c1-frame]
+breaks: [no_stale]
+screen:
+  triggers:
+    - on: {command: c1}
+      do: [{op: change, region: {x: 600, y: 180, width: 40, height: 40}}]
+steps:
+  - command: {id: c1, type: wait, args: {ms: 10}}
+  - results:
+      - {id: c1, status: succeeded}
+  - expect: {type: frame, changed_region_intersects: {x: 600, y: 180, width: 40, height: 40}}
+  - command: {id: c2, type: click, based_on_frame: $frame0, args: {x: 610, y: 190}}
+  - command: {id: c3, type: click, batch: b2, based_on_frame: $frame0, args: {x: 100, y: 100}}
+  - command: {id: c4, type: click, batch: b3, based_on_frame: $frame, args: {x: 610, y: 190}}
+  - results:
+      - {id: c2, status: rejected, error_code: stale_frame}
+      - {id: c3, status: succeeded}
+      - {id: c4, status: succeeded}

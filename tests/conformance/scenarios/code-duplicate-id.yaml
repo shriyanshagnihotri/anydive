@@ -1,0 +1,14 @@
+name: code-duplicate-id
+description: Reusing an id that already ran is rejected with duplicate_id and does not run again (C-3 duplicate_id).
+covers: [code:duplicate_id]
+breaks: [no_duplicate]
+steps:
+  - command: {id: c1, type: press, args: {keys: [a]}}
+  - results:
+      - {id: c1, status: succeeded}
+  - command: {id: c1, type: press, batch: b2, args: {keys: [a]}}
+  - results:
+      - {id: c1, status: rejected, error_code: duplicate_id}
+  - command: {id: c2, type: press, batch: b2, args: {keys: [b]}}
+  - results:
+      - {id: c2, status: succeeded}

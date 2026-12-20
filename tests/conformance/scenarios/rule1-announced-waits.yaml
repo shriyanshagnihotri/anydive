@@ -1,0 +1,12 @@
+name: rule1-announced-waits
+description: An announced command reserves its place; nothing behind it runs until it is ready (C-1 rule 1).
+covers: [rule-1]
+breaks: [run_announced, ready_order]
+steps:
+  - command: {id: c1, state: announced, type: click}
+  - command: {id: c2, type: press, args: {keys: [a]}}
+  - no_result: 300
+  - command: {id: c1, type: click, args: {x: 100, y: 100}}
+  - results:
+      - {id: c1, status: succeeded}
+      - {id: c2, status: succeeded}

@@ -1,0 +1,9 @@
+name: c1-approval-timeout
+description: An unanswered approval is a deny by timeout; without an overlay it is denied at once (C-1 approvals).
+covers: [c1-approval]
+screen:
+  approval: timeout
+steps:
+  - approval_request: {command_id: c9, summary: Send the message, timeout_s: 1}
+  - no_message: {type: approval.reply, ms: 700}
+  - expect: {type: approval.reply, body: {command_id: c9, decision: deny, by: timeout}}

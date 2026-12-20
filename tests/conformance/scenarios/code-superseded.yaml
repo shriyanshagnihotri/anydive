@@ -1,0 +1,11 @@
+name: code-superseded
+description: A command planned under an older revision is rejected; one under the current revision runs (C-3 superseded).
+covers: [code:superseded]
+breaks: [no_superseded]
+steps:
+  - instruction: {revision: 2}
+  - command: {id: c1, type: press, revision: 1, args: {keys: [a]}}
+  - command: {id: c2, type: press, revision: 2, batch: b2, args: {keys: [b]}}
+  - results:
+      - {id: c1, status: rejected, error_code: superseded}
+      - {id: c2, status: succeeded}

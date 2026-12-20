@@ -1,0 +1,14 @@
+name: code-withdrawn
+description: Withdrawing an announced command rejects it with withdrawn and halts its batch (RFC 0001).
+covers: [code:withdrawn, rule-3]
+breaks: [no_withdraw]
+steps:
+  - command: {id: c1, state: announced, type: click}
+  - command: {id: c2, state: announced, type: press}
+  - command: {id: c3, type: press, batch: b2, args: {keys: [b]}}
+  - command: {id: c2, type: press, args: {keys: [a]}}
+  - command: {id: c1, state: withdrawn, type: click}
+  - results:
+      - {id: c1, status: rejected, error_code: withdrawn}
+      - {id: c2, status: skipped, error_code: batch_halted}
+      - {id: c3, status: succeeded}

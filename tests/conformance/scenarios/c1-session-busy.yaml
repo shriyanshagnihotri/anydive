@@ -1,0 +1,9 @@
+name: c1-session-busy
+description: A second brain is refused with session_busy while the first keeps working (C-1).
+covers: [c1-session-busy]
+breaks: [busy_accept]
+steps:
+  - second_connection: {expect_error: session_busy}
+  - command: {id: c1, type: press, args: {keys: [a]}}
+  - results:
+      - {id: c1, status: succeeded}

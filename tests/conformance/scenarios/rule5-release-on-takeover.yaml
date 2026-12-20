@@ -1,0 +1,20 @@
+name: rule5-release-on-takeover
+description: Takeover releases every held key before anything else (C-1 rule 5).
+covers: [rule-5]
+breaks: [no_release]
+screen:
+  triggers:
+    - on: {command: c2}
+      do: [{op: takeover, kind: keyboard}]
+steps:
+  - command: {id: c1, type: hold, args: {key: shift}}
+  - results:
+      - {id: c1, status: succeeded, held_modifiers: [shift]}
+  - command: {id: c2, type: wait, args: {ms: 300}, batch: b2}
+  - expect: {type: takeover, body: {kind: keyboard}}
+  - results:
+      - {id: c2, status: failed, error_code: takeover, held_modifiers: []}
+  - resume: {revision: 2}
+  - command: {id: c3, type: wait, args: {ms: 1}, batch: b3}
+  - results:
+      - {id: c3, status: succeeded, held_modifiers: []}

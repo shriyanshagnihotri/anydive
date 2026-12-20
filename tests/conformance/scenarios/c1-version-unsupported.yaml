@@ -1,0 +1,9 @@
+name: c1-version-unsupported
+description: ready choosing a version hello did not offer gets error version_unsupported and the session closes (C-1 versioning).
+covers: [c1-version]
+handshake: hello
+auto_instruction: false
+steps:
+  - ready: {version: "9.9"}
+  - expect_error: version_unsupported
+  - expect_closed: true

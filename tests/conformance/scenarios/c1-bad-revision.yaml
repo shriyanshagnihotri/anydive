@@ -1,0 +1,6 @@
+name: c1-bad-revision
+description: An instruction that does not raise the revision gets error bad_revision (ADR-0002).
+covers: [c1-revision]
+steps:
+  - instruction: {revision: 1}
+  - expect_error: bad_revision

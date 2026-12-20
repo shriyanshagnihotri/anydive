@@ -1,0 +1,12 @@
+name: code-target-error
+description: Any other target failure gives failed target_error (C-3 target_error).
+covers: [code:target_error]
+breaks: [swallow_failures]
+screen:
+  triggers:
+    - on: {command: c1}
+      do: [{op: fail, code: target_error, detail: window vanished}]
+steps:
+  - command: {id: c1, type: click, args: {x: 10, y: 10}}
+  - results:
+      - {id: c1, status: failed, error_code: target_error}

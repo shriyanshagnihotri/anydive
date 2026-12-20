@@ -1,0 +1,8 @@
+name: code-stale-unknown-frame
+description: A frame id the executor never sent is stale (C-3 stale_frame).
+covers: [code:stale_frame]
+breaks: [no_stale]
+steps:
+  - command: {id: c1, type: click, based_on_frame: f-never-sent, args: {x: 10, y: 10}}
+  - results:
+      - {id: c1, status: rejected, error_code: stale_frame}

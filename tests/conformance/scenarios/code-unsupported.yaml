@@ -1,0 +1,18 @@
+name: code-unsupported
+description: Command types and inspect kinds the target lacks are rejected with unsupported; supported ones run (C-3 unsupported).
+covers: [code:unsupported, c1-readback]
+breaks: [no_unsupported]
+screen:
+  commands: [move, click, press, hold, release, text, wait, inspect, launch, stop]
+  inspect_kinds: [text]
+  readbacks:
+    text: {text: "Untitled document"}
+steps:
+  - command: {id: c1, type: drag, args: {from: {x: 10, y: 10}, to: {x: 50, y: 10}}}
+  - command: {id: c2, type: inspect, batch: b2, args: {kind: dom}}
+  - command: {id: c3, type: inspect, batch: b3, args: {kind: text}}
+  - expect: {type: readback, body: {id: c3, kind: text, payload: {text: "Untitled document"}}}
+  - results:
+      - {id: c1, status: rejected, error_code: unsupported}
+      - {id: c2, status: rejected, error_code: unsupported}
+      - {id: c3, status: succeeded}

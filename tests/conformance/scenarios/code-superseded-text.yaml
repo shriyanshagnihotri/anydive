@@ -1,0 +1,12 @@
+name: code-superseded-text
+description: A new revision interrupts text between 32-character chunks; the result is failed superseded (C-2 text).
+covers: [code:superseded]
+breaks: [no_superseded]
+screen:
+  text_chunk_ms: 50
+steps:
+  - command: {id: c1, type: text, args: {text: "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"}}
+  - sleep: 120
+  - instruction: {revision: 2}
+  - results:
+      - {id: c1, status: failed, error_code: superseded, detail_contains: interrupted}

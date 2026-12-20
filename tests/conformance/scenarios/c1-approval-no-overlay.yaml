@@ -1,0 +1,9 @@
+name: c1-approval-no-overlay
+description: Without an overlay an approval is denied at once, by unavailable (C-1 approvals, ADR-0002).
+covers: [c1-approval]
+screen:
+  overlay: false
+steps:
+  - approval_request: {command_id: c9, summary: Delete the file, timeout_s: 30}
+  - expect: {type: approval.reply, body: {command_id: c9, decision: deny, by: unavailable}}
+    timeout: 500

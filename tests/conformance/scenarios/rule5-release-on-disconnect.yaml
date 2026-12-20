@@ -1,0 +1,18 @@
+name: rule5-release-on-disconnect
+description: A dropped connection releases every held key; the next session starts clean (C-1 rule 5).
+covers: [rule-5, c1-disconnect]
+breaks: [no_release]
+screen:
+  triggers:
+    - on: {command: c2}
+      do: [{op: disconnect}]
+steps:
+  - command: {id: c1, type: hold, args: {key: alt}}
+  - results:
+      - {id: c1, status: succeeded, held_modifiers: [alt]}
+  - command: {id: c2, type: wait, args: {ms: 100}, batch: b2}
+  - expect_closed: true
+  - reconnect: {}
+  - command: {id: c3, type: wait, args: {ms: 1}}
+  - results:
+      - {id: c3, status: succeeded, held_modifiers: []}

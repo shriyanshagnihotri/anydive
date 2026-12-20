@@ -1,0 +1,14 @@
+name: c1-hello-and-envelope
+description: hello comes first; seq grows by one; session id and ts_us are consistent across many messages.
+covers: [c1-hello, c1-envelope]
+breaks: [no_hello, bad_seq, double_result]
+steps:
+  - command: {id: c1, type: press, args: {keys: [a]}}
+  - command: {id: c2, type: move, args: {x: 5, y: 5}}
+  - command: {id: c3, type: wait, args: {ms: 1}}
+  - command: {id: c4, type: stop, args: {outcome: done, reason: smoke}}
+  - results:
+      - {id: c1, status: succeeded}
+      - {id: c2, status: succeeded}
+      - {id: c3, status: succeeded}
+      - {id: c4, status: succeeded}

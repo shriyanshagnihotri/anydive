@@ -1,0 +1,14 @@
+name: c1-not-ready
+description: Messages other than ready or stop before ready get error not_ready and do nothing (C-1).
+covers: [c1-ready]
+breaks: [not_ready_ignored]
+handshake: hello
+auto_instruction: false
+steps:
+  - command: {id: c0, type: press, args: {keys: [a]}, revision: 0, register: false}
+  - expect_error: not_ready
+  - ready: {}
+  - instruction: {revision: 1}
+  - command: {id: c1, type: press, args: {keys: [a]}}
+  - results:
+      - {id: c1, status: succeeded}

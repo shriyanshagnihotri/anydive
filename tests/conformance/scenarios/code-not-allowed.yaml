@@ -1,0 +1,20 @@
+name: code-not-allowed
+description: Hard rules from ready are enforced by the executor; launches outside the allow list or of excluded apps are not_allowed (C-3 not_allowed, C-8).
+covers: [code:not_allowed]
+breaks: [no_hard_rules]
+ready:
+  hard_rules:
+    exclude_from_capture: {apps: [1Password]}
+    allow: {apps: [TextEdit, 1Password], domains: [localhost, "*.example.test"]}
+steps:
+  - command: {id: c1, type: launch, batch: b1, args: {app: Calculator}}
+  - command: {id: c2, type: launch, batch: b2, args: {app: TextEdit}}
+  - command: {id: c3, type: launch, batch: b3, args: {url: "http://evil.invalid/"}}
+  - command: {id: c4, type: launch, batch: b4, args: {url: "http://shop.example.test/form"}}
+  - command: {id: c5, type: launch, batch: b5, args: {app: 1Password}}
+  - results:
+      - {id: c1, status: rejected, error_code: not_allowed}
+      - {id: c2, status: succeeded}
+      - {id: c3, status: rejected, error_code: not_allowed}
+      - {id: c4, status: succeeded}
+      - {id: c5, status: rejected, error_code: not_allowed}

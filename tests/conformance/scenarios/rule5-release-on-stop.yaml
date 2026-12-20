@@ -1,0 +1,15 @@
+name: rule5-release-on-stop
+description: The stop message releases every held key, is answered with stop ack, and ends the session (C-1 rule 5, stop).
+covers: [rule-5, c1-stop]
+breaks: [no_release, no_stop_ack]
+steps:
+  - command: {id: c1, type: hold, args: {key: cmd}}
+  - results:
+      - {id: c1, status: succeeded, held_modifiers: [cmd]}
+  - stop: {reason: done}
+  - expect: {type: stop, body: {reason: ack}}
+  - expect_closed: true
+  - reconnect: {}
+  - command: {id: c2, type: wait, args: {ms: 1}}
+  - results:
+      - {id: c2, status: succeeded, held_modifiers: []}
