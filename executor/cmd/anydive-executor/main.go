@@ -8,6 +8,9 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
+
+	"github.com/shriyanshagnihotri/anydive/executor/targets"
 )
 
 // version is stamped at build time with -ldflags "-X main.version=...".
@@ -16,6 +19,10 @@ var version = "0.0.0-dev"
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "--version" {
 		fmt.Println(version)
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "--list-targets" {
+		fmt.Println(strings.Join(targets.Names(), "\n"))
 		return
 	}
 	fmt.Fprintln(os.Stderr, "anydive-executor: not implemented yet (A-2)")

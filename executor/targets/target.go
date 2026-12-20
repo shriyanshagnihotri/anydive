@@ -22,9 +22,18 @@ import (
 // Target is the C-4 interface, exactly as in docs/handover/contracts.md.
 //
 //   - StartCapture delivers raw frames at up to the requested rate. The core
-//     does change detection, downscaling and encoding.
+//     does change detection, downscaling and encoding. Keep delivering at
+//     about the requested rate while the screen is idle (repeat the last
+//     image): the core treats a gap longer than the freshness window as a
+//     stalled capture and rejects coordinate commands with stale_frame. A
+//     target may also deliver a frame as soon as the screen changes. Frames
+//     must not be modified after delivery. *image.RGBA and *image.NRGBA are
+//     the fast paths; other image types are converted first. The channel is
+//     closed, or ctx ends, when capture stops.
 //   - Do blocks until the input is delivered or ctx ends. It must be safe to
-//     cancel.
+//     cancel. The core performs wait and stop itself and calls Do once per
+//     text chunk of at most 32 characters, so Do never sees those two
+//     types and text is always short.
 //   - HumanInput must not report the target's own synthetic events.
 //   - ReleaseAll must succeed even after an error or a cancelled Do.
 type Target interface {
@@ -138,6 +147,50 @@ type ApprovalCard struct {
 	CommandID string
 	Summary   string
 	Deadline  time.Time
+}
+
+// Optional interfaces (ADR-0006). The core checks for each with a type
+// assertion; a target that does not implement one gets the behaviour
+// described on it. None of them changes Target itself.
+
+// Approver lets a target collect a human decision for an approval card
+// (C-1 approval.request). The core first shows the card through Overlay, then
+// calls Approve with a context that ends at the card's deadline. Approve
+// returns allow or deny; an error or the context ending is a deny by timeout.
+// A target with an overlay but without Approver shows the card and every
+// request ends as a deny by timeout. A target without an overlay is never
+// asked: the core denies at once (by unavailable).
+type Approver interface {
+	Approve(ctx context.Context, card ApprovalCard) (proto.ApprovalDecision, error)
+}
+
+// Phase is a point in a command's execution, reported to a PhaseObserver.
+type Phase string
+
+// Phases reported to a PhaseObserver.
+const (
+	// PhaseStart: the command passed every check and its input is about to begin.
+	PhaseStart Phase = "start"
+	// PhaseFinish: the input is done and the result is not yet sent.
+	PhaseFinish Phase = "finish"
+)
+
+// PhaseObserver is told when every command, including the ones the core
+// performs itself (wait, stop), reaches PhaseStart and PhaseFinish. An error
+// at PhaseStart fails the command exactly like an error from Do; errors at
+// PhaseFinish are logged and ignored. The context ends with the command's
+// deadline or a takeover. Scripted targets use it to fire triggers; real
+// targets do not need it.
+type PhaseObserver interface {
+	CommandPhase(ctx context.Context, id string, phase Phase) error
+}
+
+// ConnectionDropper is implemented by scripted targets that simulate a lost
+// network. Whenever a value arrives on the channel the core ends the current
+// session as on a disconnect (releasing all input) and drops the brain's
+// connection without a close frame.
+type ConnectionDropper interface {
+	DropConnection() <-chan struct{}
 }
 
 // Error is how a target reports a C-3 failure from Do or Inspect. Code is
