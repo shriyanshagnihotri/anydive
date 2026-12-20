@@ -254,7 +254,7 @@ async def test_step_budget_aborts(mock_bin: Path, tmp_path: Path) -> None:
 class DenyText:
     async def review(self, cmd: PlannedCommand, ctx: GateContext) -> GateDecision:
         if cmd.command.type is CommandType.TEXT:
-            return GateDecision(GateVerdict.DENY, "no typing", "type_secret")
+            return GateDecision(GateVerdict.DENY, "no typing", "send_message")
         return GateDecision(GateVerdict.ALLOW, "ok")
 
 

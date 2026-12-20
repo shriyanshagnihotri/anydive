@@ -44,7 +44,7 @@ from anydive.planner.mapping import (
     map_call,
 )
 from anydive.planner.results import CallOutcome, render_results
-from anydive.planner.tools import CUSTOM_TOOLS, planner_tools, system_prompt
+from anydive.planner.tools import CUSTOM_TOOLS, HAND_OFF_TOOL, planner_tools, system_prompt
 from anydive.proto import Command, CommandState, CommandType, FrameBody
 
 __all__ = ["ClaudePlanner", "InputHook", "PlannerError", "PlannerRefusal", "TurnReport"]
@@ -56,6 +56,9 @@ _CUSTOM_NAMES: Final = frozenset(str(t["name"]) for t in CUSTOM_TOOLS)
 _CALL_EVENTS: Final = frozenset({ModelEventKind.TOOL_CALL_START, ModelEventKind.TOOL_CALL})
 _NO_SCREEN_CHANGE: Final = frozenset({CommandType.INSPECT, CommandType.WAIT, CommandType.STOP})
 _NO_TOOL_NOTE: Final = "You called no tool. Continue the task with the tools, or call finish."
+_HAND_OFF: Final = str(HAND_OFF_TOOL["name"])
+#: Longest hand-off task shown on the card.
+_HAND_OFF_MAX: Final = 200
 
 
 class PlannerError(Exception):
@@ -129,6 +132,10 @@ class ClaudePlanner:
         self._turn = 0
         self._prefix = id_prefix
         self._ids = itertools.count(1)
+        #: This turn's ``hand_off`` call (call id, task) until the loop takes it (RFC 0005).
+        self._handoff: tuple[str, str] | None = None
+        self._handoff_call: str | None = None
+        self._handoff_text: dict[str, tuple[str, bool]] = {}
 
     @property
     def conversation(self) -> Conversation:
@@ -142,15 +149,48 @@ class ClaudePlanner:
         lost or meaningless.
         """
         self._interrupted = True
+        self._handoff = None
         if note:
             self.summary.add(note)
+
+    def take_handoff(self) -> str | None:
+        """What this turn's ``hand_off`` call asks the person to do, once; None when there was
+        none. The loop hands off and reports back with :meth:`handoff_done`."""
+        if self._handoff is None:
+            return None
+        self._handoff_call, task = self._handoff
+        self._handoff = None
+        return task
+
+    def handoff_done(self, continued: bool, by: str) -> None:
+        """The person's answer to the taken hand-off: the tool result of that call."""
+        if self._handoff_call is None:
+            return
+        text = (
+            f"The person finished and pressed continue ({by}). Look at the new screenshot "
+            "before acting; do not repeat the step they did."
+            if continued
+            else f"The person did not continue ({by})."
+        )
+        self._handoff_text[self._handoff_call] = (text, continued)
+        self._handoff_call = None
 
     def _new_id(self) -> str:
         return f"{self._prefix}{next(self._ids):05d}"
 
     # --- turn preparation ---------------------------------------------------------------------
 
+    def _with_handoff(self, plan: CallPlan) -> CallPlan:
+        if plan.local != "handoff":
+            return plan
+        text, ok = self._handoff_text.get(plan.call_id, ("The hand-off did not happen.", False))
+        return replace(plan, extra={"text": text, "ok": ok})
+
     def _prepare(self, obs: Observation, task: TaskState) -> tuple[bool, tuple[CallOutcome, ...]]:
+        if self._handoff_text or any(p.local == "handoff" for p in self._pending):
+            self._pending = [self._with_handoff(p) for p in self._pending]
+            self._handoff_text = {}
+        self._handoff = None
         latest = obs.frames[-1] if obs.frames else None
         if self._cursor is None and latest is not None:
             self._cursor = (latest.width // 2, latest.height // 2)
@@ -298,6 +338,8 @@ class ClaudePlanner:
         toolset: str | None,
         pre: Command | None,
     ) -> CallPlan:
+        if name == _HAND_OFF:
+            return self._map_handoff(call_id, tool_input)
         if self._prepare_input is not None:
             prepared = self._prepare_input(name, tool_input, ctx.frame_size)
             if isinstance(prepared, str):
@@ -306,6 +348,15 @@ class ClaudePlanner:
         return map_call(
             call_id, name, tool_input, ctx, toolset=toolset, first_id=pre.id if pre else None
         )
+
+    def _map_handoff(self, call_id: str, tool_input: Mapping[str, Any]) -> CallPlan:
+        task = " ".join(str(tool_input.get("task", "")).split())[:_HAND_OFF_MAX]
+        if not task:
+            return CallPlan(call_id, _HAND_OFF, None, error="invalid hand_off call: give a task")
+        if self._handoff is not None:
+            return CallPlan(call_id, _HAND_OFF, None, error="call hand_off once per response")
+        self._handoff = (call_id, task)
+        return CallPlan(call_id, _HAND_OFF, None, local="handoff", summary="hand_off")
 
     def _announce(
         self, call_id: str | None, name: str | None, ctx: MapContext, shown: FrameBody | None

@@ -195,6 +195,15 @@ class RoutedPlanner:
         self._held_results, self._held_readbacks = [], []
         self._last, self._fast_notes = [], []
 
+    def take_handoff(self) -> str | None:
+        """This turn's ``hand_off`` task from whichever planner made it (RFC 0005)."""
+        return self.strong.take_handoff() or self.fast.take_handoff()
+
+    def handoff_done(self, continued: bool, by: str) -> None:
+        """The person's answer, for the planner whose hand-off was taken."""
+        self.strong.handoff_done(continued, by)
+        self.fast.handoff_done(continued, by)
+
     async def plan(self, obs: Observation, task: TaskState) -> AsyncGenerator[PlannedCommand]:
         """One turn by the chosen planner (C-6 ``Planner``)."""
         if self._last_fast:

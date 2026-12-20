@@ -62,6 +62,7 @@ from anydive.loop.client import (
     connect_with_retry,
 )
 from anydive.loop.criteria import ClaudeConfirm, CriteriaDeriver
+from anydive.loop.handoff import HandOffs, stop_reason
 from anydive.loop.metrics import MetricsRecorder, RunMetrics
 from anydive.loop.narrate import label_for
 from anydive.loop.trace import TraceWriter
@@ -120,6 +121,8 @@ class LoopTimings:
     result_s: float = 60.0
     takeover_quiet_s: float = 2.0
     approval_timeout_s: int = 30
+    #: How long a hand-off card waits for the person (RFC 0005; C-1 allows up to 600 s).
+    handoff_timeout_s: int = 600
     model_retry_s: float = 1.0
 
 
@@ -271,6 +274,7 @@ class AgentLoop:
         self._note = ""
         self._label = ""
         self._window = ""
+        self._handoffs = HandOffs(self.run_id, self._interactive, self._t.handoff_timeout_s)
 
     # --- public -------------------------------------------------------------------------------
 
@@ -363,6 +367,7 @@ class AgentLoop:
             if turn_task not in done:
                 await _cancel(turn_task)
                 await self._withdraw_leftovers()
+                self._handoffs.pending = None  # asked for a screen that has changed since
                 if watch not in done:
                     await _cancel(watch)
                     raise _Finished(Outcome.ABORTED, "time budget used up")
@@ -401,6 +406,9 @@ class AgentLoop:
                     self._start_repair(evidence)
                     errors = idle = 0
                     continue
+            if await self._hand_off():
+                idle = 0
+                continue
             # A turn whose commands were all withdrawn (refused calls) did nothing either (A-6.7).
             idle = idle + 1 if turn.first_ready_ns is None else 0
             if idle >= _MAX_IDLE_TURNS:
@@ -730,7 +738,8 @@ class AgentLoop:
                 TraceKind.APPROVAL,
                 row | {"requested_us": self._now_us(), "decision": "deny", "by": "policy"},
             )
-            self._blocked(decision)
+            if not self._handoffs.on_deny(decision.action_class):
+                self._blocked(decision)
             return False
         self._metrics.approvals_requested += 1
         asked = self._now_us()
@@ -759,6 +768,54 @@ class AgentLoop:
         if not result.allowed:
             self._blocked(decision)
         return result.allowed
+
+    async def _hand_off(self) -> bool:
+        """Run the hand-off this turn asked for, if any (RFC 0005; see ``loop.handoff``). True
+        when the person continued; a stop or no answer ends the run."""
+        take = getattr(self.planner, "take_handoff", None)
+        asked = take() if callable(take) else None
+        task = self._handoffs.take(asked if isinstance(asked, str) else None)
+        if task is None:
+            return False
+        client = self._require_client()
+        if self._interactive:
+            self._metrics.approvals_requested += 1
+        approver = FirstAvailable(OverlayApprover(client), self._approver or DenyApprover())
+        result, row = await self._handoffs.ask(approver, task, self._now_us())
+        self._metrics.approvals_denied += 0 if result.allowed or not self._interactive else 1
+        self._trace.emit(TraceKind.APPROVAL, row)
+        done = getattr(self.planner, "handoff_done", None)
+        if asked and callable(done):
+            done(result.allowed, result.by)
+        if not result.allowed:
+            raise _Finished(Outcome.ABORTED, stop_reason(result))
+        self._verified = None  # the person changed the screen
+        if not asked:
+            self._note = (
+                "The safety policy does not let you type that secret, so the person entered it "
+                "themselves. Look at the new screenshot and continue; never type it."
+            )
+        await self._resume_after_handoff(client)
+        return True
+
+    async def _resume_after_handoff(self, client: ExecutorClient) -> None:
+        """The person's input during a hand-off without a card (terminal) may have raised a
+        takeover: drop those, and resume once so the executor accepts commands again."""
+        took = False
+        while not client.events.empty():
+            event = client.events.get_nowait()
+            if isinstance(event, TakeoverEvent):
+                if event.body.kind is TakeoverKind.STOP_KEY:
+                    raise _Finished(Outcome.ABORTED, "the user pressed the stop key")
+                took = True
+            elif isinstance(event, DisconnectEvent | StopEvent):
+                await self._reopen(str(event))
+                return
+        if took:
+            self.revision += 1
+            await client.send_resume(self.revision)
+            self._trace.event(self._now_us(), "resume", revision=self.revision)
+            self._retask(self.revision)
 
     def _blocked(self, decision: GateDecision) -> None:
         """Tell the planner, next turn, why an action did not run, so it can recover."""
@@ -1005,7 +1062,8 @@ class AgentLoop:
     def _remaining(self) -> float | None:
         if self._budgets.max_minutes is None:
             return None
-        elapsed = (time.monotonic_ns() - self._t0) / 1e9
+        # waiting for the person at a hand-off is not the agent's time
+        elapsed = (time.monotonic_ns() - self._t0 - self._handoffs.waited_ns) / 1e9
         return max(0.0, self._budgets.max_minutes * 60 - elapsed)
 
     def _record_turn(self, turn: _Turn) -> None:

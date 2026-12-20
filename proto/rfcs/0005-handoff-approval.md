@@ -42,8 +42,9 @@ Two existing paths were considered:
   only on an overlay continue. The loop does not call it directly: it hands off through A-7's
   `anydive.safety.approval.hand_off(FirstAvailable(OverlayApprover(client), approver), ...)`,
   so a terminal approver (A-10) can take the hand-off when there is no overlay, and it traces
-  the hand-off as a C-7 `approvals` row with `class: handoff`. Deciding when to hand off (a
-  planner tool or a C-8 rule) is not in this RFC.
+  the hand-off as a C-7 `approvals` row with `class: handoff`. The loop hands off on the
+  planner's `hand_off` tool and when the secrets rule denies a command as `type_secret`
+  (`anydive.loop.handoff`); C-8 policies cannot name `handoff`.
 - A-7: `handoff` is not a C-8 action class of the policy engine. A policy that names it fails
   validation, nothing auto-allows it, and unattended (`ci`) runs never hand off (deny
   `by: policy`).

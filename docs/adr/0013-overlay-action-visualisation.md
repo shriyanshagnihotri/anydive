@@ -86,7 +86,11 @@ stay clean. Items marked *planned* are not built yet.
      example `Sign in to your bank, then press ⌥⏎ to continue.`, with `⌥⏎ Continue`, `⌥⌫ Stop`
      and `Waiting for you · 9:58 left`. The loop asks for it through A-7's `hand_off()`, which
      tries this card first and then the terminal; `ExecutorClient.request_handoff(task)` is
-     the overlay-only transport. Only an overlay allow continues. The agent never types credentials: it hands off.
+     the overlay-only transport. Only an overlay allow continues. Two things start one: the
+     planner's `hand_off` tool, and the secrets rule (a command denied as `type_secret` is
+     withdrawn and the person enters the secret). It runs between turns, so the person's input
+     cannot cancel it, and its wait does not count against the time budget. A stop or no answer
+     ends the run as aborted. The agent never types credentials: it hands off.
    - While a card is shown, the person's mouse and keyboard are not a takeover, so they can
      sign in freely. The helper's event tap consumes ⌥⏎ and ⌥⌫ only while a card is shown,
      with Option alone, so no app sees them. The buttons also take clicks.

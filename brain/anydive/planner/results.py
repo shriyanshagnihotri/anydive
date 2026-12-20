@@ -216,6 +216,10 @@ def _one(
         text = str(plan.extra.get("text", "OK"))
         ok = bool(plan.extra.get("ok", True))
         return text, ok, "steps ok" if ok else "steps stopped"
+    if plan.local == "handoff":  # a hand_off call: the person's answer (RFC 0005)
+        text = str(plan.extra.get("text", "The hand-off did not happen."))
+        ok = bool(plan.extra.get("ok", False))
+        return text, ok, "handed off" if ok else "hand-off stopped"
     if plan.local == "cursor_position":
         return f"[{cursor[0]}, {cursor[1]}]", True, "cursor"
     got = [results.get(c.id) for c in plan.commands]

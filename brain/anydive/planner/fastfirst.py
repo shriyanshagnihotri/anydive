@@ -244,6 +244,15 @@ class FastFirstPlanner:
         if note:
             self._history.append(note)
 
+    def take_handoff(self) -> str | None:
+        """This turn's ``hand_off`` task from whichever planner made it (RFC 0005)."""
+        return self.strong.take_handoff() or self.fast.take_handoff()
+
+    def handoff_done(self, continued: bool, by: str) -> None:
+        """The person's answer, for the planner whose hand-off was taken."""
+        self.strong.handoff_done(continued, by)
+        self.fast.handoff_done(continued, by)
+
     def take_steps(self) -> list[Step]:
         planner = self._planner()
         if planner is None:
