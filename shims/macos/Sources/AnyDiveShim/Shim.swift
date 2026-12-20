@@ -10,6 +10,8 @@ final class Shim: @unchecked Sendable {
   let capture: Capture
   let input = Input()
   let tap = EventTap()
+  let inspector: Inspector
+  private let inspectQueue = DispatchQueue(label: "anydive.inspect")
   private var takeoverThrottle = TakeoverThrottle()
   private let safety = DispatchQueue(label: "anydive.safety")
   private let inputQueue = DispatchQueue(label: "anydive.input")
@@ -30,6 +32,10 @@ final class Shim: @unchecked Sendable {
     server.register("capture.stop", queue: captureQueue) { [capture] (_: Empty, _) -> Empty in
       capture.stop()
       return Empty()
+    }
+    inspector = Inspector(capture: capture)
+    server.register("inspect", queue: inspectQueue) { [inspector] (params: InspectParams, _) in
+      try inspector.inspect(params)
     }
     server.register("input.do", queue: inputQueue) { [input] (params: InputParams, id) in
       try input.perform(params, request: id)
@@ -77,7 +83,7 @@ final class Shim: @unchecked Sendable {
       shimVersion: ShimKit.shimVersion, protocol: c5ProtocolVersion, displays: Displays.all(),
       permissions: PermissionCheck.current(),
       commands: [.move, .click, .drag, .scroll, .press, .hold, .release, .text, .launch],
-      inspectKinds: [])
+      inspectKinds: [.accessibility, .text, .still])
   }
 
   /// Sends a diagnostic to Go.
