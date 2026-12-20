@@ -12,7 +12,7 @@ from a5_planner_helpers import ScriptedProvider, end, frame, turn
 
 from anydive.chain import ChainReport, ChainRunner, ChainTimings, Expect, Step
 from anydive.chain.runner import StepOutcome
-from anydive.config import load_config
+from anydive.config import ConfigError, load_config
 from anydive.interfaces import (
     Assertion,
     CheckResult,
@@ -357,3 +357,15 @@ async def test_fast_turn_written_as_text_does_not_hand_over() -> None:
     steps = p.take_steps()
     assert [s.target for s in steps] == ["Next"] and p.recovered == 1
     assert p._reason is None
+
+
+def test_fast_planner_is_off_on_macos_unless_listed(tmp_path: Path) -> None:
+    # macOS G-1 data: Claude finishes textedit-hello-save in one burst; the fast planner's
+    # steps rarely ground there, so it only added turns (A-6.11). Browser keeps it.
+    env = {"ANYDIVE_HOME": str(tmp_path), "ANTHROPIC_API_KEY": "sk-ant-test-0000"}
+    assert load_config(env).loop.fast_planner_targets == ("browser",)
+    (tmp_path / "anydive.toml").write_text('[loop]\nfast_planner_targets = ["browser", "macos"]\n')
+    assert load_config(env).loop.fast_planner_targets == ("browser", "macos")
+    (tmp_path / "anydive.toml").write_text('[loop]\nfast_planner_targets = "macos"\n')
+    with pytest.raises(ConfigError, match="fast_planner_targets"):
+        load_config(env)

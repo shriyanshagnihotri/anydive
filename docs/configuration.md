@@ -52,8 +52,10 @@ freshness_ms = 1500
 keep_frames = 3
 route_easy = false
 fast_planner = "openrouter:qwen/qwen4-35b-a3b"   # unset by default
+fast_planner_targets = ["browser"]
 max_repairs = 2
 derive_checks = true
+compose_drawings = true
 
 [executor]
 url = "ws://127.0.0.1:7878/v0/session"
@@ -75,8 +77,10 @@ path = "~/.anydive/policy.yaml"
 | `loop.route_easy` | `false` | Send easy steps to `models.easy` (ADR-0016). An easy step is one right after a planner turn whose actions all succeeded. When `easy` is on another provider than the planner, each easy step gets a fresh conversation and may make at most one named click followed by typing or a key |
 | `loop.executor_model` | unset | Fast executor model (ADR-0017), e.g. `openrouter:qwen/qwen4-35b-a3b`. When set and the planner is Claude, Claude may name up to 6 steps in one `plan_steps` call; each is grounded from a DOM readback by its label (the model points at it only when no node carries the label), acted on and checked by readback before the next. Any doubt stops the chain and returns to Claude. Unset, or without that provider's key: off. Turns `route_easy` off |
 | `loop.fast_planner` | unset | Fast planner (ADR-0018), e.g. `openrouter:qwen/qwen4-35b-a3b`. When set and the planner is Claude, the fast model plans first with named steps (`plan_steps`), each grounded and checked by readback; Claude takes over on a chain break, a refused or invalid plan, no screen change, or turns without progress. The fast model cannot finish: its `done` is checked against the task's assertions, or confirmed by Claude when there are none. Also serves as the executor model when `loop.executor_model` is unset. Unset, or without that provider's key: off |
+| `loop.fast_planner_targets` | `["browser"]` | Targets on which `loop.fast_planner` is used. On any other target the run behaves as if `fast_planner` were unset. macOS is left out by default: there Claude finishes short tasks such as `textedit-hello-save` in one burst, and the fast planner only added turns (median 11.1 s against 9.7 s, $0.031 against $0.023 a run). Add `"macos"` to try it there |
 | `loop.max_repairs` | `2` | Verify-and-repair at done (ADR-0019). When the planner declares the task done, the checks run first; if one fails or stays unknown, Claude gets the failing checks with the newest frame and readback and makes repair turns, up to this many times. Out of repairs: the run fails with "verification failed after N repairs". `0` turns it off: the end check decides, as before |
 | `loop.derive_checks` | `true` | With no assertions given, Claude derives 1-3 success criteria (`text_visible`, `element_state`, `url_is`, `file_exists`) from the instruction at run start, alongside the first planner turn (ADR-0019). A derived criterion that does not pass goes to the judge, then to one Claude confirm against the instruction, before a repair |
+| `loop.compose_drawings` | `true` | Drawing phase (ADR-0021). When the instruction asks for a drawing and the planner is Claude, AnyDive first explores the app (which tools and colour controls exist, proved by one test stroke each, then undone), then composes the whole picture in one high-effort Claude call as layers from back to front, and draws it layer by layer, checking each layer against a screenshot and redrawing what is missing. The planner then gets a note of what was drawn. `false` turns it off: the planner draws step by step |
 | `executor.url` | `ws://127.0.0.1:7878/v0/session` | Same as `ANYDIVE_EXECUTOR_URL` |
 | `policy.path` | unset | Same as `ANYDIVE_POLICY`. `~` is expanded |
 
@@ -103,7 +107,8 @@ It stops with an error when:
   environment instead.
 - A model reference is not `provider:model`, or names an unknown provider or role.
 - `max_fps`, `max_width`, `freshness_ms` or `keep_frames` is not a positive integer.
-- `route_easy` or `derive_checks` is not `true` or `false`.
+- `route_easy`, `derive_checks` or `compose_drawings` is not `true` or `false`.
+- `fast_planner_targets` is not a list of names.
 - `max_repairs` is not a whole number of 0 or more.
 - `executor_model` or `fast_planner` is not a `provider:model` string. (A valid one whose provider has
   no key is quietly turned off.)

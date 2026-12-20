@@ -1,0 +1,6 @@
+# Drawing tasks (A-6.11): the drawing phase on the canvas fixture. Judged against the rubric in
+# each task's notes as well as its structural check.
+name: drawing
+files: [tasks/drawing.yaml]
+include: ["*"]
+repeats: 3

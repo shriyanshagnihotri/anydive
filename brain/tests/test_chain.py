@@ -229,6 +229,7 @@ class FakePage:
         note: str,
         *,
         secure: bool | None = None,
+        batch: str | None = None,
     ) -> ResultBody:
         self.acts.append((ctype, args))
         if ctype is CommandType.TEXT:

@@ -29,6 +29,7 @@ from datetime import UTC, datetime
 from typing import Any, Final
 
 from anydive.chain import ChainReport, ChainRunner
+from anydive.draw import DrawRunner
 from anydive.interfaces import (
     AllowAllGate,
     Assertion,
@@ -223,6 +224,7 @@ class AgentLoop:
         confirm: ClaudeConfirm | None = None,
         score_assertions: Sequence[Assertion] = (),
         approver: Approver | None = None,
+        drawer: DrawRunner | None = None,
     ) -> None:
         self.planner = planner
         self.run_id = run_id or uuid.uuid4().hex[:12]
@@ -264,6 +266,8 @@ class AgentLoop:
         #: Checked at the end only so the trace has rows to score; never seen by the loop.
         self._score = tuple(score_assertions)
         self._route_easy = route_easy
+        #: The drawing phase run before the first turn of a drawing task (A-6.11).
+        self._drawer = drawer
         self._chain = chain
         self._locator = executor_locator
         self._role = "planner"
@@ -315,6 +319,7 @@ class AgentLoop:
                 self._derive = asyncio.create_task(self._deriver.derive(instruction))
             if start_url:
                 await self._launch(start_url)
+            await self._draw(instruction)
             done = await self._drive()
             if done.outcome is Outcome.SUCCESS:
                 checks = self._verified or await self._check(assertions)
@@ -413,6 +418,28 @@ class AgentLoop:
             idle = idle + 1 if turn.first_ready_ns is None else 0
             if idle >= _MAX_IDLE_TURNS:
                 return _Finished(Outcome.FAILURE, "the model stopped acting")
+
+    async def _draw(self, instruction: str) -> None:
+        """Explore, compose and draw a picture before the first turn (A-6.11, ADR-0021)."""
+        if self._drawer is None or not self._drawer.wants(instruction) or self._task is None:
+            return
+        client = self._require_client()
+        await client.frames.wait_newer(None, self._t.settle_s * _SETTLE_ROUNDS)
+        turn = _Turn(started_ns=time.monotonic_ns())
+        self._current = turn
+        io = _LoopActuator(self, client, turn, self._task)
+        remaining = self._remaining()
+        try:
+            report = await asyncio.wait_for(self._drawer.run(instruction, io), remaining)
+        except TimeoutError:
+            self._record_results(client, turn.commands)
+            raise _Finished(Outcome.ABORTED, "time budget used up") from None
+        finally:
+            self._record_side_calls(self._drawer, "planner", "d")
+        self._record_results(client, turn.commands)
+        self._results, self._readbacks = [], []
+        self._note = report.note()
+        self._check_budgets()
 
     async def _turn(self, task: TaskState) -> _Turn:
         client = self._require_client()
@@ -1217,14 +1244,20 @@ class _LoopActuator:
         note: str,
         *,
         secure: bool | None = None,
+        batch: str | None = None,
     ) -> ResultBody:
         client = self._client
         cid = client.new_id("x")
-        pointer = ctype in (CommandType.CLICK, CommandType.SCROLL, CommandType.MOVE)
+        pointer = ctype in (
+            CommandType.CLICK,
+            CommandType.SCROLL,
+            CommandType.MOVE,
+            CommandType.DRAG,
+        )
         based = frame or client.latest_frame()
         command = Command(
             id=cid,
-            batch=cid,
+            batch=batch or cid,
             revision=self._task.revision,
             based_on_frame=based.frame_id if pointer and based is not None else None,
             state=CommandState.READY,

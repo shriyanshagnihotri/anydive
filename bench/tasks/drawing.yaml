@@ -1,0 +1,37 @@
+# A-6.11 drawing tasks (ADR-0021) on the self-written canvas fixture (fixtures/web/canvas.html).
+# Not in the full suite: run with `--suite drawing`. The http_json check is structural (enough
+# elements, kinds, fills, colours and a title); the picture itself is judged against the rubric
+# in notes (a Claude judge on the final frame, plus a person).
+tasks:
+  - id: canvas-landscape-house
+    title: Detailed landscape with a house
+    group: multi_step
+    target: browser
+    instruction: Draw a detailed landscape with a house.
+    start_url: "{base_url}/canvas.html?run={run_id}"
+    setup:
+      - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
+    assertions:
+      - {kind: http_json, url: "{base_url}/api/state/{run_id}/scene", pointer: /rubric/basic, equals: true}
+    time_limit_s: 600
+    max_steps: 40
+    notes: >-
+      Owner's reference rubric, one point each: snow-capped mountains drawn as polylines; a house
+      with roof, door and windows; two pine trees; a sun with rays; birds; a lake with ripples;
+      rolling hills with plants; everything filled with colour; every requested element present;
+      correct layering (sky behind mountains behind hills behind house); no stray marks; a title.
+    mock:
+      screen_text: "Peaceful Countryside 78 elements"
+      plan:
+        - think_ms: 9000
+          tokens: {in: 9000, cached: 0, out: 12000}
+          commands:
+            - {type: press, args: {keys: [r]}}
+            - {type: drag, args: {from: {x: 300, y: 100}, to: {x: 1200, y: 400}, button: left}}
+        - think_ms: 900
+          tokens: {in: 6000, cached: 5000, out: 60}
+          commands:
+            - {type: stop, args: {outcome: done, reason: drawn}}
+      effects:
+        state:
+          scene: {count: 78, kinds: {line: 40, rectangle: 20, ellipse: 12, draw: 5, text: 1}, filled: 60, colours: 30, texts: [Peaceful Countryside], rubric: {basic: true}}

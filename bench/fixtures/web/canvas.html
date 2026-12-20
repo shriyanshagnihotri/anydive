@@ -1,0 +1,162 @@
+<!doctype html>
+<!-- A-6.11 bench fixture: a small drawing app for the drawing phase (ADR-0021). Self-written.
+     Toolbar buttons (keys): Select v, Line l, Draw p, Rectangle r, Ellipse o, Text t, Undo.
+     While a tool is active a properties panel shows Stroke and Background buttons (each opens a
+     hex textbox of the same name) and Edges radios Sharp/Round. Line: click points, Enter or
+     Escape ends, a click on the first point closes it. Draw: press, move, release. Rectangle and
+     Ellipse: drag corner to corner. Text: click, type, Escape. Every change posts a summary to
+     state key "scene" (with ?run=) and updates #status. -->
+<html lang="en"><head><meta charset="utf-8"><title>Fixture: canvas</title>
+<script src="bench.js"></script>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; font: 14px system-ui, sans-serif; background: #fff; }
+#board { position: fixed; inset: 0; cursor: crosshair; }
+#tools { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px;
+  padding: 4px; background: #f4f4f8; border-radius: 8px; box-shadow: 0 1px 4px #0003; }
+#tools button { width: 40px; height: 36px; border: 0; border-radius: 6px; background: none; font-size: 16px; }
+#tools button[aria-pressed="true"] { background: #dcdcf8; }
+#panel { position: fixed; top: 70px; left: 12px; width: 190px; padding: 12px; background: #f9f9fb;
+  border-radius: 8px; box-shadow: 0 1px 4px #0003; }
+#panel h2 { font-size: 12px; margin: 8px 0 4px; font-weight: 500; }
+.swatch { width: 28px; height: 28px; border: 1px solid #888; border-radius: 4px; }
+.popup { display: block; margin-top: 4px; width: 120px; }
+#status { position: fixed; bottom: 8px; left: 12px; margin: 0; color: #555; }
+</style></head>
+<body>
+<canvas id="board" aria-label="Drawing canvas"></canvas>
+<nav id="tools" aria-label="Tools">
+  <button type="button" data-tool="select" aria-label="Select" title="Select (v)">&#x2196;</button>
+  <button type="button" data-tool="line" aria-label="Line" title="Line (l)">&#x2571;</button>
+  <button type="button" data-tool="draw" aria-label="Draw" title="Draw (p)">&#x270e;</button>
+  <button type="button" data-tool="rectangle" aria-label="Rectangle" title="Rectangle (r)">&#x25ad;</button>
+  <button type="button" data-tool="ellipse" aria-label="Ellipse" title="Ellipse (o)">&#x25ef;</button>
+  <button type="button" data-tool="text" aria-label="Text" title="Text (t)">A</button>
+  <button type="button" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)">&#x21b6;</button>
+</nav>
+<section id="panel" aria-label="Properties" hidden>
+  <h2>Stroke</h2>
+  <button type="button" class="swatch" id="stroke-btn" aria-label="Stroke"></button>
+  <input class="popup" id="stroke-hex" type="text" aria-label="Stroke" hidden>
+  <h2>Background</h2>
+  <button type="button" class="swatch" id="fill-btn" aria-label="Background"></button>
+  <input class="popup" id="fill-hex" type="text" aria-label="Background" hidden>
+  <h2>Edges</h2>
+  <div role="radiogroup" aria-label="Edges">
+    <label><input type="radio" name="edges" value="sharp" aria-label="Sharp"> Sharp</label>
+    <label><input type="radio" name="edges" value="round" aria-label="Round" checked> Round</label>
+  </div>
+</section>
+<p id="status" role="status">0 elements</p>
+<script>
+"use strict";
+const board = document.getElementById("board"), g = board.getContext("2d");
+const panel = document.getElementById("panel");
+const style = {stroke: "#1e1e1e", fill: "", edges: "round"};
+const els = [];
+let tool = "select", cur = null, typing = null;
+
+function setTool(t) {
+  commit();
+  tool = t;
+  document.querySelectorAll("#tools [data-tool]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tool === t)));
+  panel.hidden = t === "select";
+}
+function popup(btn, input, key) {
+  btn.onclick = () => {
+    input.hidden = !input.hidden;
+    if (!input.hidden) { input.value = style[key].replace("#", ""); input.focus(); }
+  };
+  input.oninput = () => {
+    const hex = input.value.trim().replace(/^#/, "");
+    if (/^[0-9a-f]{6}$/i.test(hex)) { style[key] = "#" + hex.toLowerCase(); paintSwatches(); }
+  };
+  input.onkeydown = e => { if (e.key === "Escape" || e.key === "Enter") { input.hidden = true; e.stopPropagation(); } };
+}
+function paintSwatches() {
+  document.getElementById("stroke-btn").style.background = style.stroke;
+  document.getElementById("fill-btn").style.background = style.fill || "repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0/8px 8px";
+}
+popup(document.getElementById("stroke-btn"), document.getElementById("stroke-hex"), "stroke");
+popup(document.getElementById("fill-btn"), document.getElementById("fill-hex"), "fill");
+document.querySelectorAll("input[name=edges]").forEach(r => r.onchange = () => { style.edges = r.value; });
+document.querySelectorAll("#tools [data-tool]").forEach(b => b.onclick = () => setTool(b.dataset.tool));
+document.getElementById("undo").onclick = () => { commit(); els.pop(); changed(); };
+
+function start(kind, x, y) { cur = {kind, pts: [[x, y]], stroke: style.stroke, fill: style.fill, edges: style.edges, closed: false, text: ""}; }
+function commit() {
+  if (typing) { if (typing.text) els.push(typing); typing = null; }
+  if (cur && (cur.kind !== "line" || cur.pts.length > 1)) els.push(cur);
+  cur = null;
+  changed();
+}
+board.addEventListener("pointerdown", e => {
+  const [x, y] = [e.offsetX, e.offsetY];
+  if (tool === "line") {
+    if (!cur) start("line", x, y);
+    else {
+      const [fx, fy] = cur.pts[0];
+      if (cur.pts.length > 2 && Math.hypot(x - fx, y - fy) < 10) { cur.pts.push([fx, fy]); cur.closed = true; commit(); }
+      else cur.pts.push([x, y]);
+    }
+  } else if (tool === "text") { commit(); typing = {kind: "text", pts: [[x, y]], stroke: style.stroke, fill: "", text: ""}; }
+  else if (tool !== "select") { start(tool, x, y); board.setPointerCapture(e.pointerId); }
+  draw();
+});
+board.addEventListener("pointermove", e => {
+  if (!cur || e.buttons !== 1 || tool === "line") return;
+  if (tool === "draw") cur.pts.push([e.offsetX, e.offsetY]); else cur.pts[1] = [e.offsetX, e.offsetY];
+  draw();
+});
+board.addEventListener("pointerup", () => { if (cur && tool !== "line") commit(); });
+document.addEventListener("keydown", e => {
+  if (e.target instanceof HTMLInputElement) return;
+  if (typing) {
+    if (e.key === "Escape") commit();
+    else if (e.key === "Backspace") typing.text = typing.text.slice(0, -1);
+    else if (e.key.length === 1) typing.text += e.key;
+    draw(); e.preventDefault(); return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === "z") { document.getElementById("undo").click(); e.preventDefault(); return; }
+  if (e.key === "Escape" || e.key === "Enter") { commit(); return; }
+  const t = {v: "select", l: "line", p: "draw", r: "rectangle", o: "ellipse", t: "text"}[e.key];
+  if (t) setTool(t);
+});
+
+function path(el) {
+  const p = el.pts;
+  g.beginPath();
+  if (el.kind === "rectangle" && p[1]) g.rect(p[0][0], p[0][1], p[1][0] - p[0][0], p[1][1] - p[0][1]);
+  else if (el.kind === "ellipse" && p[1]) g.ellipse((p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2,
+    Math.abs(p[1][0] - p[0][0]) / 2, Math.abs(p[1][1] - p[0][1]) / 2, 0, 0, 2 * Math.PI);
+  else p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+}
+function shape(el) {
+  if (el.kind === "text") { g.fillStyle = el.stroke; g.font = "20px system-ui"; g.fillText(el.text, el.pts[0][0], el.pts[0][1]); return; }
+  g.lineJoin = g.lineCap = el.edges === "sharp" ? "miter" : "round";
+  path(el);
+  if (el.fill && (el.kind !== "line" || el.closed) && el.kind !== "draw") { g.fillStyle = el.fill; g.fill(); }
+  g.strokeStyle = el.stroke; g.lineWidth = 2; g.stroke();
+}
+function draw() {
+  board.width = innerWidth; board.height = innerHeight;
+  [...els, cur, typing].filter(Boolean).forEach(shape);
+}
+function summary() {
+  const kinds = {};
+  els.forEach(e => { kinds[e.kind] = (kinds[e.kind] || 0) + 1; });
+  const filled = els.filter(e => e.fill).length;
+  const colours = new Set(els.flatMap(e => [e.stroke, e.fill]).filter(Boolean)).size;
+  const texts = els.filter(e => e.kind === "text").map(e => e.text);
+  return {count: els.length, kinds, filled, colours, texts,
+          rubric: {basic: els.length >= 20 && Object.keys(kinds).length >= 4 && filled >= 10 && colours >= 6 && texts.length >= 1}};
+}
+function changed() {
+  draw();
+  const s = summary();
+  document.getElementById("status").textContent = `${s.count} elements`;
+  benchSave("scene", s);
+}
+addEventListener("resize", draw);
+paintSwatches(); setTool("select"); draw();
+</script>
+</body></html>

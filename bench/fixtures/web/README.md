@@ -58,3 +58,24 @@ from a fixed list (`Anchor` first, `Whistle` last, alphabetical), a category cyc
 | `results` | `ol aria-label=Results` | Hidden until loaded; 3 `li data-rank` items: "Alpha reef survey", "Bravo wreck dive", "Charlie night dive" |
 
 Results appear 1500 ms after the click (`?delay=<ms>`). Both delays accept 0 to 10000.
+
+## canvas.html: a small drawing app (A-6.11)
+
+A self-written stand-in for a whiteboard app, for the drawing phase (ADR-0021) and the `drawing`
+suite. No library and no external requests.
+
+| Id / name | Element | Notes |
+| --- | --- | --- |
+| `board` | `canvas` "Drawing canvas" | Fills the window |
+| `tools` | `nav` "Tools" | Buttons Select (`v`), Line (`l`), Draw (`p`), Rectangle (`r`), Ellipse (`o`), Text (`t`), Undo (Ctrl/Cmd+Z) |
+| `panel` | `section` "Properties" | Shown while a tool other than Select is active |
+| `stroke-btn`, `fill-btn` | buttons "Stroke", "Background" | Each toggles a textbox of the same name (`stroke-hex`, `fill-hex`) that takes a 6-digit hex colour; Enter or Escape closes it |
+| `edges` | radios "Sharp", "Round" | Round by default |
+| `status` | `p role=status` | "N elements" |
+
+Line: click the points; Enter or Escape ends it, a click within 10 px of the first point closes
+it (a closed line is filled with the Background colour). Draw: press, move, release (never
+filled). Rectangle and Ellipse: drag corner to corner. Text: click, type, Escape. Styles are sticky
+across elements and tools. With `?run=` every change posts the summary `{count, kinds, filled,
+colours, texts, rubric: {basic}}` to state key `scene`; `basic` is true for at least 20 elements of
+4 kinds, 10 filled, 6 colours and one text.

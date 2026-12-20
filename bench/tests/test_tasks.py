@@ -132,3 +132,17 @@ def test_resolve_suite_unknown() -> None:
     with pytest.raises(TaskError):
         resolve_suite("does-not-exist")
     assert resolve_suite(str(BENCH_DIR / "suites" / "smoke.yaml")).name == "smoke.yaml"
+
+
+def test_drawing_suite_and_canvas_fixture() -> None:
+    # A-6.11: the drawing task stays out of "full"; its fixture is self-written and offline.
+    drawing = load_suite(resolve_suite("drawing"))
+    assert [t.id for t in drawing.tasks] == ["canvas-landscape-house"]
+    task = drawing.tasks[0]
+    assert task.mock is not None
+    assert "rubric" in (BENCH_DIR / "tasks" / "drawing.yaml").read_text()
+    assert task.id not in {t.id for t in load_suite(resolve_suite("full")).tasks}
+    page = (BENCH_DIR / "fixtures" / "web" / "canvas.html").read_text()
+    for name in ('aria-label="Stroke"', 'aria-label="Background"', 'aria-label="Undo"'):
+        assert name in page
+    assert "http://" not in page and "https://" not in page

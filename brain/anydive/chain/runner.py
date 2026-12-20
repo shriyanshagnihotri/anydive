@@ -83,9 +83,11 @@ class Actuator(Protocol):
         note: str,
         *,
         secure: bool | None = None,
+        batch: str | None = None,
     ) -> ResultBody:
         """Send one command. ``secure`` (text only): whether the field is secure, None when
-        not known; the trace keeps typed text only when it is known not to be (C-7)."""
+        not known; the trace keeps typed text only when it is known not to be (C-7).
+        ``batch``: the C-2 batch to send it in (default: a batch of its own)."""
         ...
 
     async def wait_frame(self, after: FrameBody | None, within_s: float) -> None: ...

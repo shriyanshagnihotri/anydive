@@ -117,10 +117,15 @@ class LoopConfig:
     executor_model: ModelRef | None = None
     #: Fast model that plans first; Claude takes over on doubt (A-6.9). None: off.
     fast_planner: ModelRef | None = None
+    #: Targets on which ``fast_planner`` is used. Not macOS by default: there Claude finishes
+    #: short tasks in one burst and the fast planner only added turns (A-6.11 notes).
+    fast_planner_targets: tuple[str, ...] = ("browser",)
     #: Repair episodes after a ``done`` whose checks did not pass (A-6.9). 0: none.
     max_repairs: int = 2
     #: Derive success criteria from the instruction when no assertions are given (A-6.9).
     derive_checks: bool = True
+    #: Explore, compose and draw in checked layers for a drawing task (A-6.11, ADR-0021).
+    compose_drawings: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,6 +220,13 @@ def _bool(section: Mapping[str, Any], name: str, default: bool = False) -> bool:
     return value
 
 
+def _names(section: Mapping[str, Any], name: str, default: tuple[str, ...]) -> tuple[str, ...]:
+    value = section.get(name, list(default))
+    if not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
+        raise ConfigError(f"{name} must be a list of names, got {value!r}")
+    return tuple(value)
+
+
 def _optional_model(
     section: Mapping[str, Any], name: str, available: frozenset[str]
 ) -> ModelRef | None:
@@ -286,8 +298,10 @@ def load_config(env: Mapping[str, str] | None = None, config_file: Path | None =
             route_easy=_bool(loop_section, "route_easy"),
             executor_model=_optional_model(loop_section, "executor_model", available),
             fast_planner=_optional_model(loop_section, "fast_planner", available),
+            fast_planner_targets=_names(loop_section, "fast_planner_targets", ("browser",)),
             max_repairs=_count(loop_section, "max_repairs", 2),
             derive_checks=_bool(loop_section, "derive_checks", True),
+            compose_drawings=_bool(loop_section, "compose_drawings", True),
         ),
     )
     _validate(config)

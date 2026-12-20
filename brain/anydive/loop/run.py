@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from anydive.chain import ChainRunner, ModelLocator
 from anydive.config import Config, ModelRef, load_config
+from anydive.draw import DrawRunner, ToolCaller
 from anydive.interfaces import (
     Assertion,
     Gate,
@@ -177,7 +178,7 @@ async def run_task(
     # Claude names steps, a fast executor model carries them out (A-6.8).
     chain: ChainRunner | None = None
     locator: ModelLocator | None = None
-    fast_ref = cfg.loop.fast_planner
+    fast_ref = cfg.loop.fast_planner if target in cfg.loop.fast_planner_targets else None
     exec_ref = cfg.loop.executor_model or fast_ref
     if exec_ref is not None and planner_ref.provider == "anthropic":
         strong = StepPlanner(
@@ -232,6 +233,11 @@ async def run_task(
         if cfg.loop.derive_checks and not assertions:
             deriver = CriteriaDeriver(check_provider, planner_ref.model, "anthropic")
         confirm = ClaudeConfirm(check_provider, planner_ref.model, "anthropic")
+    drawer = None
+    if check_provider is not None and planner_ref.provider == "anthropic":
+        if cfg.loop.compose_drawings:
+            save = cfg.runs_dir / run_id if run_id else None
+            drawer = DrawRunner(ToolCaller(check_provider, planner_ref.model), save_dir=save)
     loop = AgentLoop(
         planner,
         make_client,
@@ -255,6 +261,7 @@ async def run_task(
         confirm=confirm,
         score_assertions=score,
         approver=approver,
+        drawer=drawer,
     )
     try:
         return await loop.run(
