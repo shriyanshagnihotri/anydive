@@ -15,12 +15,13 @@ from anydive.interfaces import (
     Provider,
     Router,
     TraceSink,
+    VoiceFront,
 )
 from anydive.loop.agent import AgentLoop, Budgets, LoopTimings, RunOutcome
 from anydive.loop.client import ExecutorClient, ReconnectPolicy
 from anydive.planner.anthropic import AnthropicProvider
 from anydive.planner.claude import ClaudePlanner
-from anydive.proto import CaptureOptions, ImageFormat
+from anydive.proto import CaptureOptions, ImageFormat, InstructionSource
 from anydive.verify import ReadbackOracle
 
 __all__ = ["DEFAULT_PLANNER", "run_task"]
@@ -51,6 +52,8 @@ async def run_task(
     timings: LoopTimings | None = None,
     reconnect: ReconnectPolicy | None = None,
     interactive: bool = True,
+    voice: VoiceFront | None = None,
+    instruction_source: InstructionSource = InstructionSource.API,
 ) -> RunOutcome:
     """Run one task against an executor and return how it ended.
 
@@ -59,7 +62,9 @@ async def run_task(
     ``time_limit_s`` and ``max_steps`` override the matching ``budgets`` fields. The C-7 trace
     goes to ``trace`` or, given ``trace_path``, to a JSON-lines file there. Gate and Router
     default to the W-1 implementations (allow all, configured models); Oracle defaults to A-8's
-    :class:`~anydive.verify.ReadbackOracle` (ADR-0012).
+    :class:`~anydive.verify.ReadbackOracle` (ADR-0012). With ``voice``, each event of that
+    front is a revision of this run; ``instruction_source`` is the C-1 source of
+    ``instruction`` (ADR-0014).
     """
     cfg = config or load_config()
     planner_ref = ModelRef.parse(model or str(cfg.models.get("planner") or DEFAULT_PLANNER))
@@ -103,9 +108,12 @@ async def run_task(
         keep_frames=cfg.loop.keep_frames,
         reconnect=reconnect,
         interactive=interactive,
+        voice=voice,
     )
     try:
-        return await loop.run(instruction, assertions, start_url=start_url)
+        return await loop.run(
+            instruction, assertions, start_url=start_url, source=instruction_source
+        )
     finally:
         if file_sink is not None:
             file_sink.close()

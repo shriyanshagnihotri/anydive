@@ -43,6 +43,7 @@ from anydive.interfaces import (
     TaskState,
     TraceSink,
     UnknownOracle,
+    VoiceFront,
 )
 from anydive.interfaces.types import CheckVerdict
 from anydive.loop.client import (
@@ -181,6 +182,7 @@ class AgentLoop:
         keep_frames: int = 3,
         reconnect: ReconnectPolicy | None = None,
         interactive: bool = True,
+        voice: VoiceFront | None = None,
     ) -> None:
         self.planner = planner
         self.run_id = run_id or uuid.uuid4().hex[:12]
@@ -198,7 +200,8 @@ class AgentLoop:
         self._reconnect = reconnect or ReconnectPolicy()
         self._interactive = interactive
         self._metrics = MetricsRecorder()
-        self._instructions: asyncio.Queue[str] = asyncio.Queue()
+        self._instructions: asyncio.Queue[tuple[str, InstructionSource]] = asyncio.Queue()
+        self._voice = voice
         self._client: ExecutorClient | None = None
         self._t0 = time.monotonic_ns()
         self._task: TaskState | None = None
@@ -216,9 +219,9 @@ class AgentLoop:
 
     # --- public -------------------------------------------------------------------------------
 
-    def instruct(self, text: str) -> None:
+    def instruct(self, text: str, source: InstructionSource = InstructionSource.TEXT) -> None:
         """Give a new or corrected instruction; the current turn is cancelled."""
-        self._instructions.put_nowait(text)
+        self._instructions.put_nowait((text, source))
 
     @property
     def client(self) -> ExecutorClient | None:
@@ -231,16 +234,22 @@ class AgentLoop:
         assertions: Sequence[Assertion] = (),
         *,
         start_url: str | None = None,
+        source: InstructionSource = InstructionSource.API,
     ) -> RunOutcome:
-        """Run the task to its end and return how it ended. Never raises for run failures."""
+        """Run the task to its end and return how it ended. Never raises for run failures.
+
+        ``source`` is the C-1 source of ``instruction``. With a ``voice`` front, each of its
+        events is a new instruction for this run (ADR-0014).
+        """
         self._t0 = time.monotonic_ns()
         self._trace.start()
         started_at = datetime.now(UTC).isoformat()
         self._run_row(started_at, None, Outcome.RUNNING)
         checks: tuple[CheckResult, ...] = ()
+        listener = asyncio.create_task(self._listen()) if self._voice is not None else None
         try:
             await self._open()
-            await self._new_instruction(instruction, InstructionSource.API)
+            await self._new_instruction(instruction, source)
             if start_url:
                 await self._launch(start_url)
             done = await self._drive()
@@ -253,6 +262,8 @@ class AgentLoop:
         except (ExecutorError, OSError) as exc:
             done = _Finished(Outcome.ERROR, "executor unavailable", str(exc))
         finally:
+            if listener is not None:
+                await _cancel(listener)
             await self._close()
         self._run_row(started_at, datetime.now(UTC).isoformat(), done.outcome)
         await self._trace.aclose()
@@ -488,7 +499,13 @@ class AgentLoop:
 
     # --- interruptions ------------------------------------------------------------------------
 
-    async def _interruption(self) -> SessionEvent | str:
+    async def _listen(self) -> None:
+        """Forwards the voice front's events into the instruction queue (ADR-0014)."""
+        assert self._voice is not None
+        async for event in self._voice.instructions():
+            self._instructions.put_nowait((event.text, event.source))
+
+    async def _interruption(self) -> SessionEvent | tuple[str, InstructionSource]:
         """Wait for something that cancels the current turn."""
         client = self._require_client()
         while True:
@@ -525,9 +542,9 @@ class AgentLoop:
                 await client.withdraw(command)
         turn.announced.clear()
 
-    async def _handle(self, event: SessionEvent | str) -> None:
-        if isinstance(event, str):
-            await self._new_instruction(event, InstructionSource.TEXT)
+    async def _handle(self, event: SessionEvent | tuple[str, InstructionSource]) -> None:
+        if isinstance(event, tuple):
+            await self._new_instruction(*event)
         elif isinstance(event, TakeoverEvent):
             await self._takeover(event)
         elif isinstance(event, DisconnectEvent | StopEvent):

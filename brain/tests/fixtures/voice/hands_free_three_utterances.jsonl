@@ -1,0 +1,23 @@
+{"engine":"speech_transcriber","event":"ready","hands_free":true,"hotkey":"right_option","locale":"en-US","v":1}
+{"event":"state","state":"listening"}
+{"event":"partial","text":"Open","utterance":1}
+{"event":"partial","text":"Open text","utterance":1}
+{"event":"partial","text":"Open text edit","utterance":1}
+{"event":"partial","text":"Open text edit an","utterance":1}
+{"event":"partial","text":"Open text edit anti","utterance":1}
+{"event":"state","state":"transcribing"}
+{"event":"partial","text":"Open text edit antiP","utterance":1}
+{"event":"partial","text":"Open text edit antiPill","utterance":1}
+{"event":"partial","text":"Open text edit antiPillow.","utterance":1}
+{"event":"partial","text":"Open text edit anti-pillow.","utterance":1}
+{"event":"final","final_ms":86,"speech_ms":2700,"text":"Open text edit anti-pillow.","utterance":1}
+{"event":"partial","text":"Actually","utterance":2}
+{"event":"partial","text":"Actually,","utterance":2}
+{"event":"partial","text":"Actually, make","utterance":2}
+{"event":"partial","text":"Actually, make it","utterance":2}
+{"event":"partial","text":"Actually, make it b","utterance":2}
+{"event":"partial","text":"Actually, make it bold","utterance":2}
+{"event":"state","state":"transcribing"}
+{"event":"partial","text":"Actually, make it bold.","utterance":2}
+{"event":"partial","text":"Actually, make it bold.","utterance":2}
+{"event":"final","final_ms":50,"speech_ms":2358,"text":"Actually, make it bold.","utterance":2}
