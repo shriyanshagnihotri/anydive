@@ -1,0 +1,325 @@
+"""Claude planner: the C-6 ``Planner`` default (A-5.3).
+
+Each :meth:`ClaudePlanner.plan` call is one model turn. It first answers the previous turn's
+tool calls from the observation (results, readbacks, newest frame), then streams the next call
+and yields C-2 commands as the tool calls stream in:
+
+1. when a ``tool_use`` block opens and its first command type is known from the name, an
+   ``announced`` command reserves its place in the executor queue (DR-1, "announce early");
+2. when the block closes with complete input, the call is mapped (:mod:`.mapping`) and its
+   commands are yielded ``ready``, the first one reusing the announced id;
+3. a call that cannot be mapped stops the batch: its announced command is yielded
+   ``withdrawn`` and no later call of the turn produces commands (they are answered with the
+   documented halt text next turn).
+
+The planner keeps no state the loop has to manage beyond calling ``plan`` again with the next
+observation. If the consumer stops iterating early (a new instruction, a takeover), the partial
+turn is discarded and the next turn starts a new epoch (:mod:`.context`).
+"""
+
+from __future__ import annotations
+
+import itertools
+from collections.abc import AsyncGenerator, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Final
+
+from anydive.interfaces import (
+    ModelEventKind,
+    ModelRequest,
+    Observation,
+    PlannedCommand,
+    Provider,
+    TaskState,
+)
+from anydive.planner.anthropic import AnthropicTurnEnd, CallTiming
+from anydive.planner.context import Conversation, Summary
+from anydive.planner.mapping import (
+    COMPUTER_TOOLSET,
+    CallPlan,
+    MapContext,
+    announces_frame,
+    first_command_type,
+    map_call,
+)
+from anydive.planner.results import CallOutcome, render_results
+from anydive.planner.tools import CUSTOM_TOOLS, planner_tools, system_prompt
+from anydive.proto import Command, CommandState, FrameBody
+
+__all__ = ["ClaudePlanner", "PlannerError", "PlannerRefusal", "TurnReport"]
+
+_CUSTOM_NAMES: Final = frozenset(str(t["name"]) for t in CUSTOM_TOOLS)
+_NO_TOOL_NOTE: Final = "You called no tool. Continue the task with the tools, or call finish."
+
+
+class PlannerError(Exception):
+    """The model call failed. The message never contains a key."""
+
+
+class PlannerRefusal(PlannerError):
+    """The model declined the request (``stop_reason: refusal``)."""
+
+
+@dataclass(frozen=True, slots=True)
+class TurnReport:
+    """What one planner turn did, for the loop's metrics and trace."""
+
+    turn: int
+    batch: str
+    model: str
+    calls: tuple[CallPlan, ...] = ()
+    text: str = ""
+    stop_reason: str | None = None
+    input_tokens: int = 0
+    cached_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float | None = None
+    timing: CallTiming | None = None
+    new_epoch: bool = False
+    previous_outcomes: tuple[CallOutcome, ...] = field(default=())
+
+
+class ClaudePlanner:
+    """Plans batches of C-2 commands with Claude and the computer use toolset.
+
+    ``model`` may be changed between turns (the loop sets it from the ``Router``).
+    """
+
+    def __init__(
+        self,
+        provider: Provider,
+        model: str,
+        *,
+        target: str = "macos",
+        keep_frames: int = 3,
+        max_images: int = 12,
+        max_tokens: int = 4096,
+        metadata: Mapping[str, str] | None = None,
+        id_prefix: str = "a",
+    ) -> None:
+        self.provider = provider
+        self.model = model
+        self.summary = Summary()
+        self.reports: list[TurnReport] = []
+        self._system = system_prompt(target)
+        self._tools = planner_tools()
+        self._max_tokens = max_tokens
+        self._metadata = dict(metadata or {})
+        self._conv = Conversation(keep_frames=keep_frames, max_images=max_images)
+        self._pending: list[CallPlan] = []
+        self._cut_off: frozenset[str] = frozenset()
+        self._answered = True
+        self._interrupted = False
+        self._revision: int | None = None
+        self._cursor: tuple[int, int] | None = None
+        self._turn = 0
+        self._prefix = id_prefix
+        self._ids = itertools.count(1)
+
+    @property
+    def conversation(self) -> Conversation:
+        """The current epoch (read-only use: tests and diagnostics)."""
+        return self._conv
+
+    def _new_id(self) -> str:
+        return f"{self._prefix}{next(self._ids):05d}"
+
+    # --- turn preparation ---------------------------------------------------------------------
+
+    def _prepare(self, obs: Observation, task: TaskState) -> tuple[bool, tuple[CallOutcome, ...]]:
+        latest = obs.frames[-1] if obs.frames else None
+        if self._cursor is None and latest is not None:
+            self._cursor = (latest.width // 2, latest.height // 2)
+        outcomes: tuple[CallOutcome, ...] = ()
+        blocks: list[dict[str, object]] = []
+        if self._pending and not self._interrupted:
+            rendered, done = render_results(
+                self._pending,
+                {r.id: r for r in obs.results},
+                {r.id: r for r in obs.readbacks},
+                latest,
+                self._cursor or (0, 0),
+                self._cut_off,
+            )
+            blocks, outcomes = rendered, tuple(done)
+            self.summary.add_turn(self._turn - 1, outcomes)
+        elif not self._answered and not self._interrupted:
+            self.summary.add_turn(self._turn - 1, ())
+        notes = [obs.summary] if obs.summary else []
+        revised = self._revision is not None and task.revision != self._revision
+        if revised:
+            notes.append("The user gave a new instruction; it replaces the earlier task.")
+        if self._interrupted:
+            notes.append("Your previous turn was interrupted before it finished.")
+        new_images = sum(1 for b in blocks if isinstance(b.get("content"), list)) + 1
+        if (
+            self._conv.empty
+            or revised
+            or self._interrupted
+            or self._conv.images + new_images > self._conv.max_images
+        ):
+            self._conv.start_epoch(
+                task.instruction, self.summary.text(), obs.frames, " ".join(notes)
+            )
+            new_epoch = True
+        else:
+            text = " ".join([*notes, "" if self._pending else _NO_TOOL_NOTE]).strip()
+            self._conv.add_user(blocks, latest, text)
+            new_epoch = False
+        self._pending, self._cut_off = [], frozenset()
+        self._interrupted, self._answered = False, True
+        self._revision = task.revision
+        return new_epoch, outcomes
+
+    # --- planning -----------------------------------------------------------------------------
+
+    async def plan(self, obs: Observation, task: TaskState) -> AsyncGenerator[PlannedCommand]:
+        """Run one model turn and yield its commands as they stream (C-6 ``Planner``)."""
+        self._turn += 1
+        new_epoch, previous = self._prepare(obs, task)
+        shown = self._conv.shown_frame
+        ctx = MapContext(
+            batch=f"{self._prefix}b{self._turn:04d}",
+            revision=task.revision,
+            frame_id=shown.frame_id if shown else None,
+            frame_size=(shown.width, shown.height) if shown else (0, 0),
+            new_id=self._new_id,
+            cursor=self._cursor or (0, 0),
+        )
+        request = ModelRequest(
+            role="planner",
+            model=self.model,
+            system=self._system,
+            messages=list(self._conv.messages),
+            tools=self._tools,
+            max_tokens=self._max_tokens,
+            metadata=self._metadata,
+        )
+        announced: dict[str, Command] = {}
+        plans: list[CallPlan] = []
+        halted, finished = False, False
+        text: list[str] = []
+        end: AnthropicTurnEnd | None = None
+        self._answered = False
+        try:
+            async for event in await self.provider.stream(request):
+                if event.kind is ModelEventKind.TOOL_CALL_START and not halted:
+                    cmd = self._announce(event.call_id, event.tool_name, ctx, shown)
+                    if cmd is not None and event.call_id:
+                        announced[event.call_id] = cmd
+                        yield PlannedCommand(cmd, event.call_id, event.tool_name or "")
+                elif event.kind is ModelEventKind.TOOL_CALL and event.call_id:
+                    name = event.tool_name or ""
+                    toolset = None if name in _CUSTOM_NAMES else COMPUTER_TOOLSET
+                    pre = announced.pop(event.call_id, None)
+                    if halted:
+                        plans.append(CallPlan(event.call_id, name, toolset, summary=name))
+                        if pre is not None:
+                            yield _withdrawn(pre, event.call_id)
+                        continue
+                    plan = map_call(
+                        event.call_id,
+                        name,
+                        event.tool_input or {},
+                        ctx,
+                        toolset=toolset,
+                        first_id=pre.id if pre else None,
+                    )
+                    if pre is not None and plan.commands and not _matches(pre, plan.commands[0]):
+                        plan = CallPlan(
+                            event.call_id, name, toolset, error="internal: announce mismatch"
+                        )
+                    plans.append(plan)
+                    if plan.error or (pre is not None and not plan.commands):
+                        halted = halted or plan.error is not None
+                        if pre is not None:
+                            yield _withdrawn(pre, event.call_id)
+                    for command in plan.commands:
+                        yield PlannedCommand(command, event.call_id, name)
+                elif event.kind is ModelEventKind.TEXT:
+                    text.append(event.text)
+                elif event.kind is ModelEventKind.ERROR:
+                    raise PlannerError(event.error or "model call failed")
+                elif isinstance(event, AnthropicTurnEnd):
+                    end = event
+            finished = True
+        finally:
+            if not finished:
+                self._interrupted = True
+                self.summary.add(f"Turn {self._turn}: interrupted.")
+        self._cursor = ctx.cursor
+        if end is None:
+            raise PlannerError("the model stream ended without a final message")
+        self._finish_turn(end, plans, ctx, "".join(text), new_epoch, previous)
+
+    def _announce(
+        self, call_id: str | None, name: str | None, ctx: MapContext, shown: FrameBody | None
+    ) -> Command | None:
+        ctype = first_command_type(name or "")
+        if ctype is None or not call_id:
+            return None
+        return Command(
+            id=self._new_id(),
+            batch=ctx.batch,
+            revision=ctx.revision,
+            based_on_frame=shown.frame_id if shown and announces_frame(name or "") else None,
+            state=CommandState.ANNOUNCED,
+            type=ctype,
+        )
+
+    def _finish_turn(
+        self,
+        end: AnthropicTurnEnd,
+        plans: Sequence[CallPlan],
+        ctx: MapContext,
+        text: str,
+        new_epoch: bool,
+        previous: tuple[CallOutcome, ...],
+    ) -> None:
+        self._conv.add_assistant(end.content)
+        by_id = {p.call_id: p for p in plans}
+        ordered: list[CallPlan] = []
+        cut: set[str] = set()
+        for block in end.content:
+            if block.get("type") != "tool_use":
+                continue
+            bid, name = str(block.get("id")), str(block.get("name"))
+            plan = by_id.get(bid)
+            if plan is None:
+                toolset = block.get("toolset_name")
+                plan = CallPlan(bid, name, str(toolset) if toolset else None, summary=name)
+                cut.add(bid)
+            ordered.append(plan)
+        self._pending, self._cut_off = ordered, frozenset(cut)
+        self.reports.append(
+            TurnReport(
+                turn=self._turn,
+                batch=ctx.batch,
+                model=self.model,
+                calls=tuple(ordered),
+                text=text,
+                stop_reason=end.stop_reason,
+                input_tokens=end.input_tokens,
+                cached_tokens=end.cached_tokens,
+                output_tokens=end.output_tokens,
+                cost_usd=end.cost_usd,
+                timing=end.timing,
+                new_epoch=new_epoch,
+                previous_outcomes=previous,
+            )
+        )
+        if end.stop_reason == "refusal":
+            self._interrupted = True
+            raise PlannerRefusal("the model declined this request")
+
+
+def _matches(announced: Command, ready: Command) -> bool:
+    """An announced command and its ready form must agree on everything but state and args."""
+    keys = ("id", "batch", "revision", "based_on_frame", "type", "deadline_ms")
+    return all(getattr(announced, k) == getattr(ready, k) for k in keys)
+
+
+def _withdrawn(command: Command, call_id: str) -> PlannedCommand:
+    return PlannedCommand(
+        command.model_copy(update={"state": CommandState.WITHDRAWN}), call_id, "withdrawn"
+    )
