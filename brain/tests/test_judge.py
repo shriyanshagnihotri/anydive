@@ -175,7 +175,7 @@ class FixedJudge:
         return Verdict(self.verdict, 0.93, "p(true)=0.93")
 
 
-URL = Assertion("url_is", {"url": "http://x/table.html?page=3"})
+URL = Assertion("text_visible", {"text": "Page 3"})
 
 
 async def test_judged_oracle_resolves_unknown_screen_checks() -> None:
@@ -200,7 +200,13 @@ async def test_judged_oracle_keeps_decided_and_non_screen_verdicts() -> None:
     assert (await JudgedOracle(FixedOracle(UNKNOWN), judge).check(http, Session())).verdict is (
         UNKNOWN
     )
+    url = Assertion("url_is", {"url": "http://x/table.html?page=3"})
+    assert (await JudgedOracle(FixedOracle(UNKNOWN), judge).check(url, Session())).verdict is (
+        UNKNOWN
+    )
     assert not judge.claims
+    opted_in = JudgedOracle(FixedOracle(UNKNOWN), judge, kinds={"url_is"})
+    assert (await opted_in.check(url, Session())).verdict is PASS
 
 
 async def test_judged_oracle_judge_unknown_or_no_readback() -> None:

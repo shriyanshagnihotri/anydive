@@ -8,7 +8,6 @@ from pathlib import Path
 from anydive.config import Config, ModelRef, load_config
 from anydive.interfaces import (
     Assertion,
-    ConfiguredRouter,
     Gate,
     JsonLinesTraceSink,
     Judge,
@@ -26,6 +25,7 @@ from anydive.planner.select import make_planner
 from anydive.proto import CaptureOptions, ImageFormat, InstructionSource
 from anydive.providers import make_provider
 from anydive.providers.registry import load_registry
+from anydive.router import RuleRouter
 from anydive.verify import JudgedOracle, ReadbackOracle
 
 __all__ = ["DEFAULT_PLANNER", "run_task"]
@@ -67,13 +67,13 @@ async def run_task(
     the computer use toolset; ``openrouter`` (and enabled ``openai``) models get A-6's generic
     function-tool planner.
     ``time_limit_s`` and ``max_steps`` override the matching ``budgets`` fields. The C-7 trace
-    goes to ``trace`` or, given ``trace_path``, to a JSON-lines file there. Gate and Router
-    default to the W-1 implementations (allow all, configured models); Oracle defaults to A-8's
-    :class:`~anydive.verify.ReadbackOracle` (ADR-0012). With ``voice``, each event of that
-    front is a revision of this run; ``instruction_source`` is the C-1 source of
-    ``instruction`` (ADR-0014). With a ``judge`` (given, or built when the ``judge`` role names a
-    Decisions API model such as ``openrouter:typesafe/jev-1.16``), the default oracle asks it
-    about screen checks the readback leaves ``unknown`` (A-6.4).
+    goes to ``trace`` or, given ``trace_path``, to a JSON-lines file there. Gate defaults to
+    the W-1 implementation (allow all), Router to A-6's :class:`~anydive.router.RuleRouter`;
+    Oracle defaults to A-8's :class:`~anydive.verify.ReadbackOracle` (ADR-0012). With ``voice``,
+    each event of that front is a revision of this run; ``instruction_source`` is the C-1
+    source of ``instruction`` (ADR-0014). With a ``judge`` (given, or built when the ``judge``
+    role names a Decisions API model such as ``openrouter:typesafe/jev-1.16``), the default
+    oracle asks it about screen checks the readback leaves ``unknown`` (A-6.4).
     """
     cfg = config or load_config()
     planner_ref = ModelRef.parse(model or str(cfg.models.get("planner") or DEFAULT_PLANNER))
@@ -105,7 +105,7 @@ async def run_task(
     loop = AgentLoop(
         planner,
         make_client,
-        router=router or ConfiguredRouter(models),
+        router=router or RuleRouter(models, load_registry(cfg.home)),
         gate=gate,
         oracle=oracle or _default_oracle(cfg, judge),
         trace=sink,

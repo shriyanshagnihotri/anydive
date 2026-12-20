@@ -33,7 +33,10 @@ __all__ = ["SCREEN_KINDS", "JudgedOracle"]
 log = logging.getLogger(__name__)
 
 #: Kinds a screenshot can speak to. ``http_json`` and ``file_exists`` are left to their oracles.
-SCREEN_KINDS: Final = frozenset({"text_visible", "element_state", "url_is"})
+#: ``url_is`` is opt-in: headless browser frames show no address bar, and on the browser bench Jev
+#: 1.16 answered one of four ``url_is`` checks with a confident false ``fail`` (the page showed the
+#: confirmed order) and left the other three undecided.
+SCREEN_KINDS: Final = frozenset({"text_visible", "element_state"})
 
 
 class JudgedOracle:

@@ -29,6 +29,7 @@ from anydive.planner.tools import CUSTOM_TOOLS
 
 __all__ = [
     "BATCH_NOTE",
+    "COORD_RULES",
     "GENERIC_SYSTEM_PROMPT",
     "GENERIC_TOOLS",
     "GenericPlanner",
@@ -39,12 +40,25 @@ __all__ = [
 #: Field holding unparseable arguments (see ``anydive.providers.openrouter``).
 _INVALID_ARGS: Final = "_invalid_arguments"
 
+#: How each coordinate convention is put to the model, in the system prompt and in every point.
+COORD_RULES: Final[Mapping[str, str]] = {
+    "pixels": "Every coordinate is [x, y] in pixels of the newest screenshot, at its full size: "
+    "[0, 0] is the top-left corner, x grows to the right and y downwards.",
+    "norm1000": "Every coordinate is [x, y] on a 0-1000 scale of the newest screenshot, whatever "
+    "its size in pixels: [0, 0] is the top-left corner, [1000, 1000] the bottom-right corner, "
+    "[500, 500] the centre.",
+}
+_XY_HINT: Final[Mapping[str, str]] = {
+    "pixels": "[x, y] in pixels of the latest screenshot; [0, 0] is the top-left corner.",
+    "norm1000": "[x, y] on a 0-1000 scale of the latest screenshot; [0, 0] is the top-left "
+    "corner, [1000, 1000] the bottom-right.",
+}
 _XY: Final[Mapping[str, Any]] = {
     "type": "array",
     "items": {"type": "number"},
     "minItems": 2,
     "maxItems": 2,
-    "description": "[x, y] in pixels of the latest screenshot; [0, 0] is the top-left corner.",
+    "description": _XY_HINT["pixels"],
 }
 _MODS: Final[Mapping[str, Any]] = {
     "type": "string",
@@ -133,9 +147,10 @@ _POINTS: Final[Mapping[str, tuple[str, ...]]] = {
 }
 
 
-def generic_tools() -> list[Mapping[str, Any]]:
-    """Every tool of a generic planner call, in a fixed order (keeps prompt caches warm)."""
-    tools: list[Mapping[str, Any]] = list(GENERIC_TOOLS)
+def generic_tools(coords: str = "pixels") -> list[Mapping[str, Any]]:
+    """Every tool of a generic planner call, in a fixed order (keeps prompt caches warm), with
+    point descriptions in the model's coordinate convention."""
+    tools: list[Mapping[str, Any]] = [_with_coords(t, coords) for t in GENERIC_TOOLS]
     for custom in CUSTOM_TOOLS:
         tools.append(
             _tool(
@@ -148,13 +163,23 @@ def generic_tools() -> list[Mapping[str, Any]]:
     return tools
 
 
+def _with_coords(tool: Mapping[str, Any], coords: str) -> Mapping[str, Any]:
+    if coords == "pixels" or tool["name"] not in _POINTS:
+        return tool
+    schema = tool["input_schema"]
+    props = {
+        k: {**v, "description": _XY_HINT[coords]} if v is _XY else v
+        for k, v in schema["properties"].items()
+    }
+    return {**tool, "input_schema": {**schema, "properties": props}}
+
+
 GENERIC_SYSTEM_PROMPT: Final = """\
 You are the planner of AnyDive, an agent that operates a {target} for the user. You see \
 screenshots and act only by calling the tools.
 
 Coordinates
-- Every coordinate is [x, y] in pixels of the newest screenshot, at its full size: [0, 0] is the \
-top-left corner, x grows to the right and y downwards. Aim at the centre of the control.
+- {coords} Aim at the centre of the control.
 
 Batching (important: it decides how fast the task goes)
 - Call several tools in one response whenever you can predict the result: for a form, click the \
@@ -242,7 +267,9 @@ class GenericPlanner(ClaudePlanner):
         max_tokens: int = 2048,
         id_prefix: str = "g",
     ) -> None:
-        system = GENERIC_SYSTEM_PROMPT.format(target=_label(target))
+        if coords not in COORD_RULES:
+            raise ValueError(f"coords must be one of {sorted(COORD_RULES)}, got {coords!r}")
+        system = GENERIC_SYSTEM_PROMPT.format(target=_label(target), coords=COORD_RULES[coords])
         super().__init__(
             provider,
             model,
@@ -251,7 +278,7 @@ class GenericPlanner(ClaudePlanner):
             max_tokens=max_tokens,
             id_prefix=id_prefix,
             system=system,
-            tools=generic_tools(),
+            tools=generic_tools(coords),
             prepare_input=make_input_hook(coords),
             provider_name=provider_name,
         )

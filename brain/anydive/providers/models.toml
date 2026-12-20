@@ -63,12 +63,14 @@ verified = "2026-12-20"
 
 [[model]]
 ref = "openrouter:deepseek/deepseek-v4.1-flash-1214"
+# Told "pixels" it mixes conventions per call (6/24 clicks on target); told 0-1000 it hit 21/24.
+# Measured on 24 named controls of the bench's fixture pages, 2026-12-20 (docs/adr/0015).
 family = "deepseek"
 api = "chat"
 image = true
 tool_calls = true
 parallel_tools = true
-coords = "pixels"
+coords = "norm1000"
 price_in = 0.034
 price_out = 0.60
 price_cached = 0.0165
@@ -82,7 +84,7 @@ api = "chat"
 image = true
 tool_calls = true
 parallel_tools = true
-coords = "pixels"
+coords = "norm1000"
 price_in = 0.05
 price_out = 0.48
 price_cached = 0.018
@@ -91,8 +93,8 @@ request = { provider = { sort = "latency" }, reasoning = { enabled = false } }
 
 [[model]]
 ref = "openrouter:qwen/qwen4-35b-a3b"
-# Answers in 0-1000 units of each axis: measured on the bench's todo page 2026-12-20 (clicks at
-# 0.78x / 1.24x the pixel target on a 1280x800 frame = x/1000*1280, y/1000*800).
+# Answers in 0-1000 units of each axis: 24/24 clicks on target told 0-1000, 0/24 told pixels
+# (24 named controls of the bench's fixture pages, 2026-12-20, docs/adr/0015).
 family = "qwen"
 api = "chat"
 image = true

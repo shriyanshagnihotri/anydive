@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx2
+import pytest
 from a5_planner_helpers import ScriptedProvider, frame, ok, turn
 
 from anydive.config import load_config
@@ -140,3 +141,16 @@ async def test_generic_planner_over_the_recorded_openrouter_stream() -> None:
     assert [p.command.type for p in rd] == [CommandType.TEXT, CommandType.CLICK]
     report = planner.reports[0]
     assert report.cost_usd is not None and report.cost_usd > 0
+
+
+def test_coordinate_convention_is_stated_in_prompt_and_tools() -> None:
+    norm = GenericPlanner(ScriptedProvider(), "m", target="browser", coords="norm1000")
+    pix = GenericPlanner(ScriptedProvider(), "m", target="browser", coords="pixels")
+    assert "0-1000 scale" in norm._system and "0-1000" not in pix._system
+    click = {t["name"]: t for t in generic_tools("norm1000")}["left_click"]
+    assert "0-1000" in click["input_schema"]["properties"]["coordinate"]["description"]
+    drag = {t["name"]: t for t in generic_tools("norm1000")}["left_click_drag"]
+    assert "0-1000" in drag["input_schema"]["properties"]["start_coordinate"]["description"]
+    assert generic_tools("pixels")[0] == generic_tools()[0]
+    with pytest.raises(ValueError):
+        GenericPlanner(ScriptedProvider(), "m", coords="fraction")
