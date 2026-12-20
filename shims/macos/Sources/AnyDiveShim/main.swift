@@ -1,12 +1,49 @@
-// AnyDive macOS shim entry point. Replaced by A-3.1.
+// AnyDive macOS helper (A-3). Speaks C-5: newline-delimited JSON-RPC 2.0 on stdin and stdout
+// (ADR-0006). Exits when stdin closes. Diagnostics go to stderr.
+
+import AppKit
 import Foundation
+import ShimKit
 
-/// Shim version, reported by `describe` once implemented.
-let shimVersion = "0.0.0-dev"
+signal(SIGPIPE, SIG_IGN)
 
-if CommandLine.arguments.contains("--version") {
+let arguments = CommandLine.arguments
+if arguments.contains("--version") {
   print(shimVersion)
   exit(0)
 }
-FileHandle.standardError.write("anydive-shim: not implemented yet (A-3)\n".data(using: .utf8)!)
-exit(2)
+if arguments.contains("--request-permissions") {
+  let state = PermissionCheck.request()
+  let encoder = JSONEncoder()
+  encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+  if let data = try? encoder.encode(state), let text = String(data: data, encoding: .utf8) {
+    print(text)
+  }
+  exit(0)
+}
+
+let stdout = FileHandle.standardOutput
+let writer = LineWriter { data in
+  do {
+    try stdout.write(contentsOf: data)
+  } catch {
+    // Go closed the pipe: nothing can be reported any more.
+    exit(0)
+  }
+}
+let shim = Shim(writer: writer)
+
+let reader = Thread {
+  while let line = readLine(strippingNewline: true) {
+    shim.server.handle(line: line)
+  }
+  shim.shutdown()
+  exit(0)
+}
+reader.name = "anydive.stdin"
+reader.start()
+
+// The main thread runs AppKit: the event tap and the overlay live on its run loop.
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+app.run()
