@@ -106,5 +106,16 @@ final class Shim: @unchecked Sendable {
   func shutdown() {
     _ = input.releaseAll()
     capture.stop()
+    drain(timeout: 1)
+  }
+
+  /// Waits briefly for requests already queued, so their replies are written before exit.
+  private func drain(timeout: Double) {
+    let group = DispatchGroup()
+    for queue in [control, captureQueue, inspectQueue, inputQueue, safety, DispatchQueue.main] {
+      group.enter()
+      queue.async { group.leave() }
+    }
+    _ = group.wait(timeout: .now() + timeout)
   }
 }

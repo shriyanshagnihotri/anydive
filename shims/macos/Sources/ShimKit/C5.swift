@@ -367,11 +367,14 @@ public struct OverlayParams: Codable, Equatable, Sendable {
   public var approval: ApprovalCard?
   /// Removes the approval card for this command id without a notification (Go gave up waiting).
   public var cancelApproval: String?
+  /// The command about to run, animated by the overlay (ADR-0013).
+  public var action: OverlayAction?
 
   /// Creates overlay params.
   public init(
     display: String? = nil, label: String? = nil, strokes: [OverlayStroke]? = nil,
-    clear: Bool? = nil, approval: ApprovalCard? = nil, cancelApproval: String? = nil
+    clear: Bool? = nil, approval: ApprovalCard? = nil, cancelApproval: String? = nil,
+    action: OverlayAction? = nil
   ) {
     self.display = display
     self.label = label
@@ -379,11 +382,39 @@ public struct OverlayParams: Codable, Equatable, Sendable {
     self.clear = clear
     self.approval = approval
     self.cancelApproval = cancelApproval
+    self.action = action
   }
 
   enum CodingKeys: String, CodingKey {
-    case display, label, strokes, clear, approval
+    case display, label, strokes, clear, approval, action
     case cancelApproval = "cancel_approval"
+  }
+}
+
+/// What the overlay animates for a command about to run (ADR-0013). Points are display points.
+public struct OverlayAction: Codable, Equatable, Sendable {
+  /// `move`, `click`, `drag`, `scroll` or `key`. Unknown kinds show only the caption.
+  public var kind: String
+  public var points: [OverlayPoint]?
+  public var button: String?
+  public var count: Int?
+  public var dx: Int64?
+  public var dy: Int64?
+  /// Short text next to the pointer. Never contains typed text.
+  public var caption: String?
+
+  /// Creates an action.
+  public init(
+    kind: String, points: [OverlayPoint]? = nil, button: String? = nil, count: Int? = nil,
+    dx: Int64? = nil, dy: Int64? = nil, caption: String? = nil
+  ) {
+    self.kind = kind
+    self.points = points
+    self.button = button
+    self.count = count
+    self.dx = dx
+    self.dy = dy
+    self.caption = caption
   }
 }
 

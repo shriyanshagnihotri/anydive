@@ -1,5 +1,5 @@
 // Overlay (A-3.6): a transparent click-through window per display with the current label, a
-// pointer trail and strokes, plus a clickable approval card with a countdown. The helper's own
+// pointer trail and strokes, the animated action view (ActionLayer.swift), plus a clickable approval card with a countdown. The helper's own
 // windows are always excluded from capture (Capture), and sharingType is .none as a second guard.
 
 import AppKit
@@ -9,7 +9,7 @@ import ShimKit
 
 /// Owns the overlay windows. Every method must run on the main thread.
 final class Overlay {
-  private var windows: [String: (window: NSWindow, view: OverlayView)] = [:]
+  private var windows: [String: (window: NSWindow, view: OverlayView, actions: ActionView)] = [:]
   private var card: ApprovalPanel?
   /// Called with the decision when a card is answered or times out.
   var onDecision: ((ApprovalNotice) -> Void)?
@@ -25,17 +25,28 @@ final class Overlay {
   /// Applies an `overlay.update`.
   func update(_ params: OverlayParams) throws {
     let display = try Displays.find(params.display)
-    let view = surface(for: display).view
+    let entry = surface(for: display)
+    let view = entry.view
     if params.clear == true {
       view.label = ""
       view.strokes = []
       view.trail = []
+      entry.actions.clear()
     }
     if let label = params.label { view.label = label }
     if let strokes = params.strokes { view.strokes = strokes }
     view.needsDisplay = true
     if let id = params.cancelApproval, card?.card.commandId == id { dismissCard() }
     if let approval = params.approval { show(approval, on: display) }
+    if let action = params.action { entry.actions.show(action, pointer: Self.pointer(on: display)) }
+  }
+
+  /// The real pointer in display points, if it is on this display.
+  private static func pointer(on display: DisplayInfo) -> OverlayPoint? {
+    guard let screen = screen(for: display) else { return nil }
+    let location = NSEvent.mouseLocation
+    guard screen.frame.contains(location) else { return nil }
+    return OverlayPoint(x: location.x - screen.frame.minX, y: screen.frame.maxY - location.y)
   }
 
   /// Adds a pointer position (global points) to the trail of the display containing it.
@@ -77,7 +88,9 @@ final class Overlay {
     onCardVisible?(false)
   }
 
-  private func surface(for display: DisplayInfo) -> (window: NSWindow, view: OverlayView) {
+  private func surface(for display: DisplayInfo) -> (
+    window: NSWindow, view: OverlayView, actions: ActionView
+  ) {
     if let existing = windows[display.id] { return existing }
     let frame = Self.screen(for: display)?.frame ?? .zero
     let window = NSWindow(
@@ -94,9 +107,13 @@ final class Overlay {
     ]
     let view = OverlayView(frame: NSRect(origin: .zero, size: frame.size))
     window.contentView = view
+    let actions = ActionView(frame: view.bounds)
+    actions.autoresizingMask = [.width, .height]
+    actions.setScale(Self.screen(for: display)?.backingScaleFactor ?? 2)
+    view.addSubview(actions)
     window.orderFrontRegardless()
-    windows[display.id] = (window, view)
-    return (window, view)
+    windows[display.id] = (window, view, actions)
+    return (window, view, actions)
   }
 
   static func screen(for display: DisplayInfo) -> NSScreen? {

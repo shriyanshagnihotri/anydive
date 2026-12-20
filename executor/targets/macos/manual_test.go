@@ -14,6 +14,8 @@ package macos
 
 import (
 	"context"
+	"crypto/sha256"
+	"image"
 	"os"
 	"path/filepath"
 	"strings"
@@ -144,4 +146,100 @@ func TestManualTakeover(t *testing.T) {
 	if err != nil || len(out.HeldKeys) != 0 {
 		t.Errorf("keys still held after takeover: %v %v", out.HeldKeys, err)
 	}
+}
+
+// TestManualOverlayNotCaptured animates the overlay (ghost pointer, ripples,
+// caption, label) over one region of the primary display and checks that no
+// captured frame differs there from before. Frames stay in memory; only
+// hashes of one region are compared. It needs Screen Recording and a region
+// that is otherwise still (it skips when the region changes without overlay).
+func TestManualOverlayNotCaptured(t *testing.T) {
+	tg := realTarget(t)
+	if !tg.Permissions().ScreenRecording {
+		t.Skip("Screen Recording missing: see docs/targets/macos.md")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	caps, err := tg.Describe(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scale := 1.0
+	for _, d := range caps.Displays {
+		if d.Primary {
+			scale = d.Scale
+		}
+	}
+	frames, err := tg.StartCapture(ctx, targets.CaptureOptions{MaxFPS: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var region image.Rectangle
+	var anchorX, anchorY int64
+	hash := func(f targets.Frame) [32]byte {
+		if region.Empty() {
+			b := f.Image.Bounds()
+			cx, cy := b.Dx()/2, b.Dy()*3/5
+			half := int(160 * scale)
+			region = image.Rect(cx-half, cy-half, cx+half, cy+half).Intersect(b)
+			anchorX, anchorY = int64(float64(cx)/scale), int64(float64(cy)/scale)
+		}
+		h := sha256.New()
+		for y := region.Min.Y; y < region.Max.Y; y++ {
+			for x := region.Min.X; x < region.Max.X; x++ {
+				r, g, b, _ := f.Image.At(x, y).RGBA()
+				h.Write([]byte{byte(r >> 8), byte(g >> 8), byte(b >> 8)})
+			}
+		}
+		return [32]byte(h.Sum(nil))
+	}
+	collect := func(d time.Duration) [][32]byte {
+		var out [][32]byte
+		end := time.After(d)
+		for {
+			select {
+			case f := <-frames:
+				out = append(out, hash(f))
+			case <-end:
+				return out
+			}
+		}
+	}
+	before := collect(1500 * time.Millisecond)
+	if len(before) < 3 {
+		t.Fatalf("only %d frames before", len(before))
+	}
+	for _, h := range before[1:] {
+		if h != before[0] {
+			t.Skip("the test region changes on its own; clear the middle of the screen and rerun")
+		}
+	}
+	label := "Overlay capture check"
+	stop := make(chan struct{})
+	go func() {
+		pts := [][2]int64{{anchorX - 80, anchorY - 40}, {anchorX + 60, anchorY + 30}, {anchorX, anchorY}}
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			p := pts[i%len(pts)]
+			_ = tg.Overlay(ctx, targets.OverlayUpdate{Label: &label, Action: &targets.OverlayAction{
+				Kind: targets.ActionClick, Points: []proto.Point{{X: p[0], Y: p[1]}}, Count: 2, Caption: "Double-click"}})
+			time.Sleep(250 * time.Millisecond)
+		}
+	}()
+	during := collect(2500 * time.Millisecond)
+	close(stop)
+	_ = tg.Overlay(ctx, targets.OverlayUpdate{Clear: true})
+	if len(during) < 3 {
+		t.Fatalf("only %d frames during the overlay", len(during))
+	}
+	for i, h := range during {
+		if h != before[0] {
+			t.Fatalf("frame %d of %d differs in the overlay region: the overlay was captured", i+1, len(during))
+		}
+	}
+	t.Logf("%d frames before and %d during overlay activity, region unchanged", len(before), len(during))
 }

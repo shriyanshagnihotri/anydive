@@ -89,8 +89,20 @@ Signing and notarisation are release tasks (A-0.7). In development:
 
 ## Overlay
 
-A transparent window that ignores clicks shows the current step label, the pointer path and any
-strokes the brain draws. When the policy asks for approval, a small card with Allow, Deny and a
+A transparent window on each display that ignores clicks shows what the agent is doing:
+
+- Before every command, a glowing ghost pointer glides to the target (150 to 250 ms), with a
+  fading trail behind it. Clicks add a ripple (two for a double-click), drags a dashed path,
+  scrolls a pair of chevrons in the scroll direction.
+- A caption pill next to the pointer names the step: `Double-click`, `⌘-Click`, `Pressing ⌘S`,
+  `Holding ⇧`, `Opening TextEdit`. Typed text is never shown, only `Typing (17 chars)`.
+- The current step label from the brain sits at the top of the screen, and the brain's own
+  strokes are drawn as before.
+
+The session core sends these actions itself in interactive sessions (ADR-0013), so they appear
+whatever brain drives the run. Colours are the brand deep blue and cyan glow. The overlay never
+takes focus and is never in captured frames: ScreenCaptureKit excludes the helper's windows and
+the windows are marked not shareable. When the policy asks for approval, a small card with Allow, Deny and a
 countdown appears; no answer before the countdown ends is a deny. While the card is shown, moving
 the mouse to click it does not pause the run.
 
@@ -105,10 +117,13 @@ ANYDIVE_SHIM=$PWD/bin/anydive-shim go -C executor test -tags needs_permission -r
 
 - `TestManualTextEdit` opens TextEdit, types a sentence, reads it back through accessibility and
   saves it to a temporary file.
+- `TestManualOverlayNotCaptured` animates the overlay over the middle of the main display and
+  checks that the captured pixels there do not change. Only region hashes are compared, in
+  memory. It moves no pointer and types nothing.
 - `TestManualTakeover` holds Shift and starts a slow pointer move; move the mouse yourself. The
   move must stop within 100 ms and no key may stay held.
 
-Both are skipped, with the missing permission named, when a permission is not granted.
+All are skipped, with the missing permission named, when a permission is not granted.
 
 ## Limits in version 0.1
 
