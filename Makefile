@@ -57,6 +57,7 @@ endif
 
 conformance: ## Run the conformance kit (A-1.5)
 	@if [ -x tests/conformance/run.sh ]; then tests/conformance/run.sh; else echo "conformance: kit not present yet (A-1.5)"; fi
+	@if [ -x executor/scripts/conformance.sh ]; then executor/scripts/conformance.sh -q -j 4; fi
 
 e2e: ## End-to-end checks that need no OS permissions
 	@if [ -x tests/e2e.sh ]; then tests/e2e.sh; else echo "e2e: nothing yet"; fi
