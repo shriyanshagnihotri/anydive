@@ -1,9 +1,9 @@
 # Contracts
 
-Every AnyDive component meets the others through a versioned contract. Eleven of them, C-1 to C-11, are
-defined in prose in the [handover's Contracts tab](handover/contracts.md). Where a contract has been made
-machine-readable, the files under [`proto/`](../proto/README.md) are authoritative and the prose explains
-them.
+Every AnyDive component meets the others through a versioned contract, C-1 to C-11. Where a contract
+has been made machine-readable, the files under [`proto/`](../proto/README.md) are authoritative; the
+others are defined by the code and docs in the table below. The prose specification they started from
+was part of the internal build handover, which is kept privately ([Project plan and decisions](project.md)).
 
 The contract version is in [`proto/VERSION`](../proto/VERSION).
 

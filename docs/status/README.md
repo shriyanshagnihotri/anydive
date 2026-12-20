@@ -1,6 +1,6 @@
 # Status board
 
-One line per agent. Each agent keeps `docs/status/a<n>.md` current (handover, working agreement).
+One line per agent. Each agent keeps `docs/status/a<n>.md` current (working agreement, [Contributor guide](../contributing.md)).
 A-0 refreshes this table when merging.
 
 | Agent | Name | Wave | State | Latest | Next |

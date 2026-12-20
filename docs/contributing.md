@@ -1,7 +1,7 @@
 # Contributor guide
 
 AnyDive is pre-release and private. The code is written by several Claude Code sessions in parallel, each
-one an "agent" with a numbered brief, under the plan in the [handover](handover/handover.md). The same
+one an "agent" with a numbered brief, under a plan summarised in [Project plan and decisions](project.md). The same
 structure works for human contributors, and this page explains it. The short version is in
 [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
@@ -57,8 +57,7 @@ shell's environment: `( set -a; . ~/.anydive/env; set +a; <command> )`.
 
 ## Path ownership
 
-Every path in the repo has exactly one owner (D-13). The owners are listed in the
-[repo layout table](handover/handover.md#repo-layout-and-path-ownership) and in
+Every path in the repo has exactly one owner (D-13). The owners are listed in
 [`CODEOWNERS`](../CODEOWNERS). For example, `executor/` belongs to the executor core, `brain/anydive/safety/`
 to the safety work, and `README.md`, `docs/`, `assets/` and `examples/` to documentation.
 
@@ -84,7 +83,8 @@ change is reviewed against one brief. For a human contributor this means:
   `[A-2] Command queue with freshness check (C-1, C-3)`.
 - Keep it to one deliverable, ideally under about 600 changed lines.
 - `make build`, `make gen-check`, `make lint` and `make test` pass locally, and CI is green when it runs.
-- Cite IDs from the handover (D-n decisions, C-n contracts, R-n risks) in commits and pull requests.
+- Cite IDs (D-n decisions, C-n contracts, R-n risks; see [Project plan and decisions](project.md)) in
+  commits and pull requests.
 - No secrets, keys, personal paths or recorded screen content in the diff. Images belong only in
   `assets/`, `bench/fixtures/` and `docs/`; `make lint` checks this. Never commit real screen content
   (R-8): fixtures are synthetic.
@@ -136,5 +136,5 @@ The docs site (MkDocs Material, configured in `mkdocs.yml`) publishes these same
 `tools/docs-site/hooks.py` mounts them at their repo paths, so relative links work on GitHub and on the
 site alike, and links to code become links to GitHub. `docs/site/` holds only the landing page, the
 decision record and licence pages (filled in at build time), the styles and the font. To add a page, add
-it to `nav` in `mkdocs.yml`; files under `docs/handover/` stay off the site. `make docs-site` must pass
+it to `nav` in `mkdocs.yml`. `make docs-site` must pass
 with no warnings, and the `pages` workflow publishes the site from `main`.

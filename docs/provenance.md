@@ -1,7 +1,11 @@
 # Provenance and clean-room statement
 
 This page says what AnyDive is built from and what it deliberately does not use. It follows decision D-1
-and the legal position in the design reference ([DR-8](handover/design-reference.md#dr-8-safety-controls-data-handling-and-legal-position)).
+([Project plan and decisions](project.md#decisions)).
+
+AnyDive was built by several agents working from an internal build handover. That handover, with its
+design notes and research findings, is kept privately and is not published; the decisions, risks and
+gates that the public docs rely on are summarised in [Project plan and decisions](project.md).
 
 ## What AnyDive is
 
@@ -10,16 +14,15 @@ meant to compete with OpenAI, Skydive or any other product. Product names belong
 built clean-room from public descriptions (this page).
 
 It is not compatible with OpenAI's Skydive product either. Compatibility with Skydive, its endpoint, its
-accounts or its wire format is an explicit non-goal ([handover](handover/handover.md#mission-scope-and-non-goals)).
+accounts or its wire format is an explicit non-goal (D-1).
 
 ## What it is built from
 
 - **Public descriptions.** Product announcements, help pages, a published system card, press coverage and
-  public papers on computer-use and action models. The full list, with how each source was used, is in
-  [Findings and sources](handover/findings-and-sources.md#sources).
+  public papers on computer-use and action models. The list of sources, with how each was used, is part
+  of the private build handover.
 - **Observation of metadata on the owner's own machine.** Process lists and network timing, used to set
-  latency and bandwidth targets (findings F-1 to F-3). The raw captures are not in this repo and never
-  will be.
+  latency and bandwidth targets. The raw captures are not in this repo and never will be.
 - **Published vendor documentation** for the APIs AnyDive calls: Anthropic's Messages API and computer
   use tool, OpenRouter's OpenAI-compatible chat API and its Decisions API (used by the judge), and,
   optionally and off by default, OpenAI's public API.
@@ -31,7 +34,7 @@ accounts or its wire format is an explicit non-goal ([handover](handover/handove
   [`proto/`](../proto/README.md). A few general ideas from public descriptions are used as ideas only:
   stamping commands with the frame they were based on, marking commands ready before they run, returning
   results in order, and releasing held keys when a person takes over. They appear under our own names and
-  in our own format ([F-5](handover/findings-and-sources.md#f-5-third-party-teardowns)).
+  in our own format.
 - **Third-party code** under MIT, BSD or Apache 2.0 licences (D-2), each listed in
   [`THIRD_PARTY.md`](../THIRD_PARTY.md): the official Anthropic SDK, an HTTP client, a WebSocket
   library, PyYAML, jsonschema and pydantic on the Python side; a WebSocket library and the chromedp
@@ -55,8 +58,8 @@ accounts or its wire format is an explicit non-goal ([handover](handover/handove
 Under D-1, nobody building AnyDive reads, fetches or copies code from clients that implement OpenAI's
 private Skydive protocol. Concretely:
 
-- No code, protocol notes or teardown write-ups from Skydive-protocol clients. The sources concerned are
-  marked "Do not open (D-1)" in [Findings and sources](handover/findings-and-sources.md#sources).
+- No code, protocol notes or teardown write-ups from Skydive-protocol clients. The private source list
+  marks the sources concerned "Do not open (D-1)" for every build agent.
 - No call to any ChatGPT or Skydive endpoint, and no use of ChatGPT accounts, sessions or credentials.
 - No copy of Skydive's wire format, event names or message layout.
 - No code, data or credentials from any employer or customer.
@@ -68,7 +71,7 @@ is an ordinary API integration and has nothing to do with Skydive.
 
 OpenAI's terms restrict reverse engineering of its services. Building only from public material, keeping
 our own protocol, and keeping private-protocol code out of every contributor's view keeps AnyDive clear of
-that, and lets anyone audit the project's origins from this repo alone.
+that. This page and the repo's history are the public record of how it was built.
 
 ## Decision on R-7 (2026-12-21)
 

@@ -3,8 +3,8 @@
 - Status: accepted
 - Author: A-4 (owner request through A-0; macOS G-1 finding from A-3/A-10)
 - Contracts: C-3 (`stale_frame` meaning), C-1 rule 3 unchanged
-- Version: none. No schema field changes; the description of `stale_frame` in
-  `docs/handover/contracts.md` and ADR-0002 change. A-1 may still bump the patch for the meaning
+- Version: none. No schema field changes; the description of `stale_frame` in the contract prose
+  (then in the internal handover) and ADR-0002 change. A-1 may still bump the patch for the meaning
   change.
 - Kind: meaning change (breaking by the README's rule: it needs the owner's approval, which the
   request itself gives)

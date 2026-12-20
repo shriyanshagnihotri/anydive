@@ -1,1 +1,1 @@
-"""AnyDive planner package. See docs/handover/agent-briefs.md for its owner."""
+"""AnyDive planner package. Owned by A-5 (see CODEOWNERS)."""

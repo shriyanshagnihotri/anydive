@@ -1,8 +1,9 @@
 # proto
 
 Machine-readable contracts, owned by A-1 (D-14). These files are authoritative for C-1, C-2, C-3
-and C-7; `docs/handover/contracts.md` explains them, and `docs/adr/0002-wire-protocol-details.md`
-records every decision taken where the prose was silent.
+and C-7; [`docs/contracts.md`](../docs/contracts.md) lists every contract, and
+`docs/adr/0002-wire-protocol-details.md` records every decision taken where the original prose was
+silent.
 
 | Path | Holds |
 | --- | --- |

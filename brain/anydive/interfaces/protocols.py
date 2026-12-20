@@ -1,4 +1,4 @@
-"""The C-6 brain interfaces, exactly as in docs/handover/contracts.md.
+"""The C-6 brain interfaces (contract C-6; see docs/contracts.md).
 
 These Protocols are the seams between agents. ``ExecutorSession`` is the brain-side handle on
 one C-1 session that oracles and actors read through; the loop (A-5) implements it.

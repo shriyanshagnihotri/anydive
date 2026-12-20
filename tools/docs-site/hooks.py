@@ -59,9 +59,7 @@ INCLUDE = (
     "assets/brand/README.md",
     "assets/brand/*.png",
 )
-# docs/handover/ is internal background for the build agents and stays on GitHub only.
-# Its findings-and-sources.md lists sources that must not be opened (clean room D-1).
-EXCLUDE_PREFIXES = ("docs/handover/", f"{SITE_SRC}/")
+EXCLUDE_PREFIXES = (f"{SITE_SRC}/",)
 
 # The root README is the repo overview; the landing page owns the site root.
 DEST_OVERRIDES = {"README.md": "readme/index.html"}

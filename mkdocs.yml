@@ -142,6 +142,7 @@ nav:
       - Gate G-2: docs/gates/g2.md
       - Status board: docs/status/README.md
   - Decisions:
+      - Project plan and decisions: docs/project.md
       - Decision records: records.md
       - Contract RFC process: proto/rfcs/README.md
   - Project:

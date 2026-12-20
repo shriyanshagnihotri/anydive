@@ -17,11 +17,11 @@ AnyDive is pre-release. Start with the [README](../README.md) and its quick star
 | [Contracts](contracts.md) | The eleven contracts, `proto/`, and how to change them |
 | [Contributor guide](contributing.md) | Setup with `make`, path ownership, pull requests, contract RFCs |
 | [Provenance](provenance.md) | What AnyDive is built from and what it does not use |
+| [Project plan and decisions](project.md) | Decisions (D-n), risks and stop criteria (R-n), gates (G-n) |
 
 The same pages are published as a docs site, built with `make docs-site` (see
 [Documentation](contributing.md#documentation) in the contributor guide).
 
-Background, for contributors: the [handover](handover/handover.md), its
-[contracts](handover/contracts.md), [agent briefs](handover/agent-briefs.md) and
-[design reference](handover/design-reference.md), the [decision records](adr/0001-record-handover-decisions.md),
-the [gate reports](gates/g1.md) and the [status board](status/README.md).
+Background, for contributors: [Project plan and decisions](project.md) (decisions D-n, risks R-n and
+gates G-n), the [decision records](adr/0001-record-handover-decisions.md), the
+[gate reports](gates/g1.md) and the [status board](status/README.md).

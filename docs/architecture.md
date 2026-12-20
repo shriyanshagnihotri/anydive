@@ -113,7 +113,7 @@ Components meet only through versioned contracts, C-1 to C-11. See [Contracts](c
 
 ## Further reading
 
-- [Handover](handover/handover.md): mission, decisions (D-n), repo layout and owners.
-- [Design reference](handover/design-reference.md): the reasoning behind the loop, latency budget,
-  routing, executor policies and safety controls.
+- [Project plan and decisions](project.md): scope, decisions (D-n), risks and gates.
+- [Decision records](adr/0001-record-handover-decisions.md) in `docs/adr/`: the reasoning behind the
+  loop, routing, executor behaviour and safety controls, one decision per file.
 - [Provenance](provenance.md): what AnyDive is built from.

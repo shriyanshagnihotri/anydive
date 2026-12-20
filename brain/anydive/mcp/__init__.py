@@ -1,1 +1,1 @@
-"""AnyDive mcp package. See docs/handover/agent-briefs.md for its owner."""
+"""AnyDive mcp package. Owned by A-10 (see CODEOWNERS)."""

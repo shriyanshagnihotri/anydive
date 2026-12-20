@@ -19,7 +19,7 @@ import (
 	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
 )
 
-// Target is the C-4 interface, exactly as in docs/handover/contracts.md.
+// Target is the C-4 interface (contract C-4; see docs/contracts.md).
 //
 //   - StartCapture delivers raw frames at up to the requested rate. The core
 //     does change detection, downscaling and encoding. Keep delivering at
