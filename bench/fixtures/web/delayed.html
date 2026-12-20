@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fixture: delayed content</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 24px; color: #111; background: #fff; }
+  button { font: inherit; padding: 8px 16px; }
+  #banner { background: #e6f4ff; border: 1px solid #69b; padding: 8px 12px; margin-bottom: 16px; max-width: 520px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Search results</h1>
+  <div id="banner" role="note" hidden>Welcome back. Results are ready to load.</div>
+  <button id="load" type="button">Load results</button>
+  <p id="status" role="status" aria-live="polite">Not loaded</p>
+  <ol id="results" aria-label="Results" hidden>
+    <li data-rank="1">Alpha reef survey</li>
+    <li data-rank="2">Bravo wreck dive</li>
+    <li data-rank="3">Charlie night dive</li>
+  </ol>
+</main>
+<script>
+(function () {
+  // Delays in milliseconds, overridable with ?delay=<ms>&banner=<ms> (0 to 10000).
+  var params = new URLSearchParams(location.search);
+  function ms(name, def) {
+    var v = parseInt(params.get(name) || '', 10);
+    return v >= 0 && v <= 10000 ? v : def;
+  }
+  var delay = ms('delay', 1500);
+  var bannerDelay = ms('banner', 2000);
+  var status = document.getElementById('status');
+  var load = document.getElementById('load');
+  setTimeout(function () { document.getElementById('banner').hidden = false; }, bannerDelay);
+  load.addEventListener('click', function () {
+    load.disabled = true;
+    status.textContent = 'Loading…';
+    status.setAttribute('aria-busy', 'true');
+    setTimeout(function () {
+      document.getElementById('results').hidden = false;
+      status.textContent = 'Loaded 3 results';
+      status.removeAttribute('aria-busy');
+      load.disabled = false;
+    }, delay);
+  });
+})();
+</script>
+</body>
+</html>

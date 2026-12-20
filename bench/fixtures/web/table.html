@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fixture: paginated table</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 24px; color: #111; background: #fff; }
+  table { border-collapse: collapse; min-width: 520px; }
+  th, td { border: 1px solid #bbb; padding: 4px 10px; text-align: left; }
+  th { background: #eee; }
+  td.price { text-align: right; font-variant-numeric: tabular-nums; }
+  nav { margin-top: 12px; display: flex; gap: 12px; align-items: center; }
+  button { font: inherit; padding: 6px 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Inventory</h1>
+  <table id="items" aria-describedby="page-indicator">
+    <thead>
+      <tr><th scope="col">ID</th><th scope="col">Name</th><th scope="col">Category</th><th scope="col">Price</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <nav aria-label="Pagination">
+    <button id="prev" type="button">Previous</button>
+    <span id="page-indicator" aria-live="polite"></span>
+    <button id="next" type="button">Next</button>
+  </nav>
+</main>
+<script>
+(function () {
+  // 25 synthetic items, fixed order. Page size 10, so pages hold 10, 10 and 5 rows.
+  var names = ['Anchor', 'Buoy', 'Compass', 'Dinghy', 'Fins', 'Flare', 'Gauge', 'Harness', 'Hood',
+    'Knife', 'Lamp', 'Line', 'Mask', 'Net', 'Oar', 'Paddle', 'Pump', 'Reel', 'Rope', 'Snorkel',
+    'Strap', 'Tank', 'Valve', 'Weight', 'Whistle'];
+  var cats = ['Deck', 'Dive', 'Safety', 'Tools', 'Boat'];
+  var items = names.map(function (n, i) {
+    return { id: 'SKU-' + String(101 + i), name: n, category: cats[i % cats.length],
+             price: (5 + i * 3.25).toFixed(2) };
+  });
+  var size = 10;
+  var pages = Math.ceil(items.length / size);
+  var params = new URLSearchParams(location.search);
+  var page = Math.min(Math.max(parseInt(params.get('page') || '1', 10) || 1, 1), pages);
+  var rows = document.getElementById('rows');
+  function render() {
+    rows.innerHTML = '';
+    items.slice((page - 1) * size, page * size).forEach(function (it) {
+      var tr = document.createElement('tr');
+      tr.setAttribute('data-id', it.id);
+      [it.id, it.name, it.category, it.price].forEach(function (v, k) {
+        var td = document.createElement('td');
+        td.textContent = v;
+        if (k === 3) td.className = 'price';
+        tr.appendChild(td);
+      });
+      rows.appendChild(tr);
+    });
+    document.getElementById('page-indicator').textContent = 'Page ' + page + ' of ' + pages;
+    document.getElementById('prev').disabled = page === 1;
+    document.getElementById('next').disabled = page === pages;
+    history.replaceState(null, '', '?page=' + page);
+  }
+  document.getElementById('prev').addEventListener('click', function () { if (page > 1) { page--; render(); } });
+  document.getElementById('next').addEventListener('click', function () { if (page < pages) { page++; render(); } });
+  render();
+})();
+</script>
+</body>
+</html>

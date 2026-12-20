@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fixture: order form</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 24px; color: #111; background: #fff; }
+  form, #confirmation { max-width: 520px; }
+  .field { margin: 0 0 12px; }
+  label { display: block; font-weight: 600; margin-bottom: 4px; }
+  input[type=text], input[type=email], input[type=password], input[type=number], select, textarea {
+    width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; border: 1px solid #888; }
+  fieldset { border: 1px solid #ccc; margin: 0 0 12px; }
+  .inline label { display: inline; font-weight: 400; }
+  #errors { color: #a00; }
+  button { font: inherit; padding: 8px 16px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Order form</h1>
+
+  <form id="order-form" novalidate>
+    <div class="field">
+      <label for="name">Full name</label>
+      <input id="name" name="name" type="text" autocomplete="off" required>
+    </div>
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="off" required>
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="plan">Plan</label>
+      <select id="plan" name="plan">
+        <option value="basic">Basic</option>
+        <option value="pro">Pro</option>
+        <option value="team">Team</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="quantity">Quantity</label>
+      <input id="quantity" name="quantity" type="number" min="1" max="99" value="1">
+    </div>
+    <fieldset class="inline">
+      <legend>Contact me by</legend>
+      <input id="contact-email" name="contact" type="radio" value="email" checked>
+      <label for="contact-email">Email</label>
+      <input id="contact-phone" name="contact" type="radio" value="phone">
+      <label for="contact-phone">Phone</label>
+    </fieldset>
+    <div class="field">
+      <label for="notes">Notes</label>
+      <textarea id="notes" name="notes" rows="3"></textarea>
+    </div>
+    <div class="field inline">
+      <input id="newsletter" name="newsletter" type="checkbox">
+      <label for="newsletter">Send me the newsletter</label>
+    </div>
+    <div class="field inline">
+      <input id="terms" name="terms" type="checkbox" required>
+      <label for="terms">I accept the terms</label>
+    </div>
+    <ul id="errors" role="alert" hidden></ul>
+    <button id="submit" type="submit">Submit order</button>
+  </form>
+
+  <section id="confirmation" role="status" aria-labelledby="confirmation-title" hidden>
+    <h2 id="confirmation-title">Order confirmed</h2>
+    <p>Reference <strong id="confirmation-id"></strong></p>
+    <dl>
+      <dt>Name</dt><dd id="summary-name"></dd>
+      <dt>Email</dt><dd id="summary-email"></dd>
+      <dt>Plan</dt><dd id="summary-plan"></dd>
+      <dt>Quantity</dt><dd id="summary-quantity"></dd>
+      <dt>Contact</dt><dd id="summary-contact"></dd>
+      <dt>Newsletter</dt><dd id="summary-newsletter"></dd>
+      <dt>Notes</dt><dd id="summary-notes"></dd>
+    </dl>
+    <button id="again" type="button">New order</button>
+  </section>
+</main>
+<script>
+(function () {
+  var form = document.getElementById('order-form');
+  var errors = document.getElementById('errors');
+  var confirmation = document.getElementById('confirmation');
+  function val(id) { return document.getElementById(id).value.trim(); }
+  function set(id, text) { document.getElementById(id).textContent = text; }
+  // Deterministic reference: same inputs, same id. No randomness, no clock.
+  function reference(s) {
+    var h = 0;
+    for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) >>> 0; }
+    return 'ORD-' + ('0000' + (h % 10000)).slice(-4);
+  }
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var problems = [];
+    if (!val('name')) problems.push('Full name is required');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val('email'))) problems.push('Email is not valid');
+    var q = parseInt(val('quantity'), 10);
+    if (!(q >= 1 && q <= 99)) problems.push('Quantity must be between 1 and 99');
+    if (!document.getElementById('terms').checked) problems.push('You must accept the terms');
+    errors.innerHTML = '';
+    if (problems.length) {
+      problems.forEach(function (p) {
+        var li = document.createElement('li'); li.textContent = p; errors.appendChild(li);
+      });
+      errors.hidden = false;
+      return;
+    }
+    errors.hidden = true;
+    var plan = document.getElementById('plan');
+    var contact = document.querySelector('input[name=contact]:checked').value;
+    set('summary-name', val('name'));
+    set('summary-email', val('email'));
+    set('summary-plan', plan.options[plan.selectedIndex].text);
+    set('summary-quantity', String(q));
+    set('summary-contact', contact);
+    set('summary-newsletter', document.getElementById('newsletter').checked ? 'yes' : 'no');
+    set('summary-notes', val('notes'));
+    set('confirmation-id', reference(val('name') + '|' + val('email') + '|' + plan.value + '|' + q));
+    form.hidden = true;
+    confirmation.hidden = false;
+    document.title = 'Fixture: order confirmed';
+    history.replaceState(null, '', '#confirmed');
+  });
+  document.getElementById('again').addEventListener('click', function () {
+    form.reset();
+    confirmation.hidden = true;
+    form.hidden = false;
+    document.title = 'Fixture: order form';
+    history.replaceState(null, '', location.pathname + location.search);
+  });
+})();
+</script>
+</body>
+</html>
