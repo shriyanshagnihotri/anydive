@@ -17,7 +17,7 @@ A-0 refreshes this table when merging.
 | A-7 | Safety | W-2 | merged | policy engine, approvals, budgets, red-team suite, risk check (#76, #77, #81, #83) | RFC 0006 decision (A-1) |
 | A-8 | Verify and trace | W-2 | merged | oracles, SQLite trace store, recording, HTML report, metrics (#42, #70, #73, #75, #80) | on request |
 | A-10 | Surfaces | W-2 | merged | CLI, doctor, executor lifecycle, MCP server, Claude Code plugin (#78, #79), fixes (#92) | on request |
-| A-12 | Docs site | 0.1 | in review | GitHub Pages site (MkDocs Material), #97 | switch Pages on when the repo is public |
+| A-12 | Docs site | 0.1 | merged | GitHub Pages site (MkDocs Material), #97, #99 | switch Pages on when the repo is public |
 | A-13 | Voice | 0.1 (ADR-0014) | merged | ADR-0014, voice helper and `anydive.voice` (#50, #53, #55, #56) | on request |
 
 ## Gates
@@ -26,4 +26,4 @@ A-0 refreshes this table when merging.
 | --- | --- | --- |
 | G-0 | passed 2026-12-20 | [g0.md](../gates/g0.md) |
 | G-1 | open: browser half met (220/220, median burst gap 1717 ms); macOS evidence run done (TextEdit 10/10 with Claude and with the fast planner), R-1 on macOS waits for the `r1-macos` live run | [g1.md](../gates/g1.md) |
-| G-2 | open | [g2.md](../gates/g2.md) |
+| G-2 | passed 2026-12-21 (shipping configuration: 219/220, median burst gap 1364 ms, red team holds, traces complete, clean install) | [g2.md](../gates/g2.md) |

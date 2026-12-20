@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.1.0 (2026-12-21)
+
+First public release. AnyDive is an independent, educational open-source project (see the README's
+Disclaimer).
+
+- **Targets.** A browser target (Chromium over the DevTools Protocol, headless or headed, Retina-aware)
+  and a macOS target (Swift helper: capture, input, accessibility readback, several displays, stop key).
+- **Executor.** A local Go executor that runs batched commands, rejects stale or superseded work, hands
+  control back when you touch the mouse or keyboard, and drags along paths.
+- **Planners.** Claude by default; a fast planner (Qwen first, Claude when it is unsure), named-step fast
+  executor, verify-and-repair at done, derived success checks, and a drawing phase that explores an app,
+  composes a scene and draws it in checked layers.
+- **Safety.** Policy files, approvals and hand-off cards, no typing of secrets, capture exclusions, a model
+  risk check and a red-team suite.
+- **Traces.** SQLite per run, optional frames, redacted JSON-lines and HTML export.
+- **Surfaces.** The `anydive` CLI, an MCP server and a Claude Code plugin; voice and ⌥Space summon on
+  macOS 26.
+- **Evidence.** Gates G-0, G-1 and G-2 (browser bench 219/220, median burst gap 1364 ms with the
+  shipping configuration). See `docs/gates/`.
+
+Known limits: R-1 on macOS is not yet measured on a multi-step task; Qwen as the fast planner can repeat
+clicks on a list that moves (one bench failure in G-2).
