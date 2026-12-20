@@ -714,3 +714,80 @@ async def test_the_loop_skips_drawing_for_other_tasks(mock_bin: Path, tmp_path: 
     async with mock_executor(mock_bin, tmp_path) as url:
         outcome, _ = await run_loop(url, "open the settings page", drawer)
     assert outcome.success and drawer.runs == []
+
+
+class KeyUndoApp(FakeApp):
+    """An app whose Undo button does not respond (a click that lands elsewhere, as in a headed
+    browser on a HiDPI screen) while Ctrl+Z still undoes."""
+
+    def __init__(self, *, keys: bool = True) -> None:
+        super().__init__()
+        self._keys = keys
+
+    def _apply(self, ctype: CommandType, args: dict[str, Any]) -> None:
+        before = self.history
+        if ctype is CommandType.PRESS and args["keys"][-1] == "z":
+            if self._keys:
+                self.history = max(0, self.history - 1)
+            return
+        super()._apply(ctype, args)
+        if ctype is CommandType.CLICK and self.history < before:
+            self.history = before  # the Undo button missed
+
+
+async def test_explore_undoes_its_tests_with_the_keyboard_when_the_undo_button_fails() -> None:
+    provider = ScriptedProvider(tool_plan(), style_peek(), style_plan(), checks(False))
+    app = KeyUndoApp()
+    explorer = Explorer(ToolCaller(provider, MODEL), Hands(app))
+    assert await explorer.explore() is not None
+    assert app.history == 0 and explorer.log.clean is True
+    assert any(t is CommandType.PRESS and a["keys"][-1] == "z" for t, a, _ in app.acts)
+
+
+async def test_explore_reports_test_shapes_it_could_not_undo() -> None:
+    provider = ScriptedProvider(tool_plan(), style_peek(), style_plan(), checks(False))
+    app = KeyUndoApp(keys=False)
+    explorer = Explorer(ToolCaller(provider, MODEL), Hands(app))
+    await explorer.explore()
+    assert app.history > 0 and explorer.log.clean is False
+    assert explorer.log.scratch is not None
+
+
+def test_a_failed_explore_tells_the_planner_what_is_left_on_the_canvas() -> None:
+    dirty = DrawReport(
+        explore_tests={"rectangle": "drawn elsewhere", "polyline": "nothing showed"},
+        error="no tool passed its test",
+        clean=False,
+        scratch=(900, 500, 1200, 700),
+    )
+    note = dirty.note()
+    assert "nothing was drawn" in note and "Draw it yourself" in note
+    assert "could not all be undone" in note and "x 900-1200, y 500-700" in note
+    assert "may not land where they are aimed" in note
+    clean = DrawReport(explore_tests={"rectangle": "failed: no tool"}, clean=True).note()
+    assert "canvas is as it was before" in clean and "aimed" not in clean
+    assert "undone" not in DrawReport().note()  # no tests drawn, nothing to say
+
+
+class BrokenDrawer(FakeDrawer):
+    """Draws, then fails partway with an unexpected error."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.last = DrawReport(explore_tests={"rectangle": "ok"}, clean=False)
+
+    async def run(self, instruction: str, io: Any) -> DrawReport:
+        await super().run(instruction, io)
+        raise ValueError("bad layer")
+
+
+async def test_a_drawing_phase_that_fails_partway_hands_over_with_a_note(
+    mock_bin: Path, tmp_path: Path
+) -> None:
+    drawer = BrokenDrawer()
+    async with mock_executor(mock_bin, tmp_path) as url:
+        outcome, claude = await run_loop(url, "draw a landscape with a house", drawer)
+    assert outcome.success  # the planner took over and finished
+    first = str(claude.requests[0].messages)
+    assert "Drawing phase failed (ValueError: bad layer)" in first
+    assert "could not all be undone" in first

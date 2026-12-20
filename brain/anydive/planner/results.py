@@ -36,6 +36,7 @@ __all__ = [
     "HALT_TEXT",
     "CallOutcome",
     "image_block",
+    "pair_toolsets",
     "readback_text",
     "render_results",
 ]
@@ -142,6 +143,48 @@ def _render_nodes(nodes: Any, depth: int, out: list[str]) -> None:
             parts.append("{" + ",".join(map(str, node["states"])) + "}")
         out.append("  " * depth + " ".join(parts))
         _render_nodes(node.get("children"), depth + 1, out)
+
+
+def pair_toolsets(messages: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """``messages`` with every ``tool_result`` carrying exactly the ``toolset_name`` of the
+    ``tool_use`` it answers (in the assistant message before it): the API rejects a result for a
+    toolset member without it, and one for a plain tool with it. The tool_use as the API returned
+    it is the truth; which tools it counts as members is not ours to guess. Messages that need
+    no change are returned as they are."""
+    out: list[Mapping[str, Any]] = []
+    members: dict[str, str | None] = {}
+    for message in messages:
+        content = message.get("content")
+        if not isinstance(content, list):
+            out.append(message)
+            continue
+        if message.get("role") == "assistant":
+            members = {
+                str(b.get("id")): (str(b["toolset_name"]) if b.get("toolset_name") else None)
+                for b in content
+                if isinstance(b, Mapping) and b.get("type") == "tool_use"
+            }
+            out.append(message)
+            continue
+        blocks = [_paired(b, members) for b in content]
+        changed = any(new is not old for new, old in zip(blocks, content, strict=True))
+        out.append({**message, "content": blocks} if changed else message)
+    return out
+
+
+def _paired(block: Any, members: Mapping[str, str | None]) -> Any:
+    if not isinstance(block, Mapping) or block.get("type") != "tool_result":
+        return block
+    use_id = str(block.get("tool_use_id"))
+    if use_id not in members:
+        return block
+    want = members[use_id]
+    if block.get("toolset_name") == want:
+        return block
+    fixed = {k: v for k, v in block.items() if k != "toolset_name"}
+    if want:
+        fixed["toolset_name"] = want
+    return fixed
 
 
 def _result(plan: CallPlan, content: str | list[dict[str, Any]], error: bool) -> dict[str, Any]:

@@ -161,3 +161,32 @@ def test_coordinate_convention_is_stated_in_prompt_and_tools() -> None:
     assert generic_tools("pixels")[0] == generic_tools()[0]
     with pytest.raises(ValueError):
         GenericPlanner(ScriptedProvider(), "m", coords="fraction")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '<tool_call>{"name": "key", "arguments": {"text": "Return"}}</tool_call>',
+        "ctrl+<|tool_call_end|>",
+        "press the enter key",
+    ],
+)
+async def test_a_key_name_that_is_no_key_is_refused_with_an_error(text: str) -> None:
+    # A-0: a fast model put tool-call markup in a key name; the executor rejected the message
+    # as bad_message and the command never got a result row. It must not be sent at all.
+    provider = ScriptedProvider(
+        turn(("k1", "key", {"text": text}), ("k2", "type", {"text": "x"})),
+        turn(("k3", "key", {"text": "Return"})),
+    )
+    planner = GenericPlanner(provider, "m")
+    out = await plan_all(planner, Observation(frames=[frame()]))
+    assert not ready(out)  # nothing reaches the executor
+    second = ready(await plan_all(planner, Observation(frames=[frame("f2", "bb")])))
+    assert [p.command.args for p in second] == [{"keys": ["Enter"]}]
+    results = [
+        b
+        for b in provider.requests[1].messages[-1]["content"]
+        if isinstance(b, dict) and b.get("type") == "tool_result"
+    ]
+    assert "is not a key name" in results[0]["content"]
+    assert results[1]["content"] == HALT_TEXT

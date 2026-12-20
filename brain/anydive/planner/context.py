@@ -19,7 +19,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
 
-from anydive.planner.results import CallOutcome, image_block
+from anydive.planner.results import CallOutcome, image_block, pair_toolsets
 from anydive.proto import FrameBody
 
 __all__ = ["Conversation", "Summary"]
@@ -129,7 +129,10 @@ class Conversation:
             )
         if not content:
             content.append({"type": "text", "text": "Continue."})
-        self.messages.append({"role": "user", "content": content})
+        message: Mapping[str, Any] = {"role": "user", "content": content}
+        if self.messages:  # each result echoes the toolset_name of the tool_use it answers
+            message = pair_toolsets([self.messages[-1], message])[1]
+        self.messages.append(message)
 
 
 def _distinct(frames: Sequence[FrameBody]) -> list[FrameBody]:

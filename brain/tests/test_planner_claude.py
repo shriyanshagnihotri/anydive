@@ -9,7 +9,7 @@ from a5_fixtures import load, replay_client
 from a5_planner_helpers import ScriptedProvider, bad, call, end, frame, ok, turn
 
 from anydive.interfaces import ModelEvent, ModelEventKind, Observation, PlannedCommand, TaskState
-from anydive.planner.anthropic import AnthropicProvider
+from anydive.planner.anthropic import AnthropicProvider, AnthropicTurnEnd
 from anydive.planner.claude import ClaudePlanner, PlannerError
 from anydive.planner.results import HALT_TEXT
 from anydive.proto import CommandState, CommandType, ResultErrorCode
@@ -227,3 +227,66 @@ async def test_announced_form_matches_ready_form_for_every_announced_call() -> N
                 p.command.batch,
             )
     assert not [p for p in out if p.command.state is CommandState.WITHDRAWN]
+
+
+async def test_a_draw_path_result_echoes_the_toolset_the_api_gave_it() -> None:
+    # A-0 headed run: the API returned draw_path as a member of "computer" and the planner's
+    # result for it carried no toolset_name (400). The tool_use decides, not the tool's name.
+    points = {"points": [[10, 10], [40, 30], [80, 10]]}
+    provider = ScriptedProvider(
+        turn(("t1", "key", {"text": "p"}), ("t2", "draw_path", points)),  # both toolset members
+        turn(("t3", "finish", {"outcome": "done", "reason": "ok"})),
+    )
+    planner = ClaudePlanner(provider, "m")
+    first = ready(await plan_all(planner, Observation(frames=[frame()])))
+    assert [p.command.type for p in first] == [CommandType.PRESS, CommandType.DRAG]
+    results = [ok(p.command.id) for p in first]
+    await plan_all(planner, Observation(frames=[frame("f2", "bb", alt=True)], results=results))
+    used = {b["id"]: b.get("toolset_name") for b in provider.requests[1].messages[1]["content"]}
+    blocks = provider.requests[1].messages[2]["content"]
+    assert [(b["tool_use_id"], b.get("toolset_name")) for b in blocks[:2]] == [
+        ("t1", used["t1"]),
+        ("t2", used["t2"]),
+    ]
+    assert used["t2"] == "computer"
+    assert planner.reports[0].calls[1].toolset == "computer"
+
+
+def _mixed_turn(inspect_toolset: str | None) -> list[ModelEvent]:
+    """Computer actions ending in a custom inspect, with the toolset_name the API gave each."""
+    calls: list[tuple[str, str, dict[str, Any], str | None]] = [
+        ("m1", "left_click", {"coordinate": [5, 5]}, "computer"),
+        ("m2", "type", {"text": "a"}, "computer"),
+        ("m3", "inspect", {"kind": "tree"}, inspect_toolset),
+    ]
+    events: list[ModelEvent] = []
+    content = []
+    for cid, name, inp, toolset in calls:
+        events += call(cid, name, inp)
+        block: dict[str, Any] = {"type": "tool_use", "id": cid, "name": name, "input": inp}
+        if toolset:
+            block["toolset_name"] = toolset
+        content.append(block)
+    done = end([])
+    return [*events, AnthropicTurnEnd(done.kind, content=tuple(content), stop_reason="tool_use")]
+
+
+@pytest.mark.parametrize("inspect_toolset", [None, "computer"])
+async def test_mixed_computer_and_custom_results_copy_each_tool_uses_toolset(
+    inspect_toolset: str | None,
+) -> None:
+    # A-9 G-2: 400s after a batch of computer actions that ended in a custom inspect. Each
+    # result must carry exactly the toolset_name of its own tool_use, whatever the name says.
+    provider = ScriptedProvider(
+        _mixed_turn(inspect_toolset), turn(("f", "finish", {"outcome": "done", "reason": "ok"}))
+    )
+    planner = ClaudePlanner(provider, "m")
+    first = ready(await plan_all(planner, Observation(frames=[frame()])))
+    results = [ok(p.command.id) for p in first]
+    await plan_all(planner, Observation(frames=[frame("f2", "bb", alt=True)], results=results))
+    blocks = [b for b in provider.requests[1].messages[2]["content"] if b["type"] == "tool_result"]
+    assert [(b["tool_use_id"], b.get("toolset_name")) for b in blocks] == [
+        ("m1", "computer"),
+        ("m2", "computer"),
+        ("m3", inspect_toolset),
+    ]

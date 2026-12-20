@@ -439,3 +439,10 @@ async def test_model_locator_converts_norm1000_and_logs_the_call() -> None:
     assert await loc.locate(frame(), Step("click", "Gear")) is None
     calls = loc.drain_model_calls()
     assert len(calls) == 2 and calls[0].input_tokens == 900
+
+
+def test_parse_steps_refuses_a_press_that_is_no_key() -> None:
+    bad = parse_steps({"steps": [{"action": "press", "text": "<|tool_call|>Enter"}]})
+    assert isinstance(bad, str) and "is not a key name" in bad
+    good = parse_steps({"steps": [{"action": "press", "text": "ctrl+s"}]})
+    assert not isinstance(good, str)

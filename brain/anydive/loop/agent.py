@@ -429,16 +429,26 @@ class AgentLoop:
         self._current = turn
         io = _LoopActuator(self, client, turn, self._task)
         remaining = self._remaining()
+        note = ""
         try:
             report = await asyncio.wait_for(self._drawer.run(instruction, io), remaining)
+            note = report.note()
         except TimeoutError:
             self._record_results(client, turn.commands)
             raise _Finished(Outcome.ABORTED, "time budget used up") from None
+        except (_Finished, ExecutorError, OSError):
+            raise
+        except Exception as exc:  # the planner takes over and is told what was left
+            log.warning("drawing phase failed: %r", exc)
+            last = getattr(self._drawer, "last", None)
+            note = f"Drawing phase failed ({type(exc).__name__}: {exc}). " + (
+                last.note() if last is not None else "The canvas may hold partial drawing."
+            )
         finally:
             self._record_side_calls(self._drawer, "planner", "d")
         self._record_results(client, turn.commands)
         self._results, self._readbacks = [], []
-        self._note = report.note()
+        self._note = note
         self._check_budgets()
 
     async def _turn(self, task: TaskState) -> _Turn:

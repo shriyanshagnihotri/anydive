@@ -216,6 +216,11 @@ class ExploreLog:
     calls: int = 0
     tests: dict[str, str] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
+    #: After the tests: True when the screen is back as it was, False when test marks may be
+    #: left, None when no test drew anything.
+    clean: bool | None = None
+    #: Where the tests drew, for a planner that has to clear what was left.
+    scratch: Box | None = None
 
 
 def probe_shapes(scratch: Box, kinds: Sequence[str]) -> list[ProbeShape]:
@@ -444,13 +449,32 @@ class Explorer:
             verified.update(n for n in card.styles if n not in ("stroke", "fill"))
         if stuck and stuck.lower() not in ("none", "no", "nothing"):
             notes.append(f"after the tests: {stuck}")
-        cap = 6 * max(1, len(shapes)) + 6
-        try:
-            await hands.undo_to(baseline, card.undo, cap)
-            await hands.run(card.reset, note="explore: reset")
-        except DrawError as exc:
-            self.log.errors.append(f"undo: {exc}")
+        if any(v == "ran" for v in ran.values()):
+            self.log.scratch = card.scratch
+            self.log.clean = await self._restore(card, baseline, 6 * max(1, len(shapes)) + 6)
         return replace(card, tools=tools, verified_styles=frozenset(verified), notes=tuple(notes))
+
+    async def _restore(self, card: Card, baseline: str, cap: int) -> bool:
+        """Undo the tests until the screen is the ``baseline`` frame again: with the app's undo
+        control first, then with the keyboard, which works even when pointer input does not
+        land where it was aimed. True when the screen is back as it was."""
+        hands = self._hands
+        for undo in (card.undo, *_KEY_UNDOS):
+            if not undo:
+                continue
+            try:
+                await hands.undo_to(baseline, undo, cap)
+                await hands.run(card.reset, note="explore: reset")
+            except DrawError as exc:
+                self.log.errors.append(f"undo: {exc}")
+            frame = await hands.quiet(0.4, 2.0)
+            if frame is not None and frame.hash == baseline:
+                return True
+        return False
+
+
+#: Keyboard undo, tried after the app's own undo control: Ctrl+Z, then Cmd+Z (macOS).
+_KEY_UNDOS: Final = ((Step("press", keys=("ctrl", "z")),), (Step("press", keys=("cmd", "z")),))
 
 
 def _options(raw: Any) -> dict[str, Any]:

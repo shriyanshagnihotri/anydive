@@ -13,6 +13,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal
 
+from anydive.planner.mapping import key_error, to_w3c_keys
+
 __all__ = [
     "MAX_STEPS",
     "PLAN_STEPS_TOOL",
@@ -193,6 +195,8 @@ def _one(item: Any) -> Step | str:
         return f"{action} needs the control's label in target (got {keys})"
     if action in ("type", "press") and not text:
         return f"{action} needs text (got {keys})"
+    if action == "press" and (bad := key_error(to_w3c_keys(text))):
+        return f"press: {bad}"
     expect = _expect(item.get("expect"))
     if isinstance(expect, str):
         return expect

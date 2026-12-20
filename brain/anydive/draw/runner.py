@@ -18,7 +18,7 @@ from typing import Any, Final
 
 from anydive.chain.runner import Actuator
 from anydive.draw.calls import ToolCaller
-from anydive.draw.card import Card
+from anydive.draw.card import Box, Card
 from anydive.draw.compose import Composer, Scene
 from anydive.draw.execute import Drawer, LayerChecker, LayerReport
 from anydive.draw.explore import Explorer
@@ -53,6 +53,10 @@ class DrawReport:
     error: str = ""
     #: The composer's output when it gave nothing drawable, for diagnosis.
     raw_scene: Mapping[str, Any] | None = None
+    #: Whether explore's test shapes were undone (None: none were drawn).
+    clean: bool | None = None
+    #: Where explore drew its test shapes.
+    scratch: Box | None = None
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -80,6 +84,7 @@ class DrawReport:
             "dropped": self.dropped,
             "error": self.error,
             "raw_scene": self.raw_scene,
+            "clean": self.clean,
         }
 
     @property
@@ -87,15 +92,34 @@ class DrawReport:
         return self.scene is not None and bool(self.layers)
 
     def note(self) -> str:
-        """A summary for the planner's next turn."""
+        """A summary for the planner's next turn: what is on the canvas and why."""
         if self.card is None:
-            return f"Drawing phase: explore failed ({self.error or 'no usable tools'})."
+            tests = "; ".join(f"{k}: {v}" for k, v in self.explore_tests.items())
+            parts = [
+                f"Drawing phase: explore failed ({self.error or 'no usable tools'}), so nothing "
+                "was drawn for the task. Draw it yourself, step by step."
+            ]
+            if tests:
+                parts.append(f"Its test shapes: {tests}.")
+            parts.append(self._cleanup())
+            if any(_misplaced(v) for v in self.explore_tests.values()):
+                parts.append(
+                    "Test shapes that came out elsewhere or not at all suggest that clicks and "
+                    "drags may not land where they are aimed: check each action on the next "
+                    "screenshot before relying on it."
+                )
+            return " ".join(p for p in parts if p)
         if self.scene is None:
-            return f"Drawing phase: no scene was composed ({self.error or 'no plan'})."
+            return (
+                f"Drawing phase: no scene was composed ({self.error or 'no plan'}); nothing was "
+                f"drawn for the task. {self._cleanup()}"
+            ).strip()
         parts = [
             f"Drawing phase done: {self.scene.size} elements in {len(self.layers)} layers "
             f"titled {self.scene.title!r} were drawn from a composed plan."
         ]
+        if self.error:
+            parts.append(f"It stopped early: {self.error}. Later layers were not drawn.")
         for layer in self.layers:
             state = {True: "ok", False: "NOT ok", None: "unchecked"}[layer.ok]
             last = layer.checks[-1] if layer.checks else ""
@@ -105,6 +129,25 @@ class DrawReport:
             "otherwise fix only what is missing, then finish."
         )
         return " ".join(parts)
+
+    def _cleanup(self) -> str:
+        if self.clean is None:
+            return ""
+        if self.clean:
+            return "Its test shapes were undone: the canvas is as it was before."
+        where = ""
+        if self.scratch is not None:
+            x0, y0, x1, y1 = self.scratch
+            where = f" around x {x0}-{x1}, y {y0}-{y1}"
+        return (
+            f"Its test shapes (red outlines, blue fill, the text 'Ab'){where} could not all be "
+            "undone. Compare with the screen before you start and remove only those marks "
+            "first (undo with the keyboard, or select them and delete); keep anything else."
+        )
+
+
+def _misplaced(result: str) -> bool:
+    return result != "ok" and not result.startswith("failed")
 
 
 class DrawRunner:
@@ -145,6 +188,7 @@ class DrawRunner:
             explorer = Explorer(self._caller, hands, app=app)
             report.card = await explorer.explore()
             report.explore_tests = dict(explorer.log.tests)
+            report.clean, report.scratch = explorer.log.clean, explorer.log.scratch
             if report.card is None or not report.card.usable_tools():
                 report.error = "; ".join(explorer.log.errors) or "no tool passed its test"
                 report.card = None

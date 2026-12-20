@@ -178,3 +178,12 @@ def test_draw_path_refuses_bad_input(inp: dict[str, object]) -> None:
     plan = map_call("t1", "draw_path", inp, ctx(), toolset=None)
     assert plan.error is not None
     assert not plan.commands
+
+
+def test_key_names_are_checked_against_the_c1_keys() -> None:
+    from anydive.planner.mapping import key_error, to_w3c_keys
+
+    for good in ("Return", "cmd+shift+z", "ctrl+a", "F5", "space", "Page_Down", "a", "+", "Esc"):
+        assert key_error(to_w3c_keys(good)) is None, good
+    for bad in ("<tool_call>", "F25", "press enter", "x" * 40, "Num_Lock"):
+        assert key_error(to_w3c_keys(bad)), bad

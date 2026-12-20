@@ -33,6 +33,7 @@ from anthropic import AsyncAnthropic
 
 from anydive.config import Secret
 from anydive.interfaces import ModelEvent, ModelEventKind, ModelRequest
+from anydive.planner.results import pair_toolsets
 
 __all__ = [
     "PRICES_USD_PER_MTOK",
@@ -151,7 +152,7 @@ class AnthropicProvider:
             "system": [
                 {"type": "text", "text": request.system, "cache_control": {"type": "ephemeral"}}
             ],
-            "messages": [dict(m) for m in request.messages],
+            "messages": [dict(m) for m in pair_toolsets(request.messages)],
             "tools": [dict(t) for t in request.tools],
             "cache_control": {"type": "ephemeral"},
             "thinking": {"type": thinking},

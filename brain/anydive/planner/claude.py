@@ -390,11 +390,14 @@ class ClaudePlanner:
             if block.get("type") != "tool_use":
                 continue
             bid, name = str(block.get("id")), str(block.get("name"))
+            toolset = str(block["toolset_name"]) if block.get("toolset_name") else None
             plan = by_id.get(bid)
             if plan is None:
-                toolset = block.get("toolset_name")
-                plan = CallPlan(bid, name, str(toolset) if toolset else None, summary=name)
+                plan = CallPlan(bid, name, toolset, summary=name)
                 cut.add(bid)
+            elif plan.toolset != toolset:
+                # the API says which toolset the call belongs to; the result must echo that
+                plan = replace(plan, toolset=toolset)
             ordered.append(plan)
         self._pending, self._cut_off = ordered, frozenset(cut)
         self.reports.append(

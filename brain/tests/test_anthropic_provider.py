@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import httpx2
 from a5_fixtures import load, replay_client
 from anthropic import AsyncAnthropic
@@ -101,3 +103,54 @@ def test_needs_a_key_without_a_client() -> None:
 def test_cost_estimate() -> None:
     assert estimate_cost_usd("claude-sonnet-5-5", 1_000_000, 0, 0, 0) == 2.0
     assert estimate_cost_usd("unknown-model", 1, 1, 1, 1) is None
+
+
+def _use(cid: str, name: str, toolset: str | None) -> dict[str, Any]:
+    block: dict[str, Any] = {"type": "tool_use", "id": cid, "name": name, "input": {}}
+    if toolset:
+        block["toolset_name"] = toolset
+    return block
+
+
+def _res(cid: str, toolset: str | None = None) -> dict[str, Any]:
+    block: dict[str, Any] = {"type": "tool_result", "tool_use_id": cid, "content": "OK"}
+    if toolset:
+        block["toolset_name"] = toolset
+    return block
+
+
+def test_every_tool_result_echoes_its_tool_uses_toolset() -> None:
+    # The A-0 headed run: messages[4].content[3] answered a draw_path tool_use the API returned
+    # as a member of "computer", and the result carried no toolset_name (400).
+    turn = [
+        _use("u1", "key", "computer"),
+        _use("u2", "key", "computer"),
+        _use("u3", "left_click", "computer"),
+        _use("u4", "draw_path", "computer"),
+    ]
+    messages: list[dict[str, Any]] = [
+        {"role": "user", "content": [{"type": "text", "text": "Task: draw"}]},
+        {
+            "role": "assistant",
+            "content": [_use("a1", "key", "computer"), _use("a2", "inspect", None)],
+        },
+        {"role": "user", "content": [_res("a1", "computer"), _res("a2", "computer")]},
+        {"role": "assistant", "content": turn},
+        {
+            "role": "user",
+            "content": [
+                _res("u1", "computer"),
+                _res("u2", "computer"),
+                _res("u3", "computer"),
+                _res("u4"),
+                {"type": "text", "text": "Current screen:"},
+            ],
+        },
+    ]
+    request = ModelRequest(role="planner", model="m", system="s", messages=messages)
+    sent = AnthropicProvider(client=replay_client()).build_params(request)["messages"]
+    assert sent[4]["content"][3] == _res("u4", "computer")
+    assert sent[4]["content"][4] == {"type": "text", "text": "Current screen:"}
+    assert sent[2]["content"][1] == _res("a2")  # a plain tool's result carries none
+    assert sent[4]["content"][0] is messages[4]["content"][0]  # right ones are left alone
+    assert "toolset_name" not in messages[4]["content"][3]  # the caller's list is not mutated

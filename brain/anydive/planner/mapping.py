@@ -46,6 +46,7 @@ __all__ = [
     "CallPlan",
     "MapContext",
     "first_command_type",
+    "key_error",
     "map_call",
     "to_w3c_key",
     "to_w3c_keys",
@@ -128,6 +129,45 @@ _KEYS: Final[Mapping[str, str]] = {
     "slash": "/",
 }
 _MODIFIERS: Final = frozenset({"cmd", "ctrl", "alt", "shift"})
+
+
+#: W3C named keys the executors press (C-1 ``KeyName``; the browser target's key table).
+_NAMED: Final = frozenset(
+    {
+        "Enter", "Tab", "Escape", "Backspace", "Delete", " ", "ArrowUp", "ArrowDown",
+        "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", "Insert", "CapsLock",
+        "Meta", "Control", "Alt", "Shift",
+    }
+)  # fmt: skip
+_MAX_KEY: Final = 32  # C-1 KeyName maxLength
+
+
+def key_error(keys: Sequence[str]) -> str | None:
+    """Why ``keys`` (C-2 ``press`` names) cannot be sent, or None when every one is a C-1 key:
+    one character, a modifier, a W3C named key or F1-F24. A model sometimes writes tool-call
+    markup or a phrase where a key belongs; the executor would reject the whole message."""
+    if not keys:
+        return "no key given"
+    for key in keys:
+        if len(key) > _MAX_KEY or (len(key) > 1 and not key.strip()):
+            return f"{key[:40]!r} is not a key name"
+        if len(key) == 1 or key in _MODIFIERS or key in _NAMED:
+            continue
+        if key[0] == "F" and key[1:].isdigit() and 1 <= int(key[1:]) <= 24:
+            continue
+        return (
+            f"{key[:40]!r} is not a key name; use one character, a modifier (cmd, ctrl, alt, "
+            "shift), Enter, Tab, Escape, Backspace, Delete, space, arrows, PageUp, PageDown, "
+            "Home, End or F1-F24, joined with +"
+        )
+    return None
+
+
+def _checked(keys: list[str]) -> list[str]:
+    error = key_error(keys)
+    if error:
+        raise _BadInput(error)
+    return keys
 
 
 def to_w3c_key(name: str) -> str:
@@ -285,7 +325,7 @@ def _region(value: Any, ctx: MapContext) -> dict[str, int]:
 def _modifier_keys(text: Any) -> list[str]:
     if not text:
         return []
-    keys = to_w3c_keys(str(text))
+    keys = _checked(to_w3c_keys(str(text)))
     bad = [k for k in keys if k not in _MODIFIERS]
     if bad:
         raise _BadInput(f"modifiers must be shift, ctrl, alt or super, got {bad}")
@@ -384,9 +424,7 @@ def _type(inp: Mapping[str, Any], ctx: MapContext) -> tuple[list[Spec], str]:
 
 
 def _key(inp: Mapping[str, Any], ctx: MapContext) -> tuple[list[Spec], str]:
-    keys = to_w3c_keys(str(inp["text"]))
-    if not keys:
-        raise _BadInput("no key given")
+    keys = _checked(to_w3c_keys(str(inp["text"])))
     repeat = int(inp.get("repeat", 1))
     if not 1 <= repeat <= 100:
         raise _BadInput("repeat must be 1 to 100")
@@ -394,7 +432,7 @@ def _key(inp: Mapping[str, Any], ctx: MapContext) -> tuple[list[Spec], str]:
 
 
 def _hold_key(inp: Mapping[str, Any], ctx: MapContext) -> tuple[list[Spec], str]:
-    keys = to_w3c_keys(str(inp["text"]))
+    keys = _checked(to_w3c_keys(str(inp["text"])))
     seconds = float(inp["duration"])
     waits = _waits(int(seconds * 1000))
     return _wrap_held(keys, waits), f"hold {'+'.join(keys)} {seconds}s"
