@@ -147,7 +147,11 @@ async def test_fast_step_must_name_its_click_and_only_type_or_key_after_it(
     async with mock_executor(mock_bin, tmp_path) as url:
         outcome = await run(url, routed(strong, fast), sink, route_easy=True)
     assert outcome.success, outcome
-    assert [c["type"] for c in sink.kinds(TraceKind.COMMAND)] == ["click", "click", "click", "stop"]
+    rows = sink.kinds(TraceKind.COMMAND)
+    sent = [c["type"] for c in rows if c["ready_us"] is not None]
+    assert sent == ["click", "click", "click", "stop"]
+    # the refused click is traced too, with no ready time (G-2: every command has a row)
+    assert [c["type"] for c in rows if c["ready_us"] is None] == ["click"]
 
 
 def test_route_easy_config(tmp_path: Path) -> None:

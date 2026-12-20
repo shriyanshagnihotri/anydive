@@ -123,3 +123,54 @@ def test_screen_text_that_echoes_input_is_fingerprinted_in_checks() -> None:
         "text": fingerprint("Ana"),
         "enabled": True,
     }
+
+
+def test_stop_reasons_and_check_values_that_echo_typed_text_are_fingerprinted() -> None:
+    """G-2: the planner's stop reason and an http_json or file check value can repeat what was
+    typed ("Buy oat milk"); the export keeps their length and hash only."""
+    stop = TraceEvent(
+        run_id="r",
+        kind=TraceKind.COMMAND,
+        row={
+            "id": "c9",
+            "batch": "b",
+            "revision": 1,
+            "type": "stop",
+            "args_json": json.dumps({"outcome": "done", "reason": 'Added "Buy oat milk".'}),
+        },
+    )
+    out = json.loads(redact_event(stop).row["args_json"])
+    assert out["outcome"] == "done"
+    assert out["reason"].startswith("[redacted: 21 chars, sha256:")
+    for assertion, key in (
+        (
+            {"kind": "http_json", "url": "http://h/s", "pointer": "/t", "equals": "Buy oat milk"},
+            "equals",
+        ),
+        ({"kind": "file_exists", "path": "m.txt", "contains": "Buy oat milk"}, "contains"),
+    ):
+        check = TraceEvent(
+            run_id="r",
+            kind=TraceKind.CHECK,
+            row={
+                "check_id": "k",
+                "kind": assertion["kind"],
+                "verdict": "pass",
+                "assertion_json": json.dumps(assertion),
+            },
+        )
+        redacted = redact_event(check).row["assertion_json"]
+        assert "oat milk" not in redacted
+        assert json.loads(redacted)[key].startswith("[redacted: 12 chars")
+    numeric = {"kind": "http_json", "url": "http://h/s", "pointer": "/n", "equals": 3}
+    check = TraceEvent(
+        run_id="r",
+        kind=TraceKind.CHECK,
+        row={
+            "check_id": "k",
+            "kind": "http_json",
+            "verdict": "pass",
+            "assertion_json": json.dumps(numeric),
+        },
+    )
+    assert json.loads(redact_event(check).row["assertion_json"])["equals"] == 3

@@ -687,12 +687,16 @@ class AgentLoop:
         sent = pre is not None and command.id not in turn.unsent
         turn.unsent.discard(command.id)
         if command.state is CommandState.WITHDRAWN:
+            self._trace_command(planned, pre, None, secure)
             turn.commands.append((command, await client.withdraw(command)))
             return
         allowed = await self._review(client, planned)
         if not allowed:
             if not sent:
                 await client.announce(command)
+            # traced like any other command, with no ready time, so its withdrawn result and
+            # the gate's decision have a command row to point at (C-7, G-2)
+            self._trace_command(planned, pre, None, secure)
             turn.commands.append((command, await client.withdraw(command)))
             return
         future = await client.submit(command)
@@ -704,6 +708,18 @@ class AgentLoop:
         turn.commands.append((command, future))
         if command.type is CommandType.STOP:
             turn.finish, turn.finish_result = command, future
+        self._trace_command(planned, pre, self._ns_to_us(now_ns), secure)
+
+    def _trace_command(
+        self,
+        planned: PlannedCommand,
+        pre: tuple[Command, int] | None,
+        ready_us: int | None,
+        secure: bool | None,
+    ) -> None:
+        """The command's C-7 row. ``ready_us`` is None for a command that was withdrawn or
+        denied before it was sent as ready."""
+        command = planned.command
         self._trace.emit(
             TraceKind.COMMAND,
             {
@@ -715,7 +731,7 @@ class AgentLoop:
                 "type": str(command.type),
                 "args_json": json.dumps(_trace_args(command, secure)),
                 "announced_us": pre[1] if pre else None,
-                "ready_us": self._ns_to_us(now_ns),
+                "ready_us": ready_us,
             },
         )
 

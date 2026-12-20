@@ -69,6 +69,8 @@ Only numbers the bench has produced, on the browser suite:
 | Qwen4 35B-A3B alone | 66 | 79 % | 1417 ms | ADR-0015 |
 | DeepSeek V4.1 Flash alone | 66 | 58 % | 1174 ms | ADR-0015 |
 | Fast planner (Qwen4) with Claude fallback, repair at done | 220 | 100 % | 1717 ms | [G-1](gates/g1.md) |
+| Claude Sonnet 5.5 alone | 44 | 84 % | 2524 ms | [G-2](gates/g2.md) |
+| Qwen4 35B-A3B alone | 220 | 95 % | 1395 ms | [G-2](gates/g2.md) |
 
 On macOS, the G-1 evidence run passed `textedit-hello-save` 10/10 with Claude and 10/10 with the fast
 planner ([G-1](gates/g1.md#macos-evidence-run-a-3-2026-12-20)). That task is done in one burst, so it

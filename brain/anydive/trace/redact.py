@@ -4,10 +4,12 @@ What is removed:
 
 - typed text: the ``text`` argument of every ``text`` command becomes ``text_length`` (the C-7
   form for secure fields), whether or not the field was secure;
-- what a person said or typed as the task, and screen text that echoes typed input: instruction
-  text, and the text a check looks for on screen (``text_visible`` ``text``, ``element_state``
-  ``state.text`` and ``state.value``), become a :func:`fingerprint`: length and a short hash, so
-  two exports can still be compared without showing the words;
+- what a person said or typed as the task, and text that echoes typed input: instruction
+  text, the text a check looks for (``text_visible`` ``text``, ``element_state`` ``state.text``
+  and ``state.value``, ``http_json`` ``equals`` and ``file_exists`` ``contains`` when they are
+  strings), and the planner's own account in a ``stop`` command's ``reason``, become a
+  :func:`fingerprint`: length and a short hash, so two exports can still be compared without
+  showing the words;
 - URL query strings and fragments, and user info, anywhere in a string;
 - anything secret-looking: provider key and token formats, ``Bearer`` values, JWTs, private key
   blocks, ``password=...``-style pairs, long random-looking tokens, and the value of any mapping
@@ -102,8 +104,13 @@ def fingerprint(text: str) -> str:
 def _redact_assertion(data: dict[str, Any]) -> dict[str, Any]:
     """Fingerprint the screen text a C-10 assertion looks for; the rest is redacted as usual."""
     out = dict(data)
-    if out.get("kind") == "text_visible" and isinstance(out.get("text"), str):
-        out["text"] = fingerprint(out["text"])
+    for kind, key in (
+        ("text_visible", "text"),
+        ("http_json", "equals"),
+        ("file_exists", "contains"),
+    ):
+        if out.get("kind") == kind and isinstance(out.get(key), str):
+            out[key] = fingerprint(out[key])
     state = out.get("state")
     if out.get("kind") == "element_state" and isinstance(state, dict):
         out["state"] = {
@@ -152,7 +159,9 @@ def redact_value(value: Any, key: str | None = None) -> Any:
     return value
 
 
-def _redact_json_string(text: str, typed: bool = False, assertion: bool = False) -> str:
+def _redact_json_string(
+    text: str, typed: bool = False, assertion: bool = False, stop: bool = False
+) -> str:
     try:
         data = json.loads(text)
     except ValueError:
@@ -161,6 +170,8 @@ def _redact_json_string(text: str, typed: bool = False, assertion: bool = False)
         data = _redact_assertion(data)
     if typed and isinstance(data, dict) and isinstance(data.get("text"), str):
         data = {k: v for k, v in data.items() if k != "text"} | {"text_length": len(data["text"])}
+    if stop and isinstance(data, dict) and isinstance(data.get("reason"), str):
+        data = data | {"reason": fingerprint(data["reason"])}
     return json.dumps(redact_value(data), sort_keys=True)
 
 
@@ -172,8 +183,13 @@ def _redact_row(kind: TraceKind, row: Mapping[str, Any]) -> dict[str, Any]:
         elif key == "evidence_ref" and isinstance(value, str):
             out[key] = redact_text(value)
         elif key.endswith("_json") and isinstance(value, str):
-            typed = kind is TraceKind.COMMAND and str(row.get("type")) == "text"
-            out[key] = _redact_json_string(value, typed=typed, assertion=key == "assertion_json")
+            ctype = str(row.get("type")) if kind is TraceKind.COMMAND else ""
+            out[key] = _redact_json_string(
+                value,
+                typed=ctype == "text",
+                assertion=key == "assertion_json",
+                stop=ctype == "stop",
+            )
         elif kind is TraceKind.INSTRUCTION and key == "text" and isinstance(value, str):
             out[key] = fingerprint(value)
         else:

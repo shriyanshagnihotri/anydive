@@ -91,3 +91,18 @@ def test_start_reports_an_executor_that_exits(executor_bin: Path, tmp_path: Path
         lifecycle.start(cfg, "no-such-target", executor_bin, port=free_port(), wait_s=10)
     assert lifecycle.read_state(cfg, "no-such-target") is None
     assert asyncio.run(lifecycle.probe("ws://127.0.0.1:1/v0/session", timeout_s=0.2)).error
+
+
+def test_url_falls_back_to_the_targets_default_port(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no executor started and no URL configured, the browser target looks on 7879,
+    where ``executor start --target browser`` puts it, not on the macOS port (G-2 clean install)."""
+    monkeypatch.setenv("ANYDIVE_HOME", str(tmp_path))
+    monkeypatch.delenv("ANYDIVE_EXECUTOR_URL", raising=False)
+    cfg = load_config()
+    assert lifecycle.executor_url_for(cfg, "browser") == "ws://127.0.0.1:7879/v0/session"
+    assert lifecycle.executor_url_for(cfg, "macos") == "ws://127.0.0.1:7878/v0/session"
+    monkeypatch.setenv("ANYDIVE_EXECUTOR_URL", "ws://127.0.0.1:7999/v0/session")
+    cfg = load_config()
+    assert lifecycle.executor_url_for(cfg, "browser") == "ws://127.0.0.1:7999/v0/session"

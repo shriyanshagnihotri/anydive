@@ -22,7 +22,7 @@ from typing import Any, Final
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake
 
-from anydive.config import Config, Secret
+from anydive.config import DEFAULT_EXECUTOR_URL, Config, Secret
 from anydive.loop.client import PROTOCOL_VERSION, ExecutorError, choose_version
 from anydive.proto import Envelope, ErrorBody, HelloBody, MessageType
 
@@ -114,13 +114,18 @@ def read_state(cfg: Config, target: str) -> Started | None:
 
 def executor_url_for(cfg: Config, target: str, explicit: str | None = None) -> str:
     """URL to use: ``explicit``, then ``ANYDIVE_EXECUTOR_URL``, then an executor this CLI
-    started for ``target``, then the configured default."""
+    started for ``target``, then the configured URL. When nothing set a URL, the fallback is
+    the target's default port (the one ``executor start`` uses), not the macOS port."""
     if explicit:
         return explicit
     if os.environ.get("ANYDIVE_EXECUTOR_URL"):
         return cfg.executor_url
     started = read_state(cfg, target)
-    return started.url if started is not None else cfg.executor_url
+    if started is not None:
+        return started.url
+    if cfg.executor_url == DEFAULT_EXECUTOR_URL and target in DEFAULT_PORTS:
+        return f"ws://127.0.0.1:{DEFAULT_PORTS[target]}/v0/session"
+    return cfg.executor_url
 
 
 async def probe(url: str, token: Secret | None = None, timeout_s: float = 3.0) -> Probe:

@@ -64,6 +64,10 @@ class RunRecord:
         return cls(**raw)
 
 
+#: Seconds past a task's ``time_limit_s`` before the runner cancels the driver (see run_one).
+TIME_LIMIT_GRACE_S: float = 30.0
+
+
 class ExecutorProvider(Protocol):
     """Gives each live run an executor URL for its duration."""
 
@@ -233,7 +237,13 @@ async def run_one(
                 placeholders=values,
             )
             try:
-                output = await asyncio.wait_for(driver.run(req), t.time_limit_s)
+                # The driver gets the time limit itself (the live loop's budget) and stops on
+                # it, closing its trace; this outer limit is only a backstop, so it waits a
+                # little longer. Cancelling at the same moment left traces without their last
+                # run row (G-2).
+                output = await asyncio.wait_for(
+                    driver.run(req), t.time_limit_s + TIME_LIMIT_GRACE_S
+                )
             except TimeoutError:
                 output = RunOutput("aborted", error=f"time limit {t.time_limit_s:g} s")
         error = output.error

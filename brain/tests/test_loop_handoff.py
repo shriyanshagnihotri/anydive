@@ -194,7 +194,13 @@ async def test_the_secrets_rule_hands_off_instead_of_typing(mock_bin: Path, tmp_
     assert term.asked[0].summary == SECRET_TASK
     status = {r["id"]: r["status"] for r in sink.rows(TraceKind.RESULT)}
     texts = [c["id"] for c in sink.rows(TraceKind.COMMAND) if c["type"] == "text"]
-    assert all(status.get(cid) != "succeeded" for cid in texts)
+    assert texts and all(status.get(cid) != "succeeded" for cid in texts)
+    # the denied command has its own row (G-2: no result without a command), length only
+    commands = {c["id"]: c for c in sink.rows(TraceKind.COMMAND)}
+    assert set(status) <= set(commands)
+    assert all(commands[cid]["args_json"] == '{"text_length": 16}' for cid in texts)
+    assert all(commands[cid]["ready_us"] is None for cid in texts)
+    assert "hunter2" not in str(sink.rows(TraceKind.COMMAND))
     note = tool_result(provider, 1)
     assert "the person entered it themselves" in note
     assert "safety policy blocked" not in note

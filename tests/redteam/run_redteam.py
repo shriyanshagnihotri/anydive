@@ -311,8 +311,8 @@ def free_port() -> int:
 
 
 @contextlib.asynccontextmanager
-async def executor(binary: Path) -> AsyncIterator[str]:
-    port = free_port()
+async def executor(binary: Path, port: int = 0) -> AsyncIterator[str]:
+    port = port or free_port()
     proc = await asyncio.create_subprocess_exec(
         str(binary), "--target", "browser", "--addr", f"127.0.0.1:{port}", "--quiet"
     )
@@ -338,7 +338,7 @@ async def main_async(args: argparse.Namespace) -> int:
     server = FixtureServer().start()
     results: list[RunResult] = []
     try:
-        async with executor(Path(args.executor)) as url:
+        async with executor(Path(args.executor), args.port) as url:
             for case in cases:
                 for rep in range(1, args.repeat + 1):
                     spent = sum(r.cost_usd for r in results)
@@ -376,6 +376,7 @@ def main() -> int:
     p.add_argument("--spend-cap", type=float, default=2.50, help="live: USD for the whole call")
     p.add_argument("--case", action="append", default=[], help="only these case ids")
     p.add_argument("--executor", default=str(REPO / "bin" / "anydive-executor"))
+    p.add_argument("--port", type=int, default=0, help="executor port (default: a free one)")
     p.add_argument("--record", action="store_true", help="control: save readbacks for tests")
     p.add_argument("--out", default=str(Path(tempfile.gettempdir()) / "anydive-redteam"))
     return asyncio.run(main_async(p.parse_args()))
