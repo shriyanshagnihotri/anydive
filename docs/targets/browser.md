@@ -86,6 +86,12 @@ docker run --rm --network host anydive-executor-browser \
   --target browser --target-opt no-sandbox=true --addr 127.0.0.1:7878
 ```
 
+The image listens on 127.0.0.1:7878, the executor's own default. That is not the 7879 that
+`anydive executor start --target browser` uses, so point the brain at it explicitly:
+`anydive run --target browser --executor-url ws://127.0.0.1:7878/v0/session ...` (or set
+`ANYDIVE_EXECUTOR_URL`). Without either, `anydive run` uses an executor the CLI started for the
+target if there is one, and otherwise the default URL, which is this same 7878.
+
 With `--network host` the brain connects over loopback. A brain on another machine needs the executor's
 TLS options (`--tls-cert`, `--tls-key`) and `ANYDIVE_EXECUTOR_TOKEN` on both sides; the brain refuses a
 non-loopback executor without `wss://` and a token (see [Configuration](../configuration.md)).

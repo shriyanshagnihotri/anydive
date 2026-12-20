@@ -2,7 +2,7 @@
 
 | File | What | Source |
 | --- | --- | --- |
-| `mascot.png` | Original mascot: blue and white robot diver swimming out of an app window, app icons orbiting it. 1024 × 1024. | Provided by the owner on 2026-12-20 (converted from JPEG, no embedded metadata). Origin and licence: pending owner confirmation. |
+| `mascot.png` | Original mascot: blue and white robot diver swimming out of an app window, app icons orbiting it. 1024 × 1024. | AI-generated for the owner and released with the project; provided on 2026-12-20 (converted from JPEG, no embedded metadata). Licence: Apache 2.0, as the repo. |
 | `icon-512.png` | Square icon, 512 × 512. The mascot cropped to a square and scaled down. | Derived from `mascot.png` by `build.py`. |
 | `social-card.png` | Social preview card, 1280 × 640. Mascot, wordmark and tagline. Use it as the GitHub social preview. | Derived from `mascot.png` by `build.py`. |
 | `header.png` | README header, 1600 × 400, shown at 800 px wide. Mascot, wordmark and tagline. | Derived from `mascot.png` by `build.py`. |
@@ -13,16 +13,15 @@
 | | `mascot.png` |
 | --- | --- |
 | Provided by | The owner, on 2026-12-20 |
-| Made by (person, studio or tool) | **Pending owner confirmation** |
-| Licence | **Pending owner confirmation** |
+| Made by (person, studio or tool) | AI-generated for the owner, who released it with the project |
+| Licence | Apache 2.0, the same as the repo ([`LICENSE`](../../LICENSE)) |
 | Embedded metadata | None (converted from JPEG) |
 
-Nothing above beyond the first and last rows is known yet, and nothing here should be read as a claim
-about where the image came from. The owner records the origin and the licence before the repo goes
-public (handover, Brand and mascot; [Provenance](../../docs/provenance.md)). Until then, do not publish
-the mascot or the derived images outside this private repo.
+The owner confirmed the origin and the licence on 2026-12-21, which closes the open item from the handover
+(Brand and mascot; [Provenance](../../docs/provenance.md)). The mascot and the derived images may be used
+in the README, the docs site and the GitHub social preview.
 
-The derived images inherit whatever provenance and licence `mascot.png` has. They add only:
+The derived images have the same provenance and licence as `mascot.png`. They add only:
 
 - Text set in Aileron Regular by Sora Sagano, released under CC0 1.0. Pillow bundles it as its default
   FreeType font.

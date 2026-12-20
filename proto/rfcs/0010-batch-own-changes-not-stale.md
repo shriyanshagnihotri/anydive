@@ -1,6 +1,6 @@
 # RFC 0010: A batch's own changes do not make it stale; inspect is never stale
 
-- Status: proposed
+- Status: accepted
 - Author: A-4 (owner request through A-0; macOS G-1 finding from A-3/A-10)
 - Contracts: C-3 (`stale_frame` meaning), C-1 rule 3 unchanged
 - Version: none. No schema field changes; the description of `stale_frame` in
@@ -63,4 +63,5 @@ which only rejects more.
 None on the wire. Executors without this change reject more, never less.
 
 ## Decision
-Pending A-1 and the owner.
+Proposed by A-4 on 2026-12-20. Accepted: implemented and merged in #96 (meaning change only, no
+schema change; released with `proto/VERSION` 0.1.5). Accepted by A-0.

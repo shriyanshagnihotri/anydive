@@ -1,0 +1,261 @@
+/* AnyDive docs site theme (A-12). Palette from assets/brand/README.md:
+   deep blue #1B3F62, mid blue #5590C1, cyan glow #6FD9E9, light grey #DBE1E6, white #FEFEFE.
+   Cyan glow is for rules and highlights only, never for text on white (contrast too low). */
+
+@font-face {
+  /* Aileron Regular by Sora Sagano, CC0 1.0 (the cut Pillow bundles; Latin letters, digits, punctuation). */
+  font-family: "Aileron";
+  src: url("../fonts/aileron-regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --ad-deep: #1b3f62;
+  --ad-deeper: #122c46;
+  --ad-abyss: #0b1c2e;
+  --ad-mid: #5590c1;
+  --ad-link: #2f6a9c; /* mid blue darkened to 5.6:1 on white for body links */
+  --ad-cyan: #6fd9e9;
+  --ad-grey: #dbe1e6;
+  --ad-white: #fefefe;
+  --ad-display: "Aileron", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --md-text-font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --md-code-font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+[data-md-color-scheme="default"] {
+  --md-default-bg-color: var(--ad-white);
+  --md-default-fg-color: var(--ad-deeper);
+  --md-default-fg-color--light: #3d5a76;
+  --md-primary-fg-color: var(--ad-deep);
+  --md-primary-fg-color--light: var(--ad-mid);
+  --md-primary-fg-color--dark: var(--ad-deeper);
+  --md-primary-bg-color: var(--ad-white);
+  --md-accent-fg-color: #1f7f99;
+  --md-accent-fg-color--transparent: rgba(111, 217, 233, 0.16);
+  --md-typeset-a-color: var(--ad-link);
+  --md-code-bg-color: #eef2f5;
+  --md-footer-bg-color: var(--ad-abyss);
+  --md-footer-bg-color--dark: #07131f;
+  --ad-surface: #f3f6f8;
+  --ad-hero-bg: linear-gradient(180deg, var(--ad-white) 0%, #eef4f8 55%, #dcebf3 100%);
+}
+
+[data-md-color-scheme="slate"] {
+  --md-hue: 210;
+  --md-default-bg-color: var(--ad-abyss);
+  --md-default-fg-color--light: #a9bccd;
+  --md-primary-fg-color: var(--ad-deeper);
+  --md-primary-fg-color--light: var(--ad-mid);
+  --md-primary-fg-color--dark: var(--ad-abyss);
+  --md-primary-bg-color: var(--ad-white);
+  --md-accent-fg-color: var(--ad-cyan);
+  --md-accent-fg-color--transparent: rgba(111, 217, 233, 0.12);
+  --md-typeset-a-color: #8cc4ee;
+  --md-code-bg-color: #10263b;
+  --md-footer-bg-color: #07131f;
+  --md-footer-bg-color--dark: #040c14;
+  --ad-surface: #10263b;
+  --ad-hero-bg: linear-gradient(180deg, var(--ad-abyss) 0%, #0f2740 60%, #133352 100%);
+}
+
+/* Header: deep blue with a cyan waterline. */
+.md-header {
+  box-shadow: inset 0 -2px 0 var(--ad-cyan);
+}
+.md-header__topic:first-child,
+.md-tabs__link,
+.md-nav__title {
+  font-family: var(--ad-display);
+  letter-spacing: 0.01em;
+}
+.md-header__button.md-logo img {
+  height: 1.8rem;
+  border-radius: 0.45rem;
+  background: var(--ad-white);
+}
+
+/* Headings in Aileron, tight and confident. */
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3 {
+  font-family: var(--ad-display);
+  color: var(--md-default-fg-color);
+  letter-spacing: -0.01em;
+}
+.md-typeset h1 {
+  font-weight: 400;
+  font-size: 2.1em;
+}
+.md-typeset h2 {
+  font-weight: 400;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--md-default-fg-color--lightest);
+}
+.md-typeset h2::before {
+  /* a short cyan bar, like the visor glow */
+  content: "";
+  display: inline-block;
+  width: 0.45em;
+  height: 0.45em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: var(--ad-cyan);
+  box-shadow: 0 0 0.5em var(--ad-cyan);
+  vertical-align: 0.12em;
+}
+
+/* Code and transcripts read as a terminal. */
+.md-typeset pre > code {
+  border-left: 3px solid var(--ad-mid);
+}
+[data-md-color-scheme="default"] .md-typeset .language-text pre > code {
+  background: var(--ad-deeper);
+  color: #d7e6f2;
+}
+
+.md-typeset table:not([class]) {
+  border-radius: 0.4rem;
+  overflow: hidden;
+}
+.md-typeset table:not([class]) th {
+  background: var(--ad-surface);
+  font-family: var(--ad-display);
+  font-weight: 400;
+}
+
+/* ----------------------------------------------------------------- landing page */
+
+.ad-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 2rem;
+  align-items: center;
+  margin: -1.2rem -0.8rem 2.5rem;
+  padding: 2.5rem 2rem 2rem;
+  border-radius: 0 0 1.25rem 1.25rem;
+  background: var(--ad-hero-bg);
+  position: relative;
+  overflow: hidden;
+}
+.ad-hero::after {
+  /* depth lines, like light through water */
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 0.35rem;
+  background: linear-gradient(90deg, transparent, var(--ad-cyan), var(--ad-mid), transparent);
+  opacity: 0.8;
+}
+.md-typeset .ad-hero h1 {
+  font-size: 2.6em;
+  line-height: 1.08;
+  margin: 0.2em 0 0.5em;
+  color: var(--md-primary-fg-color);
+}
+[data-md-color-scheme="slate"] .md-typeset .ad-hero h1 {
+  color: var(--ad-white);
+}
+.md-typeset .ad-hero h1 .headerlink {
+  display: none;
+}
+.ad-hero__text > p:not(.ad-eyebrow) {
+  font-size: 0.95rem;
+  max-width: 36em;
+}
+.md-typeset .ad-eyebrow {
+  display: inline-block;
+  margin: 0;
+  padding: 0.2em 0.75em;
+  border-radius: 999px;
+  border: 1px solid var(--ad-mid);
+  color: var(--md-default-fg-color--light);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ad-hero__art {
+  text-align: center;
+}
+.ad-hero__art img {
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 0.5rem rgba(111, 217, 233, 0.18),
+    0 1.5rem 3rem -1rem rgba(27, 63, 98, 0.45);
+  animation: ad-float 7s ease-in-out infinite;
+}
+@keyframes ad-float {
+  50% {
+    transform: translateY(-0.6rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-hero__art img {
+    animation: none;
+  }
+}
+.md-typeset .ad-hero .md-button {
+  margin: 0.3em 0.3em 0.3em 0;
+  padding: 0.5em 1.4em;
+  font-size: 0.75rem;
+  border-radius: 999px;
+}
+.md-typeset .ad-hero .md-button--primary {
+  box-shadow: 0 0.4rem 1rem -0.4rem rgba(27, 63, 98, 0.6);
+}
+@media screen and (max-width: 59.9844em) {
+  .ad-hero {
+    grid-template-columns: 1fr;
+    padding: 1.5rem 1rem;
+  }
+  .ad-hero__art {
+    order: -1;
+  }
+  .ad-hero__art img {
+    max-width: 220px;
+  }
+}
+
+/* Feature cards: lifted panels with a cyan edge. */
+.md-typeset .grid.cards > ul > li {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-top: 3px solid var(--ad-mid);
+  border-radius: 0.6rem;
+  background: var(--md-default-bg-color);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    border-color 150ms ease;
+}
+.md-typeset .grid.cards > ul > li:hover,
+.md-typeset .grid.cards > ul > li:focus-within {
+  transform: translateY(-2px);
+  border-top-color: var(--ad-cyan);
+  box-shadow: 0 0.8rem 1.6rem -1rem rgba(27, 63, 98, 0.5);
+}
+.md-typeset .grid.cards strong {
+  font-family: var(--ad-display);
+  font-weight: 400;
+  font-size: 1.05em;
+}
+
+/* Dark scheme: the primary colour is the page colour, so buttons switch to the cyan glow. */
+[data-md-color-scheme="slate"] .md-typeset .md-button {
+  color: var(--ad-cyan);
+  border-color: var(--ad-cyan);
+}
+[data-md-color-scheme="slate"] .md-typeset .md-button--primary {
+  color: var(--ad-abyss);
+  background-color: var(--ad-cyan);
+}
+[data-md-color-scheme="slate"] .md-typeset .md-button:hover,
+[data-md-color-scheme="slate"] .md-typeset .md-button:focus {
+  color: var(--ad-abyss);
+  background-color: #a6ecf5;
+  border-color: #a6ecf5;
+}

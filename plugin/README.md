@@ -43,9 +43,17 @@ You need a checkout of this repo, Go, and [uv](https://docs.astral.sh/uv/).
    server.
 
 5. In a session, ask for a task, e.g. *"Use AnyDive to fill in the order form at
-   http://127.0.0.1:8765/form.html for 3 Pro seats for Ana Lima, then show me the run's trace."*
-   Claude asks before calling the tools the first time. Use test pages you own, such as the
-   fixtures in `bench/fixtures/web/`, never real accounts or payment pages.
+   http://127.0.0.1:8765/form.html for 3 Pro seats for Ana Lima, but do not submit it, then show
+   me the run's trace."* Claude asks before calling the tools the first time. Use test pages you
+   own, such as the fixtures in `bench/fixtures/web/`, never real accounts or payment pages.
+
+   If you ask it to submit the order too, the default policy denies that click: the submit button
+   is a purchase and a form submission, which need a person, and an MCP run has nobody to ask. The
+   form stays filled but unsent, and the trace records the deny. To let an MCP run submit this one
+   test form, pass a policy that preapproves it, e.g. *"... and submit it, with the policy
+   /path/to/anydive/examples/web-form/policy.yaml"*; Claude passes it as `run_task`'s `policy`
+   argument. That file preapproves `submit_form` and `purchase` on `127.0.0.1` only. Give an
+   absolute path: a relative one is read from the MCP server's working directory.
 
 To remove it: `claude plugin uninstall anydive@anydive-local` and
 `claude plugin marketplace remove anydive-local`.
@@ -53,7 +61,8 @@ To remove it: `claude plugin uninstall anydive@anydive-local` and
 ## How it behaves
 
 - MCP runs are non-interactive. Any action the policy marks `ask` is denied, because a model must
-  not approve its own actions. Run such tasks with `anydive run` in a terminal, which prompts you.
+  not approve its own actions, unless the run's policy preapproves it (as in step 5). Otherwise
+  run such tasks with `anydive run` in a terminal, which prompts you.
 - Tool results are short JSON. Frames are never returned unless `observe` gets
   `include_image: true`. Traces are redacted by default: typed text appears only as its length.
 - `run_task` reports each step as MCP progress. With `wait: false` it returns a `run_id` at once;

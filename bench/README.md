@@ -12,7 +12,7 @@ decisions rest on numbers. Design and metric rules: [ADR-0008](../docs/adr/0008-
 | --- | --- |
 | `anydive_bench/` | Python package: task loader, trace reader, C-11 metrics, calibration scoring, prices |
 | `anydive_bench/schema/task.schema.json` | JSON Schema for task files |
-| `tasks/` | 28 visible tasks in four groups (three on A-4's pages), plus `calibration.yaml` |
+| `tasks/` | 29 visible tasks: 28 in the four group files (three on A-4's pages) and one long macOS task in `macos_long.yaml`, plus `calibration.yaml` |
 | `heldout/` | Five held-out tasks (see above) |
 | `suites/` | `full`, `browser`, `smoke` (CI regression), `calibration`, `heldout`, `r1-macos` (long macOS tasks for R-1) |
 | `prices.yaml` | Price table with date and source, used for `cost_usd` |
@@ -47,7 +47,7 @@ server, `{run_id}` the run id. macOS tasks use only stock apps (TextEdit) and fi
 | Group | Count | What it tests |
 | --- | --- | --- |
 | easy | 8 | One screen, one to three actions |
-| multi_step | 9 | Several screens or sub-goals |
+| multi_step | 10 | Several screens or sub-goals (one of them, in `macos_long.yaml`, is only in the `r1-macos` suite) |
 | recovery | 6 | An error, popup, validation message or dialog to get past |
 | ambiguous | 5 | The instruction states a goal, not the control to use |
 

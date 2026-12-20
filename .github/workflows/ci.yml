@@ -183,3 +183,16 @@ jobs:
         run: python -m unittest discover -s docs/tools -v
       - name: Relative links and anchors
         run: python docs/tools/check_links.py
+
+  docs-site:
+    # A-12: the docs site builds with mkdocs --strict (broken links and anchors fail). Not in
+    # `make lint` because the first run downloads the pinned packages. Deploys are in pages.yml.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: tools/docs-site/requirements.txt
+      - run: make docs-site

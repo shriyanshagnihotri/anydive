@@ -4,7 +4,7 @@ UNAME := $(shell uname -s)
 GO_DIRS := executor
 PY := cd brain && uv run --frozen
 
-.PHONY: help setup gen gen-check lint lint-go lint-py lint-swift test test-go test-py test-swift conformance e2e build clean check-images docs-check docs-cli
+.PHONY: help setup gen gen-check lint lint-go lint-py lint-swift test test-go test-py test-swift conformance e2e build clean check-images docs-check docs-cli docs-site docs-serve
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -45,6 +45,16 @@ docs-check: ## A-11: links, config keys and CLI commands in README.md, docs/ and
 
 docs-cli: ## A-11: regenerate docs/cli.md from the anydive parser
 	uv run --project brain --frozen python docs/tools/cli_reference.py --write
+
+# A-12: docs site (MkDocs Material, pinned in tools/docs-site/requirements.txt). Needs the network the
+# first time uv fetches the packages, so it is not part of lint; CI runs it in the docs-site job.
+DOCS_SITE := NO_MKDOCS_2_WARNING=1 uv run --no-project --python 3.12 --with-requirements tools/docs-site/requirements.txt
+
+docs-site: ## A-12: build the docs site into site/ (strict: any broken link fails)
+	$(DOCS_SITE) mkdocs build --strict
+
+docs-serve: ## A-12: preview the docs site at http://127.0.0.1:8000 with live reload
+	$(DOCS_SITE) mkdocs serve --strict
 
 check-images: ## R-8: no images outside assets/ and bench/fixtures/
 	@.github/scripts/check-images.sh

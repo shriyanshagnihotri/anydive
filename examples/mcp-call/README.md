@@ -44,4 +44,11 @@ Register the server in the host's MCP configuration, for example:
 
 For Claude Code, the [plugin](../../plugin/README.md) does this and adds a skill that tells Claude when
 to use each tool. Then ask, for example: "Use AnyDive to fill in the order form at
-http://127.0.0.1:8765/form.html for 3 Pro seats for Ana Lima, then show me the run's trace."
+http://127.0.0.1:8765/form.html for 3 Pro seats for Ana Lima, but do not submit it, then show me the
+run's trace."
+
+With the default policy, asking it to submit as well gets the submit click denied: it is a purchase
+and a form submission, and nobody can approve it in an MCP run. The form stays filled but unsent and
+the trace records the deny. To allow it, pass `policy` with the absolute path of
+[`../web-form/policy.yaml`](../web-form/policy.yaml), as `client.py` does; it preapproves only
+`submit_form` and `purchase` on `127.0.0.1`.

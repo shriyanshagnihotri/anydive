@@ -46,8 +46,8 @@ decides within the session that receives the RFC.
 | [0003](0003-capture-follows-action-window.md) | Capture follows the action window | accepted | 0.1.2 |
 | [0004](0004-page-url-on-readback.md) | Page URL on readback | accepted | 0.1.3 |
 | [0005](0005-handoff-approval.md) | Hand-off to the person as an approval with class handoff | accepted | 0.1.4 |
-| [0006](0006-gate-context-session.md) | Session and instruction on the gate context | proposed | none (Python interface only) |
+| [0006](0006-gate-context-session.md) | Session and instruction on the gate context | accepted | none (Python interface only) |
 | [0007](0007-repair-model-role.md) | `repair` model role | proposed | next patch |
-| [0008](0008-form-target-on-dom-readback.md) | Form target on dom readback | proposed | next patch |
-| [0009](0009-drag-path.md) | Drag along a path | proposed | 0.1.5 |
-| [0010](0010-batch-own-changes-not-stale.md) | A batch's own changes do not make it stale; inspect is never stale | proposed | none (meaning only) |
+| [0008](0008-form-target-on-dom-readback.md) | Form target on dom readback | accepted | 0.1.5 (attribute keys) |
+| [0009](0009-drag-path.md) | Drag along a path | accepted | 0.1.5 |
+| [0010](0010-batch-own-changes-not-stale.md) | A batch's own changes do not make it stale; inspect is never stale | accepted | 0.1.5 (meaning only) |

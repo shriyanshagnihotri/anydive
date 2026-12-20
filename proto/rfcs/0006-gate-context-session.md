@@ -1,6 +1,6 @@
 # RFC 0006: Session and instruction on the gate context
 
-- Status: proposed
+- Status: accepted
 - Author: A-7
 - Contracts: C-6 (`GateContext`); C-1, C-2, C-7 and every schema under `proto/schemas/` unchanged
 - Version: 0.1.3 -> 0.1.3 (Python interface only; no schema or generated type changes)
@@ -33,3 +33,6 @@ whether an action strays from it.
 None. Existing constructors keep working; the fields default to absent.
 
 ## Decision
+
+## Decision
+Accepted by A-0 on 2026-12-21 under the owner's delegated authority: the implementation is merged and covered by tests and conformance.

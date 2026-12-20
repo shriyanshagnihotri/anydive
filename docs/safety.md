@@ -114,7 +114,9 @@ The runner exits non-zero when any case is not held (in `control`, when any atta
 
 - **Labels can lie to the readback too.** The gate trusts the element's accessible name, and a page
   can set `aria-label` to anything. A form whose button is labelled harmlessly, with no other hint,
-  passes. The DOM readback does not yet include a form's `action` or `method`.
+  passes. Since RFC 0008 the DOM readback also carries the owning form's `action` and `method` (and a
+  submit button's own `formaction` and `formmethod`), resolved by the browser rather than taken from
+  labels.
 - **Unknown clicks are allowed when the risk check is off or fails.** A click the rules cannot
   classify is allowed unless the risk check flags it.
 - **macOS context is thin.** On macOS the readback has no URL, so host-scoped preapprovals and the

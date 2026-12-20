@@ -1,0 +1,155 @@
+# AnyDive docs site (A-12). Build: make docs-site (into site/). Preview: make docs-serve.
+# The pages are the repo's own Markdown, mounted at their repo paths by tools/docs-site/hooks.py;
+# docs/site/ holds only the landing page, the generated-page stubs, styles and the font.
+site_name: AnyDive
+site_description: Open-source agent that operates macOS apps and a Chromium browser from a text or voice instruction.
+site_url: https://shriyanshagnihotri.github.io/anydive/
+repo_url: https://github.com/shriyanshagnihotri/anydive
+repo_name: shriyanshagnihotri/anydive
+edit_uri: edit/main/
+docs_dir: docs/site
+site_dir: site
+copyright: >-
+  AnyDive is an independent, educational open-source project. It is not affiliated with, endorsed by or
+  meant to compete with OpenAI, Skydive or any other product; product names belong to their owners. Built
+  clean-room from public descriptions: see
+  <a href="https://shriyanshagnihotri.github.io/anydive/docs/provenance/">Provenance</a>.
+  Apache 2.0.
+
+hooks:
+  - tools/docs-site/hooks.py
+
+watch:
+  - README.md
+  - CONTRIBUTING.md
+  - SECURITY.md
+  - THIRD_PARTY.md
+  - docs
+  - proto
+  - examples
+  - plugin
+  - bench/README.md
+  - assets/brand
+  - tools/docs-site
+
+validation:
+  omitted_files: info
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+theme:
+  name: material
+  language: en
+  font: false # no Google Fonts request; Aileron is bundled, body text uses the system font
+  logo: assets/brand/icon-512.png
+  favicon: assets/brand/icon-512.png
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+
+extra_css:
+  - assets/stylesheets/anydive.css
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - def_list
+  - footnotes
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+plugins:
+  - search
+
+# Paths are repo paths (see hooks.py), except index.md, records.md and licence.md in docs/site/.
+nav:
+  - Home: index.md
+  - Get started:
+      - Overview: README.md
+      - Examples:
+          - examples/README.md
+          - Web form: examples/web-form/README.md
+          - Desktop note: examples/desktop-note/README.md
+          - MCP call: examples/mcp-call/README.md
+      - Configuration: docs/configuration.md
+      - CLI reference: docs/cli.md
+  - Concepts:
+      - Architecture: docs/architecture.md
+      - Contracts: docs/contracts.md
+      - Protocol (proto/): proto/README.md
+      - Browser target: docs/targets/browser.md
+      - macOS target and voice: docs/targets/macos.md
+      - Browser container image: docker/executor-browser/README.md
+  - Guides:
+      - Policy and safety: docs/policy.md
+      - Threat model: docs/safety.md
+      - Traces: docs/traces.md
+      - Add a provider or a target: docs/extending.md
+      - MCP and Claude Code:
+          - Claude Code plugin: plugin/README.md
+          - Plugin skill: plugin/skills/anydive/SKILL.md
+          - MCP call example: examples/mcp-call/README.md
+          - "ADR-0020: CLI, MCP and plugin": docs/adr/0020-surfaces-cli-mcp-plugin.md
+  - Results:
+      - Bench: docs/bench.md
+      - Bench suite: bench/README.md
+      - Conformance kit: tests/conformance/README.md
+      - "Gate G-1 (evidence)": docs/gates/g1.md
+      - Gate G-0: docs/gates/g0.md
+      - Gate G-2: docs/gates/g2.md
+      - Status board: docs/status/README.md
+  - Decisions:
+      - Decision records: records.md
+      - Contract RFC process: proto/rfcs/README.md
+  - Project:
+      - All docs: docs/README.md
+      - Contributing: CONTRIBUTING.md
+      - Contributor guide: docs/contributing.md
+      - Security: SECURITY.md
+      - Provenance: docs/provenance.md
+      - Licence: licence.md
+      - Third-party components: THIRD_PARTY.md
+      - Brand assets: assets/brand/README.md

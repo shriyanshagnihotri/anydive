@@ -1,0 +1,5 @@
+# Docs site build tools (A-12). Top-level pins; requirements.txt is the full resolved set:
+#   uv pip compile tools/docs-site/requirements.in -o tools/docs-site/requirements.txt --python-version 3.12
+mkdocs==1.6.1
+mkdocs-material==9.8.3
+pymdown-extensions==14.0.1

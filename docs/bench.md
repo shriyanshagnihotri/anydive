@@ -38,7 +38,9 @@ at once with `--executor-cmd` starting one executor per run. See `anydive bench 
 | --- | --- |
 | `smoke` | Five tasks, replayed from recordings in CI |
 | `browser` | The 22 browser tasks |
-| `full` | Every visible task, browser and macOS |
+| `full` | The 28 visible tasks in the four group files, browser and macOS |
+| `r1-macos` | The long macOS task in `tasks/macos_long.yaml` (six or more bursts per run), for R-1 on a Mac; needs `--allow-commands` and a live executor |
+| `heldout` | Five held-out tasks; only A-9 and A-0 run it ([`bench/heldout/README.md`](../bench/heldout/README.md)) |
 | `calibration` | Click accuracy per model on `calibration.html`; not part of R-1 or R-2 |
 
 ## Reading a report
@@ -68,7 +70,9 @@ Only numbers the bench has produced, on the browser suite:
 | DeepSeek V4.1 Flash alone | 66 | 58 % | 1174 ms | ADR-0015 |
 | Fast planner (Qwen4) with Claude fallback, repair at done | 220 | 100 % | 1717 ms | [G-1](gates/g1.md) |
 
-The macOS tasks have not been run live yet. These are this project's own measurements on synthetic
+On macOS, the G-1 evidence run passed `textedit-hello-save` 10/10 with Claude and 10/10 with the fast
+planner ([G-1](gates/g1.md#macos-evidence-run-a-3-2026-12-20)). That task is done in one burst, so it
+cannot measure R-1; the long `r1-macos` suite waits for a live run. These are this project's own measurements on synthetic
 pages; AnyDive makes no speed or success claims against other products.
 
 ## Adding a task

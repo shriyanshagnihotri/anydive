@@ -1,6 +1,7 @@
 # Build
 /bin/
 /dist/
+/site/
 *.test
 coverage.*
 # Go

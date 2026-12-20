@@ -20,7 +20,7 @@ The contract version is in [`proto/VERSION`](../proto/VERSION).
 | C-7 | Trace schema | [`proto/schemas/c7/trace_event.schema.json`](../proto/schemas/c7/trace_event.schema.json) | A-1 with A-8 |
 | C-8 | Policy file and gate decisions | Prose only so far | A-7 |
 | C-9 | Configuration and environment | [`brain/anydive/config.py`](../brain/anydive/config.py), documented in [Configuration](configuration.md) | A-0 |
-| C-10 | CLI commands and MCP tools | Prose only so far | A-10 |
+| C-10 | CLI commands and MCP tools | MCP tool input schemas in [`brain/anydive/mcp/specs.py`](../brain/anydive/mcp/specs.py); CLI documented in the [CLI reference](cli.md) | A-10 |
 | C-11 | Metric names and definitions | Prose only so far | A-9 |
 
 Decisions taken where the prose was silent are recorded in the

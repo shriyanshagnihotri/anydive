@@ -1,4 +1,4 @@
-"""Checks for tasks without supplied assertions, and a Claude confirm (A-6.9, ADR-0018).
+"""Checks for tasks without supplied assertions, and a Claude confirm (A-6.9, ADR-0019).
 
 :class:`CriteriaDeriver` asks Claude, once at the start of a run and alongside the first planner
 turn, for 1-3 success criteria in the existing assertion kinds (C-10): ``text_visible``,

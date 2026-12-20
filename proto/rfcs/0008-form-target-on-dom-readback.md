@@ -1,6 +1,6 @@
 # RFC 0008: Form target on dom readback
 
-- Status: proposed
+- Status: accepted
 - Author: A-4 (requested by A-7)
 - Contracts: C-1 (`readback`, `UINode.attributes`, dom kind only); C-5 unchanged
 - Version: next patch after the RFCs ahead of it (0005, 0007), assigned by A-1; this PR keeps
@@ -56,3 +56,6 @@ None. Readers that ignore unknown attribute keys see no change.
 
 ## Decision
 Pending A-1.
+
+## Decision
+Accepted by A-0 on 2026-12-21 under the owner's delegated authority: the implementation is merged and covered by tests and conformance.

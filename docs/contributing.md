@@ -43,6 +43,8 @@ checks. Run the full set above before asking for review, and say in the pull req
 | `make lint` | Lints and format-checks all languages, checks that images live only in allowed folders, and runs `make docs-check` |
 | `make docs-check` | Checks links and anchors in README, `docs/` and `examples/`, every `anydive.toml` key and variable in [Configuration](configuration.md) against the loader, and every `anydive` command line against the parser |
 | `make docs-cli` | Regenerates the [CLI reference](cli.md) from the parser |
+| `make docs-site` | Builds the docs site into `site/` with `mkdocs build --strict` (needs the network the first time, to fetch the pinned packages) |
+| `make docs-serve` | Serves the docs site at http://127.0.0.1:8000 and rebuilds it on every change |
 | `make test` | Unit tests for all languages |
 | `make conformance` | Runs the conformance kit against the mock executor and the executor with its fake target |
 | `make e2e` | End-to-end checks that need no OS permissions |
@@ -104,11 +106,11 @@ message, status or error code even when the schema is unchanged.
 5. A-1 updates the schemas, runs `make gen`, and updates the mocks and the conformance kit. Everyone else
    picks up the new generated types from `main`.
 
-Accepted so far: RFCs 0001 to 0005. **RFCs 0006, 0007 and 0008 are proposed**, awaiting A-1:
-[0006](../proto/rfcs/0006-gate-context-session.md) (session and instruction on the gate context),
-[0007](../proto/rfcs/0007-repair-model-role.md) (a `repair` model role) and
-[0008](../proto/rfcs/0008-form-target-on-dom-readback.md) (form target on `dom` readback). The code for
-0006 and 0008 has merged ahead of the decision; 0007's role is not in the configuration loader yet.
+Accepted so far: RFCs 0001 to 0006, [0008](../proto/rfcs/0008-form-target-on-dom-readback.md) (form
+target on `dom` readback), [0009](../proto/rfcs/0009-drag-path.md) (drag along a path) and
+[0010](../proto/rfcs/0010-batch-own-changes-not-stale.md) (a batch's own changes do not make it stale);
+`proto/VERSION` is 0.1.5. **RFC [0007](../proto/rfcs/0007-repair-model-role.md) (a `repair` model role)
+is proposed**: the loop falls back to the planner role until the configuration loader accepts `repair`.
 
 More in [Contracts](contracts.md).
 
@@ -129,3 +131,10 @@ Docs live in `README.md`, `docs/` and `examples/`. `make docs-check` checks them
 anchors, configuration keys against `brain/anydive/config.py`, and `anydive` commands against the parser.
 Every command and config key in the docs must exist in the code on `main`. Do not describe features that
 have not merged, and do not compare AnyDive with other products using numbers the bench has not produced.
+
+The docs site (MkDocs Material, configured in `mkdocs.yml`) publishes these same files; nothing is copied.
+`tools/docs-site/hooks.py` mounts them at their repo paths, so relative links work on GitHub and on the
+site alike, and links to code become links to GitHub. `docs/site/` holds only the landing page, the
+decision record and licence pages (filled in at build time), the styles and the font. To add a page, add
+it to `nav` in `mkdocs.yml`; files under `docs/handover/` stay off the site. `make docs-site` must pass
+with no warnings, and the `pages` workflow publishes the site from `main`.

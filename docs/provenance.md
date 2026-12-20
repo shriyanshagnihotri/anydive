@@ -5,9 +5,12 @@ and the legal position in the design reference ([DR-8](handover/design-reference
 
 ## What AnyDive is
 
-AnyDive is an independent open-source project. It is not affiliated with, endorsed by or compatible with
-OpenAI or its Skydive product. Compatibility with Skydive, its endpoint, its accounts or its wire format is
-an explicit non-goal ([handover](handover/handover.md#mission-scope-and-non-goals)).
+AnyDive is an independent, educational open-source project. It is not affiliated with, endorsed by or
+meant to compete with OpenAI, Skydive or any other product. Product names belong to their owners. It is
+built clean-room from public descriptions (this page).
+
+It is not compatible with OpenAI's Skydive product either. Compatibility with Skydive, its endpoint, its
+accounts or its wire format is an explicit non-goal ([handover](handover/handover.md#mission-scope-and-non-goals)).
 
 ## What it is built from
 
@@ -29,10 +32,16 @@ an explicit non-goal ([handover](handover/handover.md#mission-scope-and-non-goal
   stamping commands with the frame they were based on, marking commands ready before they run, returning
   results in order, and releasing held keys when a person takes over. They appear under our own names and
   in our own format ([F-5](handover/findings-and-sources.md#f-5-third-party-teardowns)).
-- **Third-party code** only under MIT, BSD or Apache 2.0 licences (D-2), each listed in
+- **Third-party code** under MIT, BSD or Apache 2.0 licences (D-2), each listed in
   [`THIRD_PARTY.md`](../THIRD_PARTY.md): the official Anthropic SDK, an HTTP client, a WebSocket
-  library and PyYAML on the Python side; a WebSocket library and the chromedp DevTools client on the Go
-  side. The macOS helper uses only Apple's system frameworks.
+  library, PyYAML, jsonschema and pydantic on the Python side; a WebSocket library and the chromedp
+  DevTools client on the Go side. The macOS helper uses only Apple's system frameworks. One
+  transitive Python dependency, typing-extensions (via pydantic and the Anthropic SDK), is under the
+  PSF-2.0 licence, which D-2 does not list; A-0 accepted it on 2026-12-21: PSF-2.0 is permissive,
+  OSI-approved and compatible with Apache 2.0, and the package is a transitive dependency, not vendored.
+- **Build tools and a font**, not part of AnyDive itself: Pillow (HPND) renders the brand images in
+  `assets/brand/`, MkDocs and Material for MkDocs (BSD and MIT) build the docs site, and the Aileron
+  font (CC0 1.0) is used in the brand images and the site's headings.
 - **Our own test material.** The web pages in `bench/fixtures/web/`, the bench tasks and the red-team
   cases in `tests/redteam/` were written for this project and hold only synthetic data. No real screen
   content is in the repo (R-8): images are allowed only under `assets/` and `bench/fixtures/`, and
@@ -59,21 +68,25 @@ is an ordinary API integration and has nothing to do with Skydive.
 
 OpenAI's terms restrict reverse engineering of its services. Building only from public material, keeping
 our own protocol, and keeping private-protocol code out of every contributor's view keeps AnyDive clear of
-that, and lets anyone audit the project's origins from this repo alone. Risk R-7 requires a legal opinion
-before the repo is made public.
+that, and lets anyone audit the project's origins from this repo alone.
+
+## Decision on R-7 (2026-12-21)
+
+Risk R-7 (similarity to Skydive draws a complaint) called for a legal opinion before the repo is made
+public. On 2026-12-21 the owner chose instead to publish AnyDive as an educational project with the
+disclaimer above, shown in the README, on the docs site and on this page. No formal legal opinion was
+obtained.
 
 ## Open before the repo goes public
 
-- A legal opinion (R-7).
-- The mascot's provenance and licence (owner).
 - A check of `THIRD_PARTY.md` against the final dependency set of the release.
 
 ## Brand assets
 
 The mascot and the images derived from it are described in
-[`assets/brand/README.md`](../assets/brand/README.md). The mascot was provided by the owner. Where it was
-made and the licence it is used under are **pending owner confirmation**, and must be recorded there
-before the repo goes public. The derived images add only the palette and a CC0 font.
+[`assets/brand/README.md`](../assets/brand/README.md). The mascot was AI-generated for the owner, who
+released it with the project under Apache 2.0, the same licence as the repo (confirmed 2026-12-21). The
+derived images add only the palette and a CC0 font.
 
 ## For contributors
 

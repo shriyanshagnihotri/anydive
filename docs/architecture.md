@@ -4,8 +4,9 @@ AnyDive has three layers: surfaces that take an instruction, a brain that decide
 executor that sees the screen and moves the mouse and keyboard. The brain and the executor are separate
 processes and talk over one WebSocket protocol.
 
-Everything on this page has merged on `main`. The macOS half of gate G-1 has not been run yet; the
-browser half passed (see [G-1](gates/g1.md)).
+Everything on this page has merged on `main`. The browser half of gate G-1 passed, and the macOS half
+has its evidence run: TextEdit 10/10 with Claude and 10/10 with the fast planner. R-1 could not be
+measured on that one-burst task; the long macOS suite waits for a live run (see [G-1](gates/g1.md)).
 
 ## Components
 

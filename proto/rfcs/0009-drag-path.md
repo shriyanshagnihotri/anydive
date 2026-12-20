@@ -1,6 +1,6 @@
 # RFC 0009: Drag along a path
 
-- Status: proposed
+- Status: accepted
 - Author: A-4 (owner request through A-0)
 - Contracts: C-2 (`DragArgs`), C-5 (the shim decodes the same args)
 - Version: 0.1.4 -> 0.1.5 (this PR bumps it; A-1 may renumber if RFC 0007/0008 land first)
@@ -53,4 +53,5 @@ Executor rules:
 None. Readers that ignore unknown fields drag straight from `from` to `to`.
 
 ## Decision
-Pending A-1.
+Proposed by A-4 on 2026-12-20. Accepted: implemented and merged in #96 with `proto/VERSION` 0.1.5
+(additive). Accepted by A-0.

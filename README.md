@@ -28,7 +28,8 @@ run 20261220-230104-fcff2c: 5 steps, $0.0347, burst gap 3301 ms
 ```
 
 Typed text is never printed, only its length. The submit click waited for a human yes because the
-default policy treats it as a purchase.
+default policy treats it as a purchase. The `step` lines number the commands sent to the screen (12
+here); the summary's `5 steps` counts planner turns, each of which can send several commands.
 
 ## Status
 
@@ -57,7 +58,9 @@ What works on `main`:
 
 Measured on the browser bench suite (gate G-1, [report](docs/gates/g1.md)): 220 of 220 runs succeeded,
 with a median gap of 1717 ms between action bursts, using the fast planner with Claude as fallback. The
-macOS half of G-1 has not been run yet. Progress is on the [status board](docs/status/README.md).
+macOS evidence run is done too: `textedit-hello-save` passed 10/10 with Claude and 10/10 with the fast
+planner. R-1 could not be measured on that one-burst task; the long macOS suite `r1-macos` waits for a
+live run. Progress is on the [status board](docs/status/README.md).
 
 ## Quick start: browser
 
@@ -217,6 +220,12 @@ comparison with any other product. Model names and prices change; the registry i
 AnyDive is an independent project, built from public material and its own protocol. It is not
 affiliated with or compatible with OpenAI's Skydive, and no code from clients of Skydive's private
 protocol is used. See [Provenance](docs/provenance.md).
+
+## Disclaimer
+
+AnyDive is an independent, educational open-source project. It is not affiliated with, endorsed by or
+meant to compete with OpenAI, Skydive or any other product. Product names belong to their owners. It is
+built clean-room from public descriptions; see [Provenance](docs/provenance.md).
 
 ## Licence
 
