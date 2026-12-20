@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 from anydive.interfaces import (
@@ -36,6 +36,7 @@ from anydive.planner.anthropic import AnthropicTurnEnd, CallTiming
 from anydive.planner.context import Conversation, Summary
 from anydive.planner.mapping import (
     COMPUTER_TOOLSET,
+    LOCAL_CALLS,
     CallPlan,
     MapContext,
     announces_frame,
@@ -44,7 +45,7 @@ from anydive.planner.mapping import (
 )
 from anydive.planner.results import CallOutcome, render_results
 from anydive.planner.tools import CUSTOM_TOOLS, planner_tools, system_prompt
-from anydive.proto import Command, CommandState, FrameBody
+from anydive.proto import Command, CommandState, CommandType, FrameBody
 
 __all__ = ["ClaudePlanner", "InputHook", "PlannerError", "PlannerRefusal", "TurnReport"]
 
@@ -52,6 +53,8 @@ __all__ = ["ClaudePlanner", "InputHook", "PlannerError", "PlannerRefusal", "Turn
 InputHook = Callable[[str, Mapping[str, Any], tuple[int, int]], Mapping[str, Any] | str]
 
 _CUSTOM_NAMES: Final = frozenset(str(t["name"]) for t in CUSTOM_TOOLS)
+_CALL_EVENTS: Final = frozenset({ModelEventKind.TOOL_CALL_START, ModelEventKind.TOOL_CALL})
+_NO_SCREEN_CHANGE: Final = frozenset({CommandType.INSPECT, CommandType.WAIT, CommandType.STOP})
 _NO_TOOL_NOTE: Final = "You called no tool. Continue the task with the tools, or call finish."
 
 
@@ -218,12 +221,22 @@ class ClaudePlanner:
         )
         announced: dict[str, Command] = {}
         plans: list[CallPlan] = []
+        # A wait is held back until a call that runs on the executor follows it (a screenshot
+        # does not count): a wait that ends a turn which
+        # already changed the screen runs with 0 ms, since the loop sends a screenshot taken
+        # once the screen has reacted anyway (A-6.7).
+        held: list[PlannedCommand] = []
+        acted = False
         halted, finished = False, False
         text: list[str] = []
         end: AnthropicTurnEnd | None = None
         self._answered = False
         try:
             async for event in await self.provider.stream(request):
+                if held and event.kind in _CALL_EVENTS and event.tool_name not in LOCAL_CALLS:
+                    for planned in held:
+                        yield planned
+                    held = []
                 if event.kind is ModelEventKind.TOOL_CALL_START and not halted:
                     cmd = self._announce(event.call_id, event.tool_name, ctx, shown)
                     if cmd is not None and event.call_id:
@@ -248,14 +261,24 @@ class ClaudePlanner:
                         halted = halted or plan.error is not None
                         if pre is not None:
                             yield _withdrawn(pre, event.call_id)
-                    for command in plan.commands:
-                        yield PlannedCommand(command, event.call_id, name, note="".join(text))
+                    ready = [
+                        PlannedCommand(command, event.call_id, name, note="".join(text))
+                        for command in plan.commands
+                    ]
+                    if name == "wait" and ready and not plan.error:
+                        held = ready
+                        continue
+                    acted = acted or any(c.type not in _NO_SCREEN_CHANGE for c in plan.commands)
+                    for planned in ready:
+                        yield planned
                 elif event.kind is ModelEventKind.TEXT:
                     text.append(event.text)
                 elif event.kind is ModelEventKind.ERROR:
                     raise PlannerError(event.error or "model call failed")
                 elif isinstance(event, AnthropicTurnEnd):
                     end = event
+            for planned in held:  # a trailing wait after an action is run with 0 ms
+                yield _no_wait(planned) if acted else planned
             finished = True
         finally:
             if not finished:
@@ -349,6 +372,12 @@ def _matches(announced: Command, ready: Command) -> bool:
     """An announced command and its ready form must agree on everything but state and args."""
     keys = ("id", "batch", "revision", "based_on_frame", "type", "deadline_ms")
     return all(getattr(announced, k) == getattr(ready, k) for k in keys)
+
+
+def _no_wait(planned: PlannedCommand) -> PlannedCommand:
+    command = planned.command
+    args = {**(command.args or {}), "ms": 0}
+    return replace(planned, command=command.model_copy(update={"args": args}))
 
 
 def _withdrawn(command: Command, call_id: str) -> PlannedCommand:

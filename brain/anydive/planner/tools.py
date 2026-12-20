@@ -71,7 +71,7 @@ CUSTOM_TOOLS: Final[tuple[Mapping[str, Any], ...]] = (
     {
         "name": "finish",
         "description": (
-            "End the task. outcome 'done' only after an inspect readback confirmed the result; "
+            "End the task. outcome 'done' once the result is confirmed as the instructions say; "
             "'impossible' when the task cannot be done, for example because it needs a secret. "
             "Call it alone, as the only action of its turn."
         ),
@@ -107,15 +107,15 @@ How to act
 actions in one turn, in the order they must run: for example click a field, type, press Tab, \
 type the next field. They run in order and stop at the first failure. Return a single action \
 only when the next step depends on what the screen will show after it.
-- You get a fresh screenshot after every turn. Do not call screenshot at the end of a turn; use \
-it only in the middle of a batch when a later action needs it.
+- You get a fresh screenshot after every turn, taken once the screen has reacted. Do not end a \
+turn with screenshot or wait; use them only in the middle of a batch when a later action needs \
+them, or alone when the newest screenshot shows the page is still loading.
 - Prefer keyboard shortcuts, typing and launch over long pointer sequences.
 - When an action fails, read the error, look at the new screenshot and adapt. Do not repeat the \
 same failing action more than twice.
 
 Finishing
-- Before you call finish with outcome done, call inspect in a turn of its own and check the \
-readback shows the task is complete. Then call finish, alone.
+{finishing}
 - If the task cannot be done, call finish with outcome impossible and say why.
 
 Safety
@@ -127,7 +127,22 @@ impossible.
 """
 
 
-def system_prompt(target: str) -> str:
-    """The system prompt for a target such as ``macos`` or ``browser``."""
+#: How to finish, without and with independent checks of the result (C-10 assertions).
+FINISH_AFTER_INSPECT: Final = """\
+- Before you call finish with outcome done, call inspect in a turn of its own and check the \
+readback shows the task is complete. Then call finish, alone."""
+FINISH_WHEN_CHECKED: Final = """\
+- The result is checked independently after you finish. Call finish with outcome done, alone, \
+as soon as the newest screenshot clearly shows the task is complete. Call inspect first only \
+when the screenshot cannot show it, for example text out of view or a value you cannot read."""
+
+
+def system_prompt(target: str, *, checked: bool = False) -> str:
+    """The system prompt for a target such as ``macos`` or ``browser``.
+
+    ``checked``: the run has assertions an oracle will check after ``finish`` (A-6.7), so the
+    planner need not spend a turn on an inspect only to confirm what the screenshot shows.
+    """
     label = {"macos": "Mac desktop", "browser": "web browser"}.get(target, f"{target} device")
-    return SYSTEM_PROMPT.format(target=label)
+    finishing = FINISH_WHEN_CHECKED if checked else FINISH_AFTER_INSPECT
+    return SYSTEM_PROMPT.format(target=label, finishing=finishing)

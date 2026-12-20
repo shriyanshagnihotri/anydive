@@ -6,7 +6,8 @@ connection drops). Each turn:
 1. builds an observation from the newest frames and the previous turn's results;
 2. asks the ``Router`` for the planner model and streams the planner's commands, sending each
    one as it arrives (announced, then ready) after the ``Gate`` allowed it;
-3. waits for the results, then for the screen to settle (a newer frame, briefly).
+3. waits for the results, then for the screen to settle (a frame newer than the last
+   screen-changing command, briefly).
 
 A turn is cancelled when a new instruction arrives (the revision goes up, the planner starts a
 new epoch) or a human takes over (the loop waits for a quiet period, then resumes with a higher
@@ -161,6 +162,9 @@ class _Turn:
 
 
 ClientFactory = Callable[[], ExecutorClient]
+
+#: Commands that never change the screen: no settle wait after a turn made only of these.
+_NO_SCREEN_CHANGE: Final = frozenset({CommandType.INSPECT, CommandType.WAIT, CommandType.STOP})
 
 
 class AgentLoop:
@@ -358,9 +362,39 @@ class AgentLoop:
         turn.announced.clear()
         await self._collect(client, turn)
         if turn.commands and turn.finish is None:
-            latest = client.latest_frame()
-            await client.frames.wait_newer(latest.frame_id if latest else None, self._t.settle_s)
+            await self._settle(client, turn)
         return turn
+
+    async def _settle(self, client: ExecutorClient, turn: _Turn) -> None:
+        """Wait briefly for the screen to show the turn's effect (A-6.7).
+
+        Nothing to wait for after a turn of reads and waits only, or when a frame captured after
+        the last screen-changing command finished is already here (both on the executor clock).
+        Otherwise, and after any command that did not succeed (a takeover or stop may still be
+        arriving), wait up to ``settle_s`` for a newer frame, as before.
+        """
+        latest = client.latest_frame()
+        if any(
+            not f.done()
+            or f.exception() is not None
+            or f.result().status is not ResultStatus.SUCCEEDED
+            for _, f in turn.commands
+        ):
+            await client.frames.wait_newer(latest.frame_id if latest else None, self._t.settle_s)
+            return
+        finished = [
+            r.finished_us
+            for c, f in turn.commands
+            if c.type not in _NO_SCREEN_CHANGE
+            and f.done()
+            and f.exception() is None
+            and (r := f.result()).finished_us is not None
+        ]
+        if not finished:
+            return
+        if latest is not None and latest.captured_at_us > max(finished):
+            return
+        await client.frames.wait_newer(latest.frame_id if latest else None, self._t.settle_s)
 
     async def _send(
         self,

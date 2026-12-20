@@ -101,7 +101,7 @@ async def run_task(
     if sink is None and trace_path is not None:
         file_sink = sink = JsonLinesTraceSink(trace_path)
     models = {role: str(ref) for role, ref in cfg.models.items()} | {"planner": str(planner_ref)}
-    planner = make_planner(planner_ref, provider, cfg, target=target)
+    planner = make_planner(planner_ref, provider, cfg, target=target, checked=bool(assertions))
     loop = AgentLoop(
         planner,
         make_client,
