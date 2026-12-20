@@ -1,0 +1,165 @@
+# AnyDive model registry (A-6.5). Data, not code: model ids, prices and capabilities change
+# within months. Override or extend it with $ANYDIVE_HOME/models.toml (same format; an entry with
+# the same ref replaces this one).
+#
+# Fields
+#   ref              "provider:model" as in C-9
+#   family           model family; the judge prefers a family other than the planner's (C-6)
+#   enabled          false keeps a model out of routing until someone enables it (D-5 for openai)
+#   api              "chat" (Messages / chat completions) or "decisions" (OpenRouter Decisions API)
+#   image            accepts images
+#   video            accepts video
+#   tool_calls       function / tool calling
+#   native_computer  Anthropic computer use toolset (only the Claude planner uses it)
+#   parallel_tools   several tool calls in one turn
+#   coords           "pixels" (pixels of the image sent) or "norm1000" (0-1000 of each axis)
+#   price_*          USD per million tokens: input, output, cached input read
+#   request          extra JSON fields merged into every chat request (OpenRouter / OpenAI)
+#   verified         date the entry was last checked against the provider's listing
+#
+# Checked against https://openrouter.ai/api/v1/models and Anthropic's model table on 2026-12-20.
+
+[[model]]
+ref = "anthropic:claude-sonnet-5-5"
+family = "claude"
+api = "chat"
+image = true
+tool_calls = true
+native_computer = true
+parallel_tools = true
+coords = "pixels"
+price_in = 2.00
+price_out = 10.00
+price_cached = 0.10
+verified = "2026-12-20"
+
+[[model]]
+ref = "anthropic:claude-haiku-5-5"
+family = "claude"
+api = "chat"
+image = true
+tool_calls = true
+native_computer = true
+parallel_tools = true
+coords = "pixels"
+price_in = 0.10
+price_out = 0.50
+price_cached = 0.01
+verified = "2026-12-20"
+
+[[model]]
+ref = "anthropic:claude-opus-5-5"
+family = "claude"
+api = "chat"
+image = true
+tool_calls = true
+native_computer = true
+parallel_tools = true
+coords = "pixels"
+price_in = 4.00
+price_out = 20.00
+price_cached = 0.20
+verified = "2026-12-20"
+
+[[model]]
+ref = "openrouter:deepseek/deepseek-v4.1-flash-1214"
+family = "deepseek"
+api = "chat"
+image = true
+tool_calls = true
+parallel_tools = true
+coords = "pixels"
+price_in = 0.034
+price_out = 0.60
+price_cached = 0.0165
+verified = "2026-12-20"
+request = { provider = { sort = "latency" }, reasoning = { enabled = false } }
+
+[[model]]
+ref = "openrouter:deepseek/deepseek-v4.1-flash"
+family = "deepseek"
+api = "chat"
+image = true
+tool_calls = true
+parallel_tools = true
+coords = "pixels"
+price_in = 0.05
+price_out = 0.48
+price_cached = 0.018
+verified = "2026-12-20"
+request = { provider = { sort = "latency" }, reasoning = { enabled = false } }
+
+[[model]]
+ref = "openrouter:qwen/qwen4-35b-a3b"
+family = "qwen"
+api = "chat"
+image = true
+video = true
+tool_calls = true
+parallel_tools = true
+coords = "pixels"
+price_in = 0.02
+price_out = 0.15
+verified = "2026-12-20"
+request = { provider = { sort = "latency" }, reasoning = { enabled = false } }
+
+[[model]]
+ref = "openrouter:qwen/qwen3.8-flash"
+family = "qwen"
+api = "chat"
+image = true
+video = true
+tool_calls = true
+parallel_tools = false
+coords = "pixels"
+price_in = 0.15
+price_out = 0.47
+price_cached = 0.016
+verified = "2026-12-20"
+request = { provider = { sort = "latency" }, reasoning = { enabled = false } }
+
+[[model]]
+ref = "openrouter:qwen/qwen3.8-27b"
+family = "qwen"
+api = "chat"
+# Missed the target field in A-0's latency probe; kept out of routing until calibrated.
+enabled = false
+image = true
+video = true
+tool_calls = true
+parallel_tools = true
+coords = "pixels"
+price_in = 0.06
+price_out = 1.96
+price_cached = 0.059
+verified = "2026-12-20"
+request = { provider = { sort = "latency" }, reasoning = { enabled = false } }
+
+[[model]]
+# TypeSafe Jev on OpenRouter's Decisions API: typed answers (noul, choice, score, box) about a
+# state of text and images. Not a chat model: used by the judge and the grounding helper.
+ref = "openrouter:typesafe/jev-1.16"
+family = "jev"
+api = "decisions"
+image = true
+tool_calls = false
+coords = "fraction"
+price_in = 0.021
+price_out = 0.0
+verified = "2026-12-20"
+
+[[model]]
+# Optional OpenAI provider (D-5): off unless enabled here or in $ANYDIVE_HOME/models.toml, and
+# OPENAI_API_KEY is set. Calls api.openai.com only.
+ref = "openai:gpt-5.5"
+family = "openai"
+enabled = false
+api = "chat"
+image = true
+tool_calls = true
+parallel_tools = true
+coords = "pixels"
+price_in = 5.00
+price_out = 30.00
+price_cached = 0.50
+verified = "2026-12-20"

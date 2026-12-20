@@ -1,0 +1,1 @@
+{"model": "typesafe/jev-1.16-20261216", "answers": {"ok": {"type": "noul", "noul": 0.99}, "btn": {"type": "box", "box": {"top": 0.58, "bottom": 0.64, "left": 0.24, "right": 0.33}, "confidence": 0.94}}, "usage": {"input_tokens": 2738, "output_tokens": 36, "cost": 5.7498e-05, "is_byok": false}, "id": "gen-dec-1797766770-wq4yclBYVJ7qGOKR7Hcx", "provider": "TypeSafe"}

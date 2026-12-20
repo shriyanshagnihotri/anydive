@@ -41,6 +41,7 @@ version = "0.0.0.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
+    { name = "httpx2" },
     { name = "pydantic" },
     { name = "websockets" },
 ]
@@ -61,6 +62,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", specifier = ">=2.23" },
+    { name = "httpx2", specifier = ">=2.18" },
     { name = "pydantic", specifier = ">=2.9" },
     { name = "websockets", specifier = ">=14.0" },
 ]
