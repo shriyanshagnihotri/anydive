@@ -10,4 +10,5 @@ package main
 import (
 	_ "github.com/shriyanshagnihotri/anydive/executor/targets/browser"
 	_ "github.com/shriyanshagnihotri/anydive/executor/targets/fake"
+	_ "github.com/shriyanshagnihotri/anydive/executor/targets/macos"
 )
