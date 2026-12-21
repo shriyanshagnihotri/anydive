@@ -139,7 +139,8 @@ changing. It needs macOS 14 or later, and macOS 26 or later for voice.
    ```
 
    It opens the right System Settings pane and waits for each switch. Quit and reopen your terminal
-   afterwards: macOS applies Screen Recording only after a restart.
+   afterwards: macOS applies Screen Recording only after a restart. Every Mac setting, and fixes for
+   a silent mic or clashing keys, are in [Setting up your Mac](docs/macos-setup.md).
 3. Check the machine and start the executor:
 
    ```sh
