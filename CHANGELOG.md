@@ -6,6 +6,9 @@
   (a notification, a popup), the executor brings the app it is working in back, without input
   events, instead of letting the planner continue in the other app (RFC 0011, new C-5 method
   `window.activate`). Human input still wins: after a takeover the app you chose is kept.
+- **Evidence.** `r1-macos` re-run with the fast planner on macOS after these fixes: 9/10, median
+  gap 5435 ms, slower than Claude alone (4815 ms) because Qwen still hands over 28 times in 10 runs.
+  The fast planner stays off on macOS.
 - **macOS fast planner.** Steps are grounded with the accessibility tree, `type` without a target
   types into the focused element, and the fast prompt has Mac hints (format while typing, Save As).
   "Empty document area" is no longer taken for an irreversible step.
