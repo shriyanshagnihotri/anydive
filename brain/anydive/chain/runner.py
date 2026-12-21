@@ -2,7 +2,8 @@
 
 For each step the runner
 
-1. **grounds** the named control from a DOM readback filtered by its label (:mod:`.ground`). A
+1. **grounds** the named control from a DOM readback (accessibility on macOS) filtered by its
+   label (:mod:`.ground`). A ``type`` without a target types into the focused element. A
    control that is off screen is scrolled into view first. When the readback has no such
    control, a fast model (:class:`ModelGrounder`, e.g. qwen4-35b-a3b) may point at it on the
    newest frame; a readback of the hit target must then show the label, else the chain stops;
@@ -158,9 +159,17 @@ class _Stop(Exception):
 class ChainRunner:
     """Runs named steps through an :class:`Actuator`; see the module docstring."""
 
-    def __init__(self, locator: Locator | None = None, timings: ChainTimings | None = None) -> None:
+    def __init__(
+        self,
+        locator: Locator | None = None,
+        timings: ChainTimings | None = None,
+        *,
+        tree_kind: InspectKind = InspectKind.DOM,
+    ) -> None:
         self._locator = locator
         self._t = timings or ChainTimings()
+        #: The tree readback the target offers: DOM in a browser, accessibility on macOS.
+        self._kind = tree_kind
         self._log_path = os.environ.get("ANYDIVE_CHAIN_LOG")
 
     async def run(self, steps: Sequence[Step], io: Actuator, run_id: str = "") -> ChainReport:
@@ -186,6 +195,14 @@ class ChainRunner:
         secure = False
         if step.action == "press" and not step.target:
             await self._do(io, CommandType.PRESS, {"keys": to_w3c_keys(step.text)}, None, step)
+        elif step.action == "type" and not step.target:
+            # into whatever has the focus (a document, a dialog's name field): no click, and
+            # no value check, as there is no named field to read back
+            await self._do(io, CommandType.TEXT, {"text": step.text}, None, step, secure=None)
+            if step.expect is None:
+                if not last:
+                    await io.wait_frame(io.latest_frame(), self._t.react_s)
+                return "done", "focus"
         else:
             frame, target, how = await self._ground(step, io)
             await self._act(step, io, frame, target)
@@ -221,14 +238,16 @@ class ChainRunner:
         raise _Stop("offscreen", f"{step.target!r} stayed off screen after scrolling")
 
     async def _find(self, step: Step, io: Actuator) -> Pick:
+        # Accessibility roles are the target's own (AXButton), so only the label filters there.
+        use_role = step.role and self._kind is InspectKind.DOM
         query = (
             InspectQuery(name=step.target, role=step.role)
-            if step.role
+            if use_role
             else InspectQuery(name=step.target)
         )
         nodes = await self._tree(io, query)
         found = pick(nodes, step)
-        if found.candidate is None and step.role:  # the role may be wrong; the label decides
+        if found.candidate is None and use_role:  # the role may be wrong; the label decides
             nodes = await self._tree(io, InspectQuery(name=step.target))
             found = pick(nodes, step)
         if found.reason == "ambiguous" and step.near:
@@ -252,7 +271,7 @@ class ChainRunner:
             width=2 * _HIT_BOX + 1,
             height=2 * _HIT_BOX + 1,
         )
-        args = InspectArgs(kind=InspectKind.DOM, region=box, max_nodes=50)
+        args = InspectArgs(kind=self._kind, region=box, max_nodes=50)
         rb = await self._inspect(io, args, frame)
         names = hit_names(rb.payload.get("nodes") or [], dom)
         if not label_matches(names, step.target):
@@ -361,7 +380,7 @@ class ChainRunner:
         return checked == expect.checked, f"checked is {checked}"
 
     async def _tree(self, io: Actuator, query: InspectQuery) -> list[Mapping[str, Any]]:
-        rb = await self._inspect(io, InspectArgs(kind=InspectKind.DOM, query=query, max_nodes=60))
+        rb = await self._inspect(io, InspectArgs(kind=self._kind, query=query, max_nodes=60))
         nodes = rb.payload.get("nodes")
         return list(nodes) if isinstance(nodes, list) else []
 

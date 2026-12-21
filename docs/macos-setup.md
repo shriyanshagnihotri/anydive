@@ -109,6 +109,9 @@ AnyDive's keys as shown.
   it is working in, including displays left of or above the main one and ones with different
   scales. You can take over from any display.
 - **Hands off.** Any mouse or keyboard input from you counts as a takeover and pauses the run.
+- **Other apps can pop up.** If a notification or another app's popup comes to the front during a
+  run, AnyDive brings the app it is working in back by itself. You do not need to hide other
+  apps.
 - **Keyboard shortcuts assume a US layout.** Typed text works with any layout, but shortcuts such
   as ⌘S are sent as US key codes.
 - **Hide apps you do not want seen.** List them under `exclude_from_capture` in your policy

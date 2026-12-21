@@ -76,6 +76,23 @@ func (g *guarded) Phase(ctx context.Context, id string, p targets.Phase) error {
 	return err
 }
 
+// canActivate reports whether the target can bring an app back to the front.
+func (g *guarded) canActivate() bool {
+	_, tracks := g.t.(targets.WindowTracker)
+	_, ok := g.t.(targets.WindowActivator)
+	return ok && tracks
+}
+
+// activateWindow asks a WindowActivator target to bring pid to the front.
+func (g *guarded) activateWindow(ctx context.Context, pid int64) bool {
+	a, ok := g.t.(targets.WindowActivator)
+	if !ok {
+		return false
+	}
+	_, err := safe(g, "ActivateWindow", func() (none, error) { return none{}, a.ActivateWindow(ctx, pid) })
+	return err == nil
+}
+
 // actionWindow asks a WindowTracker target for the action window; ok is false
 // when the target has none or the call failed.
 func (g *guarded) actionWindow(ctx context.Context) (targets.Window, bool) {

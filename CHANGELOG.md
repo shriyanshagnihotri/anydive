@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **macOS: keep the app in front.** When another app comes to the front on its own during a run
+  (a notification, a popup), the executor brings the app it is working in back, without input
+  events, instead of letting the planner continue in the other app (RFC 0011, new C-5 method
+  `window.activate`). Human input still wins: after a takeover the app you chose is kept.
+- **macOS fast planner.** Steps are grounded with the accessibility tree, `type` without a target
+  types into the focused element, and the fast prompt has Mac hints (format while typing, Save As).
+  "Empty document area" is no longer taken for an irreversible step.
+
 - **Fast planner.** A fast-planner step that clicks Delete, Remove, Trash, Discard, Clear or similar
   is not run: Claude takes over and keeps control to the end of the run (`irreversible` handover).
   Fixes the one G-2 failure, where Qwen deleted unfinished to-dos after the task was done.

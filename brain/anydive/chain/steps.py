@@ -69,6 +69,8 @@ class Step:
 
     def describe(self) -> str:
         where = f" near {self.near!r}" if self.near else ""
+        if self.action == "type" and not self.target:
+            return f"type {self.text!r} into the focused element"
         if self.action == "type":
             return f"type {self.text!r} into {self.target!r}{where}"
         if self.action == "press":
@@ -99,8 +101,9 @@ PLAN_STEPS_TOOL: Final[Mapping[str, Any]] = {
                         "target": {
                             "type": "string",
                             "description": "The control's label exactly as the screen shows "
-                            "it: button or link text, or a field's label. Empty only for a "
-                            "press that goes to the focused element.",
+                            "it: button or link text, or a field's label. Empty for a press "
+                            "or a type that goes to the focused element (a document, or a "
+                            "field that already has the focus).",
                         },
                         "role": {
                             "type": "string",
@@ -191,8 +194,8 @@ def _one(item: Any) -> Step | str:
     text = _first(item, "text", "value", "key", "keys")
     text = text if isinstance(text, str) else ""
     keys = ", ".join(sorted(item)) or "none"
-    if action in ("click", "type") and not target:
-        return f"{action} needs the control's label in target (got {keys})"
+    if action == "click" and not target:
+        return f"click needs the control's label in target (got {keys})"
     if action in ("type", "press") and not text:
         return f"{action} needs text (got {keys})"
     if action == "press" and (bad := key_error(to_w3c_keys(text))):

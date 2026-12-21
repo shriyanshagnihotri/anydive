@@ -425,6 +425,15 @@ public struct OverlayAction: Codable, Equatable, Sendable {
   }
 }
 
+/// Params of `window.activate` (RFC 0011).
+public struct ActivateParams: Codable, Equatable, Sendable {
+  /// The app to bring to the front.
+  public var pid: Int32
+
+  /// Creates activate params.
+  public init(pid: Int32) { self.pid = pid }
+}
+
 /// Params of `release_all`.
 public struct ReleaseAllParams: Codable, Equatable, Sendable {
   /// Extra keys Go believes are held, for example from before a helper restart.

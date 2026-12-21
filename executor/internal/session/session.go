@@ -126,6 +126,7 @@ type session struct {
 	marks batchMarks
 
 	action actionState // worker goroutine only (RFC 0002)
+	focus  focusState  // what the focus keeper needs (RFC 0011)
 	// follow moves capture to the display of the action window (RFC 0003);
 	// true unless ready named a display. capCancel ends the current capture.
 	follow    bool
@@ -180,6 +181,7 @@ func (s *session) serve() {
 	go s.worker()
 	go s.overlayLoop()
 	go s.pinger()
+	go s.keepFocus()
 	for {
 		_, data, err := s.conn.ReadMessage()
 		if err != nil {
@@ -568,6 +570,7 @@ func (s *session) takeover(tk targets.Takeover) {
 	}
 	s.q.Pause()
 	s.marks.clear() // human input: nothing after this is the batch's own
+	s.focus.human(time.Now())
 	done := make(chan struct{})
 	s.tkDone = done
 	if s.run != nil {

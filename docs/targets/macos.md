@@ -119,9 +119,13 @@ Signing and notarisation are release tasks (A-0.7). In development:
   session), the helper refuses every input with `target_error` "the screen is locked", so text can
   never land in the password field.
 - **Action window.** The executor remembers the app and window it acts in and reports it on each
-  result. If another app comes to the front on its own between two commands, the next pointer or
-  key command is refused as `stale_frame` ("window changed: ...") instead of landing in the wrong
-  app (RFC 0002).
+  result (RFC 0002). If another app comes to the front on its own (a notification, a popup, an app
+  activating itself) with no command and no human input to explain it, the executor brings the
+  action window back within about a quarter of a second, through accessibility and without any
+  input events (RFC 0011). A command planned on a frame that already showed the other app is
+  refused as `stale_frame` so the planner looks again. If the app cannot be brought back, the
+  next pointer or key command is refused and the new app adopted. After you take over, the app
+  you chose is kept: AnyDive never pulls focus away from you.
 - **Several displays.** Unless the brain names a display in `ready`, the executor captures the
   display that holds the action window and moves capture when the window moves to another
   display (RFC 0003). Frames say which display they show; frame ids keep counting, and a command

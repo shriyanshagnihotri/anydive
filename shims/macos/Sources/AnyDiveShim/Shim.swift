@@ -58,6 +58,11 @@ final class Shim: @unchecked Sendable {
       guard let front = windows.current() else { throw ShimError.target("no app is in front") }
       return front
     }
+    server.register("window.activate", queue: windowQueue) {
+      [windows] (params: ActivateParams, _) -> Empty in
+      try windows.activate(pid: params.pid)
+      return Empty()
+    }
     server.register("overlay.update", queue: .main) { [overlay] (params: OverlayParams, _) in
       try overlay.update(params)
       return Empty()
