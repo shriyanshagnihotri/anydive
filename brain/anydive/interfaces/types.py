@@ -174,6 +174,8 @@ class GateContext:
 
     ``session`` (RFC 0006) lets a gate read the target through ``inspect`` before deciding; a
     gate never calls ``run`` on it. ``instruction`` is the person's current instruction.
+    ``app`` is the app the executor last reported acting in (RFC 0002), for app-scoped
+    preapprovals; ``None`` when no result has named one yet.
     """
 
     run_id: str
@@ -182,6 +184,7 @@ class GateContext:
     readbacks: Sequence[ReadbackBody] = ()
     session: ExecutorSession | None = None
     instruction: str = ""
+    app: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

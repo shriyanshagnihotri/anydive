@@ -142,7 +142,7 @@ class PolicyGate:
             self.policy,
             mode=ctx.mode,
             host=_host_of(command, facts),
-            app=_app_of(command),
+            app=_app_of(command) or ctx.app,
             forced_deny=rules.forced_deny,
         )
 

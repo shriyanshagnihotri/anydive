@@ -278,6 +278,7 @@ class AgentLoop:
         self._note = ""
         self._label = ""
         self._window = ""
+        self._app: str | None = None  # app of the action window, for the gate
         self._handoffs = HandOffs(self.run_id, self._interactive, self._t.handoff_timeout_s)
 
     # --- public -------------------------------------------------------------------------------
@@ -786,6 +787,7 @@ class AgentLoop:
             tuple(self._readbacks),
             session=client,
             instruction=self._task.instruction if self._task is not None else "",
+            app=self._app,
         )
         try:
             decision = await self._gate.review(planned, ctx)
@@ -909,6 +911,7 @@ class AgentLoop:
             self._results.append(result)
             if result.window is not None:
                 w = result.window
+                self._app = w.app
                 self._window = f"{w.app} — {w.title}" if w.title and w.title != w.app else w.app
             self._metrics.add_result(command.type, result)
             self._trace.emit(

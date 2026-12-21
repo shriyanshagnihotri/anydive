@@ -55,7 +55,9 @@ readback, not a guess from pixels. It then classifies the command from:
 - **Where it is.** A page URL off the allowlist makes any input `leave_allowlist`.
 
 Each class is then looked up in the policy: `deny`, `ask` (a person decides; deny in `ci`) or,
-when the class is in `preapproved` for this app or host, allow. If two classes apply, the stricter
+when the class is in `preapproved` for this app or host, allow. The app is the one being launched,
+else the app the executor last reported acting in (its frontmost app, RFC 0002); an entry scoped
+to apps never applies before the first result names one. If two classes apply, the stricter
 decision wins.
 
 **Model risk check (A-7.3).** When the rules had no readback to go on (no accessibility data, a

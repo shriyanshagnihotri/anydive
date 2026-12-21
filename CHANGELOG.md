@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Safety gate: app-scoped preapprovals work.** A `preapproved` entry with `apps` only matched
+  `launch` commands, so a Save click in TextEdit that the risk check called `submit_form` was
+  denied under the bench policy, which preapproves it there. The gate now also uses the app the
+  executor is acting in.
 - **macOS: faster planning.** On macOS the Claude planner now plans with thinking off. On
   `r1-macos` ×10 the median gap between bursts fell from 4815 ms to 2787 ms and the first action
   from 3.6 s to 2.1 s, at a slightly lower cost. New setting `loop.think_targets` (default

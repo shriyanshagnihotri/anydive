@@ -279,3 +279,18 @@ async def test_a_credential_form_is_where_the_secrets_rule_starts() -> None:
     # the "Sign in" button itself is a submit, not a secret
     v, cls, _ = await gate_on(sign_in_form(), cmd("click", x=20, y=110), BENCH)
     assert cls != "type_secret" and v is V.ALLOW
+
+
+async def test_an_app_scoped_preapproval_covers_actions_in_that_app() -> None:
+    """The risk check's ``submit_form`` on a Save click in TextEdit is preapproved there by the
+    bench policy: the app is the one the executor is acting in, not only a ``launch`` argument."""
+    gate = PolicyGate(BENCH, risk=Risky({A.SUBMIT_FORM: "a Save button in a dialog"}))
+    s = FakeSession([], fail=True)
+    in_textedit = GateContext("run1", "ci", None, (), session=s, app="TextEdit")
+    d = await gate.review(planned("click", x=1, y=1), in_textedit)
+    assert d.verdict is V.ALLOW and "preapproved" in d.reason
+    elsewhere = GateContext("run1", "ci", None, (), session=s, app="Mail")
+    d = await gate.review(planned("click", x=1, y=1), elsewhere)
+    assert (d.verdict, d.action_class) == (V.DENY, "submit_form")
+    d = await gate.review(planned("click", x=1, y=1), ctx(s, mode="ci"))
+    assert (d.verdict, d.action_class) == (V.DENY, "submit_form")
