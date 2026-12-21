@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Fast planner.** A fast-planner step that clicks Delete, Remove, Trash, Discard, Clear or similar
+  is not run: Claude takes over and keeps control to the end of the run (`irreversible` handover).
+  Fixes the one G-2 failure, where Qwen deleted unfinished to-dos after the task was done.
+- **Docs.** [Setting up your Mac](docs/macos-setup.md): every macOS setting for the `macos` target.
+- **CI.** `main` is protected (pull request and all nine checks required); actions moved to their
+  Node 24 versions.
+
 ## 0.1.0 (2026-12-21)
 
 First public release. AnyDive is an independent, educational open-source project (see the README's
