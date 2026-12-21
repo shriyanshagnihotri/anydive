@@ -64,6 +64,14 @@ bin/anydive-shim --permissions          # JSON; add --voice to include the micro
 
 `doctor` names any missing permission and the command that fixes it.
 
+## Voice listens only while you hold the key
+
+That is push to talk: the mic is open only while right ⌥ is held, and macOS shows its orange mic
+indicator for exactly that time. For always-on listening, double-tap right ⌥ (or start with
+`anydive voice --hands-free`); double-tap again to stop. Pause for a moment after pressing before
+you speak, so the first word is not cut off; Bluetooth headsets need a moment to switch to their
+microphone.
+
 ## Microphone gives only silence
 
 If voice reports `no_input`, macOS is handing AnyDive silent audio. Check:
@@ -74,6 +82,8 @@ If voice reports `no_input`, macOS is handing AnyDive silent audio. Check:
   external or headset mic.
 - **Another app holding the mic**: a call or recording app can take it. Quit it and try again.
 - **Microphone permission**: it belongs to the app from step 1, like the others.
+- **Bluetooth headset**: when a headset's mic opens, the headset switches to call mode, which can
+  take a moment or briefly drop audio. If it keeps failing, try another input in Sound → Input.
 
 ## Keys that AnyDive uses
 
@@ -83,6 +93,7 @@ If voice reports `no_input`, macOS is handing AnyDive silent audio. Check:
 | Move the mouse or type | Takes over: the run pauses | Always on |
 | ⌥⏎ / ⌥⌫ | Allow / deny on an approval card, continue / stop on a "Your turn" card | Only active while a card shows |
 | Hold right ⌥ | Push to talk (voice) | `anydive voice --hotkey right_command` (or `right_control`, `right_shift`) |
+| Double-tap right ⌥ | Hands-free on or off: the mic stays open and each pause of about 0.8 s ends a sentence | Start with it on: `anydive voice --hands-free` |
 | ⌥Space | Opens the prompt to type a task | `anydive voice --summon-key control+shift+k`, or `off` |
 
 Launchers and input-method switchers often use ⌥Space or right ⌥ too. While voice is running,
