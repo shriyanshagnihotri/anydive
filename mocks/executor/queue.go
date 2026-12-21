@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/mocks/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/mocks/executor/internal/proto"
 )
 
 // box is the half side of the target region around each point (ADR-0002).

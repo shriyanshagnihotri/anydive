@@ -21,7 +21,7 @@ trace of every run. The safety gate is local code, not a prompt.
 
 [Quick start](#quick-start-browser){ .md-button .md-button--primary }
 [How it works](../architecture.md){ .md-button }
-[Source on GitHub](https://github.com/shriyanshagnihotri/anydive){ .md-button }
+[Source on GitHub](https://github.com/test-zeus-ai/anydive){ .md-button }
 </div>
 <div class="ad-hero__art" markdown>
 ![AnyDive mascot: a blue and white robot diver swimming out of an app window, app icons around it](../../assets/brand/mascot.png){ width="440" height="440" }
@@ -97,6 +97,14 @@ start below, against the test page that ships with the repo.
 ## Status
 
 <!-- anydive:include ../../README.md#status -->
+
+## See it run
+
+<!-- anydive:include ../../README.md#see-it-run -->
+
+## Install
+
+<!-- anydive:include ../../README.md#install -->
 
 ## Quick start: browser
 

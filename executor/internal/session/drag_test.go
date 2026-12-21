@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/geom"
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/internal/geom"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
 )
 
 func dragCmd(t *testing.T, args string) proto.Command {

@@ -5,7 +5,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
 )
 
 // DefaultDragMs is a drag's duration when duration_ms is absent.

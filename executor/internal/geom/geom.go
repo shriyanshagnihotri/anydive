@@ -10,7 +10,7 @@ package geom
 import (
 	"math"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
 )
 
 // Rect is a half-open rectangle [X0,X1) x [Y0,Y1) in some integer space.

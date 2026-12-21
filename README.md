@@ -31,9 +31,26 @@ Typed text is never printed, only its length. The submit click waited for a huma
 default policy treats it as a purchase. The `step` lines number the commands sent to the screen (12
 here); the summary's `5 steps` counts planner turns, each of which can send several commands.
 
+## See it run
+
+A real run on the test form that ships with the repo: one sentence in, four model turns, 9.6 seconds,
+five US cents. The frames are AnyDive's own captures of the page.
+
+![AnyDive filling the test order form, then the confirmation page](assets/screenshots/browser-run.png)
+
+Every run leaves a trace. `anydive trace export last --html` turns it into a one-page report: cost,
+latency, a timeline of model calls and commands, and every step. The instruction is redacted by default.
+
+![The HTML trace report for that run](assets/screenshots/trace-report.png)
+
+`anydive bench` runs suites of tasks many times and reports the numbers the project is judged on. This
+is the macOS run from 21 December 2026:
+
+![Bench report for r1-macos: 9 of 10 runs passed, median gap 2787 ms](assets/screenshots/bench-report.png)
+
 ## Status
 
-**Version 0.1.0, early release.** Interfaces, flags and defaults can still change before 1.0. AnyDive is
+**Version 0.1.1, early release.** Interfaces, flags and defaults can still change before 1.0. AnyDive is
 an independent, educational project; see the [provenance note](docs/provenance.md).
 
 What works on `main`:
@@ -60,32 +77,51 @@ Measured on the browser bench suite with the shipping configuration (fast planne
 gate G-2 ([report](docs/gates/g2.md)) passed with 219 of 220 runs succeeding and a median gap of 1364 ms
 between action bursts; gate G-1 ([report](docs/gates/g1.md)) had 220 of 220 at 1717 ms. On macOS,
 `textedit-hello-save` passed 10/10 with Claude and 10/10 with the fast planner. The longer `r1-macos`
-task passed 10/10, but its median gap is 4.8 s (4.1 s with the fast planner), so R-1 is not yet met on
-macOS ([details](docs/gates/g1.md#r-1-on-macos-r1-macos-live-after-010)). Drawing tasks (for example a landscape on excalidraw.com) use an
+task passes 9 or 10 of 10; with Claude planning without extended thinking its median gap is 2.8 s, so
+R-1 (2.0 s) is not yet met on macOS ([details](docs/gates/g1.md#r-1-on-macos-r1-macos-live-after-010)). Drawing tasks (for example a landscape on excalidraw.com) use an
 explore, compose and layered-draw phase ([ADR-0021](docs/adr/0021-drawing-phase-explore-compose-layers.md)).
 Progress is on the [status board](docs/status/README.md).
 
+## Install
+
+One line, on macOS or Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/test-zeus-ai/anydive/main/install.sh | sh
+```
+
+It needs Git, Go and, on macOS, the Xcode command-line tools; it installs [uv](https://docs.astral.sh/uv/)
+if you do not have it. It clones the latest release into `~/.anydive/src`, builds it, puts the
+`anydive` command on your PATH and creates `~/.anydive/env`, readable only by you, for your API key.
+If `ANTHROPIC_API_KEY` is set in your shell, it is saved there; it is never printed. Run the same line
+again to update. [`install.sh`](install.sh) is short; read it first if you prefer. To pin a version:
+`curl -fsSL … | ANYDIVE_REF=v0.1.1 sh`.
+
+<details>
+<summary>Install by hand instead</summary>
+
+```sh
+git clone https://github.com/test-zeus-ai/anydive.git
+cd anydive
+make build                          # bin/anydive-executor (and bin/anydive-shim on macOS)
+uv tool install --editable ./brain  # puts `anydive` on your PATH
+mkdir -p ~/.anydive && chmod 700 ~/.anydive
+printf 'ANTHROPIC_API_KEY=...\n' > ~/.anydive/env && chmod 600 ~/.anydive/env
+```
+
+</details>
+
 ## Quick start: browser
 
-This runs a task against a test page on your own machine, in a headless Chromium. You need Git, Go,
-[uv](https://docs.astral.sh/uv/), Google Chrome or Chromium, and an Anthropic API key. On macOS,
-`make build` also builds the Swift helper, so you need Xcode or its command-line tools as well.
+This runs a task against a test page on your own machine, in a headless Chromium. You need Google
+Chrome or Chromium, and an Anthropic API key in `~/.anydive/env` (see [Install](#install)). AnyDive
+reads keys from the environment only, never from its config file, and never prints them.
 
-1. Clone, build the executor and install the `anydive` command:
-
-   ```sh
-   git clone git@github.com:shriyanshagnihotri/anydive.git
-   cd anydive
-   make build                          # bin/anydive-executor (and bin/anydive-shim on macOS)
-   uv tool install --editable ./brain  # puts `anydive` on your PATH
-   ```
-
-2. Put your key in a file only you can read. AnyDive reads keys from the environment only, never from
-   its config file, and never prints them:
+1. Install AnyDive (above), then go to the checkout: `cd ~/.anydive/src`.
+2. If the installer did not save your key, add it:
 
    ```sh
-   mkdir -p ~/.anydive && chmod 700 ~/.anydive
-   printf 'ANTHROPIC_API_KEY=...\n' > ~/.anydive/env && chmod 600 ~/.anydive/env
+   printf 'ANTHROPIC_API_KEY=...\n' >> ~/.anydive/env
    ```
 
 3. Check the machine, then start a headless browser executor in the background:
@@ -130,7 +166,7 @@ This runs a task against a test page on your own machine, in a headless Chromium
 The macOS target operates the apps on your desktop, so try it with stock apps and files you do not mind
 changing. It needs macOS 14 or later, and macOS 26 or later for voice.
 
-1. Follow steps 1 and 2 of the browser quick start.
+1. [Install](#install) AnyDive and add your key, then `cd ~/.anydive/src`.
 2. Grant the permissions. macOS gives them to the app you run AnyDive from, such as your terminal, not
    to AnyDive itself:
 

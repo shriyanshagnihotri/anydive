@@ -58,7 +58,9 @@ INCLUDE = (
     "tests/conformance/README.md",
     "docker/executor-browser/README.md",
     "assets/brand/README.md",
+    "assets/screenshots/README.md",
     "assets/brand/*.png",
+    "assets/screenshots/*.png",
 )
 EXCLUDE_PREFIXES = (f"{SITE_SRC}/",)
 

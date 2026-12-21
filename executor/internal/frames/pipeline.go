@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/geom"
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/internal/geom"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/targets"
 )
 
 // KeepFrames is how many sent frames stay known for freshness (ADR-0002: >= 64).

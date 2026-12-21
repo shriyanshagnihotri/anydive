@@ -1,4 +1,4 @@
-module github.com/shriyanshagnihotri/anydive/executor
+module github.com/test-zeus-ai/anydive/executor
 
 go 1.27.3
 

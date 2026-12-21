@@ -13,11 +13,11 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/frames"
-	"github.com/shriyanshagnihotri/anydive/executor/internal/metrics"
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
-	"github.com/shriyanshagnihotri/anydive/executor/internal/queue"
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/internal/frames"
+	"github.com/test-zeus-ai/anydive/executor/internal/metrics"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/internal/queue"
+	"github.com/test-zeus-ai/anydive/executor/targets"
 )
 
 const (

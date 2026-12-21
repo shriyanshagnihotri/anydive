@@ -3,7 +3,7 @@ package macos
 import (
 	"encoding/json"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
 )
 
 // C-5 message shapes (ADR-0006). Every coordinate is in display points

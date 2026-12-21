@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/targets"
 )
 
 // captureState runs one capture: it decodes frames from the helper and keeps

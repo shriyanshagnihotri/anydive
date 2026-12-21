@@ -165,6 +165,8 @@ jobs:
           fetch-depth: 0
       - name: No images outside assets/ and bench/fixtures/ (R-8)
         run: .github/scripts/check-images.sh
+      - name: Installer lint
+        run: shellcheck install.sh && sh -n install.sh
       - name: Secret scan (D-12)
         # Scan only history reachable from the checked-out commit (main + this PR),
         # not every remote branch: one bad branch must not fail every PR.

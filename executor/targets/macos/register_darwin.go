@@ -5,7 +5,7 @@ package macos
 import (
 	"context"
 
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/targets"
 )
 
 func init() {
