@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-12-21)
+
+- **Essay.** [It feels the same. It does not feel special.](docs/essays/same-not-special.md)
 
 - **Safety gate: app-scoped preapprovals work.** A `preapproved` entry with `apps` only matched
   `launch` commands, so a Save click in TextEdit that the risk check called `submit_form` was

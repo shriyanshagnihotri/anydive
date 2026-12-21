@@ -96,7 +96,7 @@ __all__ = ["AgentLoop", "Budgets", "LoopTimings", "RunOutcome"]
 
 log = logging.getLogger(__name__)
 
-_VERSION: Final = "0.1.0"
+_VERSION: Final = "0.1.1"
 _MAX_MODEL_ERRORS: Final = 3
 _MAX_IDLE_TURNS: Final = 3
 _STOP_WAIT_S: Final = 30.0

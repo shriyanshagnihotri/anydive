@@ -18,6 +18,7 @@ AnyDive is pre-release. Start with the [README](../README.md) and its quick star
 | [Contracts](contracts.md) | The eleven contracts, `proto/`, and how to change them |
 | [Contributor guide](contributing.md) | Setup with `make`, path ownership, pull requests, contract RFCs |
 | [Provenance](provenance.md) | What AnyDive is built from and what it does not use |
+| [It feels the same. It does not feel special.](essays/same-not-special.md) | An essay on building AnyDive with agents |
 | [Project plan and decisions](project.md) | Decisions (D-n), risks and stop criteria (R-n), gates (G-n) |
 
 The same pages are published as a docs site, built with `make docs-site` (see

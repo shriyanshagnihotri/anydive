@@ -142,6 +142,8 @@ nav:
       - Gate G-0: docs/gates/g0.md
       - Gate G-2: docs/gates/g2.md
       - Status board: docs/status/README.md
+  - Essays:
+      - "It feels the same. It does not feel special.": docs/essays/same-not-special.md
   - Decisions:
       - Project plan and decisions: docs/project.md
       - Decision records: records.md
