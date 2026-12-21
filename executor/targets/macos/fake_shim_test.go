@@ -118,6 +118,14 @@ func (f *fakeShim) handle(id int64, method string, params json.RawMessage) {
 	case "window":
 		f.reply(id, map[string]any{"pid": 42, "app": "TextEdit", "title": "note.txt",
 			"bounds": map[string]any{"x": 100, "y": 50, "width": 600, "height": 400}, "activated_ms_ago": 2000})
+	case "window.activate":
+		var p activateParams
+		_ = json.Unmarshal(params, &p)
+		if p.PID <= 0 {
+			f.fail(id, "target_error", "no running app with that pid")
+			return
+		}
+		f.reply(id, map[string]any{})
 	case "cancel":
 		var p cancelParams
 		_ = json.Unmarshal(params, &p)

@@ -276,6 +276,17 @@ func TestActionWindowFromHelper(t *testing.T) {
 	var _ targets.WindowTracker = tg
 }
 
+func TestActivateWindowAsksTheHelper(t *testing.T) {
+	tg := newFake(t)
+	if err := tg.ActivateWindow(ctxT(t), 42); err != nil {
+		t.Fatal(err)
+	}
+	if err := tg.ActivateWindow(ctxT(t), 0); err == nil {
+		t.Fatal("the helper's refusal must come back as an error")
+	}
+	var _ targets.WindowActivator = tg
+}
+
 func TestOverlayForMarksHandoffCards(t *testing.T) {
 	deadline := time.Now().Add(time.Minute)
 	for _, tc := range []struct {

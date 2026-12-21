@@ -7,14 +7,15 @@ import (
 	"github.com/shriyanshagnihotri/anydive/executor/internal/frames"
 	"github.com/shriyanshagnihotri/anydive/executor/internal/geom"
 	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+	"github.com/shriyanshagnihotri/anydive/executor/internal/queue"
 	"github.com/shriyanshagnihotri/anydive/executor/targets"
 )
 
 // The action window (RFC 0002): the app and window input lands in. The core
-// remembers it after each input command, reports it on the result and
-// refuses the next pointer or key command when another app came to the front
-// on its own in between, so a click planned for one app never lands in
-// another.
+// remembers it after each input command, reports it on the result and, when
+// another app came to the front on its own in between, either brings the
+// action window back (RFC 0011, focus.go) or refuses the next pointer or key
+// command, so a click planned for one app never lands in another.
 
 const (
 	// windowCallTimeout bounds one ActionWindow call.
@@ -31,9 +32,18 @@ type actionState struct {
 }
 
 // errWindowChanged refuses a command because the front app changed.
-type errWindowChanged struct{ was, now string }
+type errWindowChanged struct {
+	was, now string
+	// restored: the core brought was back, but the command was planned on a
+	// frame that showed now.
+	restored bool
+}
 
 func (e errWindowChanged) Error() string {
+	if e.restored {
+		return "window changed: " + e.now + " came to the front on its own and was moved back behind " +
+			e.was + "; look again before acting"
+	}
 	return "window changed: " + e.now + " is now in front, was " + e.was + "; look again before acting"
 }
 
@@ -47,12 +57,14 @@ func guardsWindow(t proto.CommandType) bool {
 	return false
 }
 
-// checkWindow returns errWindowChanged when another app came to the front
-// after the last command settled. It then adopts that app, so the next
-// command, planned on a fresh frame, runs.
-func (s *session) checkWindow(ctx context.Context, t proto.CommandType) error {
+// checkWindow runs before a pointer or key command. When another app came to
+// the front on its own, it brings the action window back if it can: the
+// command then runs, unless it was planned on a frame that already showed the
+// other app. Otherwise it returns errWindowChanged and adopts the new app, so
+// the next command, planned on a fresh frame, runs.
+func (s *session) checkWindow(ctx context.Context, e *queue.Entry, pipe *frames.Pipeline) error {
 	prev := s.action.window
-	if prev == nil || !guardsWindow(t) {
+	if prev == nil || !guardsWindow(e.Cmd.Type) {
 		return nil
 	}
 	cctx, cancel := context.WithTimeout(ctx, windowCallTimeout)
@@ -61,11 +73,32 @@ func (s *session) checkWindow(ctx context.Context, t proto.CommandType) error {
 	if !ok || now.PID == prev.PID {
 		return nil
 	}
+	if pid, app, stray := s.focus.stray(now, true); stray && s.srv.tgt.canActivate() &&
+		s.restoreFocus(ctx, now, pid, app) {
+		if plannedBefore(e, pipe, now.ActivatedAt) {
+			return nil
+		}
+		return errWindowChanged{was: label(*prev), now: label(now), restored: true}
+	}
 	s.action.window = &now
+	s.focus.adopt(now)
 	if now.ActivatedAt.IsZero() || !now.ActivatedAt.After(s.action.doneAt.Add(windowSettle)) {
 		return nil // unknown, or an effect of the previous command
 	}
 	return errWindowChanged{was: label(*prev), now: label(now)}
+}
+
+// plannedBefore reports whether e was planned on what the screen showed
+// before at: commands without a frame act on the focus, which is back.
+func plannedBefore(e *queue.Entry, pipe *frames.Pipeline, at time.Time) bool {
+	if e.Cmd.BasedOnFrame == nil {
+		return true
+	}
+	if pipe == nil {
+		return false
+	}
+	info, ok := pipe.Lookup(*e.Cmd.BasedOnFrame)
+	return ok && info.CapturedAt.Before(at)
 }
 
 // noteWindow records the action window after a command and returns it for
@@ -82,6 +115,7 @@ func (s *session) noteWindow(ctx context.Context, t proto.CommandType, pipe *fra
 		return nil
 	}
 	s.action.window = &w
+	s.focus.adopt(w)
 	s.followWindow(w)
 	s.mu.Lock()
 	pipe, current := s.pipe, s.display.ID

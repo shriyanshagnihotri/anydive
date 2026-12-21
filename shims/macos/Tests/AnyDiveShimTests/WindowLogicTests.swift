@@ -24,3 +24,8 @@ import Testing
   let text = String(decoding: data, as: UTF8.self)
   #expect(text.contains("\"activated_ms_ago\":7"))
 }
+
+@Test func activateParamsDecodePid() throws {
+  let params = try JSONDecoder().decode(ActivateParams.self, from: Data(#"{"pid":42}"#.utf8))
+  #expect(params == ActivateParams(pid: 42))
+}

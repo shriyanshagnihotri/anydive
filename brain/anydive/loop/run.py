@@ -33,7 +33,7 @@ from anydive.planner.fastfirst import FastFirstPlanner, FastPlanner
 from anydive.planner.routed import make_routed_planner
 from anydive.planner.select import make_planner
 from anydive.planner.steps import StepPlanner
-from anydive.proto import CaptureOptions, ImageFormat, InstructionSource
+from anydive.proto import CaptureOptions, ImageFormat, InspectKind, InstructionSource
 from anydive.providers import make_provider
 from anydive.providers.registry import load_registry
 from anydive.router import RuleRouter
@@ -202,7 +202,9 @@ async def run_task(
             coords=info.coords if info is not None else "pixels",
             provider_name=exec_ref.provider,
         )
-        chain = ChainRunner(locator)
+        # macOS offers an accessibility tree, not a DOM
+        tree = InspectKind.ACCESSIBILITY if target == "macos" else InspectKind.DOM
+        chain = ChainRunner(locator, tree_kind=tree)
         # A fast model plans first, Claude takes over on doubt (A-6.9).
         if fast_ref is not None:
             fast_info = registry.get(fast_ref)

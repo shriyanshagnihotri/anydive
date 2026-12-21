@@ -446,3 +446,57 @@ def test_parse_steps_refuses_a_press_that_is_no_key() -> None:
     assert isinstance(bad, str) and "is not a key name" in bad
     good = parse_steps({"steps": [{"action": "press", "text": "ctrl+s"}]})
     assert not isinstance(good, str)
+
+
+# --- macOS: accessibility readback, AX roles, typing into the focus ---------------------------
+
+
+class KindPage(FakePage):
+    """A FakePage that answers only the readback kinds a target offers (macOS: no DOM)."""
+
+    def __init__(self, nodes: list[dict[str, Any]], kinds: set[InspectKind], **kw: Any) -> None:
+        super().__init__(nodes, **kw)
+        self.kinds = kinds
+        self.asked: list[InspectKind] = []
+
+    async def inspect(self, args: InspectArgs, frame: FrameBody | None = None) -> ReadbackBody:
+        self.asked.append(args.kind)
+        if args.kind not in self.kinds:
+            raise RuntimeError(f"inspect rejected: unsupported {args.kind.value}")
+        return await super().inspect(args, frame)
+
+
+MAC = {InspectKind.ACCESSIBILITY, InspectKind.TEXT, InspectKind.STILL}
+
+
+async def test_on_macos_the_runner_grounds_with_the_accessibility_tree() -> None:
+    page = KindPage([node("AXButton", "Save", 10, 10)], MAC)
+    runner = ChainRunner(timings=QUICK, tree_kind=InspectKind.ACCESSIBILITY)
+    report = await runner.run([Step("click", "Save", role="button")], page)
+    assert report.ok, report.text()
+    assert InspectKind.DOM not in page.asked
+    assert page.acts[0][0] is CommandType.CLICK
+
+
+def test_pick_understands_mac_roles() -> None:
+    nodes = [node("AXStaticText", "Name:", 10, 10), node("AXTextField", "Name:", 120, 10)]
+    found = pick(nodes, Step("type", "Name", text="plan"))
+    assert found.candidate is not None and found.candidate.x == 120
+    nodes = [node("AXStaticText", "Bold", 10, 50), node("AXMenuItem", "Bold", 10, 90)]
+    found = pick(nodes, Step("click", "Bold"))
+    assert found.candidate is not None and found.candidate.y == 90
+
+
+async def test_type_without_a_target_types_into_the_focused_element() -> None:
+    steps = parse_steps({"steps": [{"action": "type", "text": "Weekly plan"}]})
+    assert isinstance(steps, list) and steps[0].target == ""
+    assert "focused" in steps[0].describe()
+    page = KindPage([], MAC)
+    report = await ChainRunner(timings=QUICK, tree_kind=InspectKind.ACCESSIBILITY).run(steps, page)
+    assert report.ok, report.text()
+    assert page.acts == [(CommandType.TEXT, {"text": "Weekly plan"})]
+    assert page.secure == [None]  # nothing says whether the focus is secure
+
+
+def test_a_click_still_needs_a_target() -> None:
+    assert isinstance(parse_steps({"steps": [{"action": "click"}]}), str)

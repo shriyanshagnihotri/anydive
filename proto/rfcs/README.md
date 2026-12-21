@@ -51,3 +51,4 @@ decides within the session that receives the RFC.
 | [0008](0008-form-target-on-dom-readback.md) | Form target on dom readback | accepted | 0.1.5 (attribute keys) |
 | [0009](0009-drag-path.md) | Drag along a path | accepted | 0.1.5 |
 | [0010](0010-batch-own-changes-not-stale.md) | A batch's own changes do not make it stale; inspect is never stale | accepted | 0.1.5 (meaning only) |
+| [0011](0011-keep-action-window-in-front.md) | Keep the action window in front | accepted | none (C-5 method only) |

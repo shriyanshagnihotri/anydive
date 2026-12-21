@@ -38,6 +38,28 @@ _CLICKABLE: Final = frozenset(
     }
 )
 _FIELDS: Final = frozenset({"textbox", "searchbox", "combobox", "spinbutton", "listbox"})
+#: macOS accessibility roles, as the ranking's role names.
+_AX_ROLES: Final = {
+    "AXButton": "button",
+    "AXMenuButton": "button",
+    "AXPopUpButton": "combobox",
+    "AXComboBox": "combobox",
+    "AXTextField": "textbox",
+    "AXTextArea": "textbox",
+    "AXSecureTextField": "textbox",
+    "AXSearchField": "searchbox",
+    "AXCheckBox": "checkbox",
+    "AXRadioButton": "radio",
+    "AXLink": "link",
+    "AXMenuItem": "menuitem",
+    "AXMenuBarItem": "menuitem",
+    "AXTab": "tab",
+    "AXCell": "cell",
+    "AXRow": "row",
+    "AXImage": "img",
+    "AXStaticText": "text",
+    "AXIncrementor": "spinbutton",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,8 +96,9 @@ def flatten(nodes: Sequence[Mapping[str, Any]]) -> Iterator[Candidate]:
     for node in nodes:
         bounds = node.get("bounds") or {}
         if bounds.get("width", 0) > 0 and bounds.get("height", 0) > 0:
+            role = str(node.get("role") or "")
             yield Candidate(
-                role=str(node.get("role") or ""),
+                role=_AX_ROLES.get(role, role),
                 name=str(node.get("name") or ""),
                 x=int(bounds["x"]),
                 y=int(bounds["y"]),

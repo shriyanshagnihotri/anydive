@@ -234,6 +234,16 @@ type WindowTracker interface {
 	ActionWindow(ctx context.Context) (Window, error)
 }
 
+// WindowActivator is implemented by targets that can bring an app back to the
+// front (RFC 0011). The core calls it only when another app came forward on
+// its own, with no command and no human input to explain it: a notification,
+// a popup, a background app activating itself. It must not move the pointer
+// or send keys. Returning nil means the request was made; the core checks
+// the front window afterwards.
+type WindowActivator interface {
+	ActivateWindow(ctx context.Context, pid int64) error
+}
+
 // Window is the frontmost app and its focused window.
 type Window struct {
 	// App is the application name; PID identifies it.

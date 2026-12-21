@@ -43,6 +43,7 @@ D-7). The helper adds the display's global origin. Numbers are JSON numbers; fra
 | `overlay.update` | `{display?, label?, strokes?, clear?, approval?, cancel_approval?, action?, marks?}` | `{}` |
 | `release_all` | `{keys?: [key]}` | `{released: [key]}` |
 | `window` | `{}` | `{pid, app, title?, bounds?, activated_ms_ago?}` (RFC 0002; bounds in global points) |
+| `window.activate` | `{pid}` | `{}` (RFC 0011; brings the app to the front and raises its main window, no input events) |
 
 - `Display` is `{id, x, y, width_points, height_points, width_pixels, height_pixels, scale,
   primary}`. `id` is the `CGDirectDisplayID` in decimal, `x`/`y` the global origin in points,

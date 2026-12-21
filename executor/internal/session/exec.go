@@ -269,6 +269,7 @@ func (s *session) execute(e *queue.Entry, picked time.Time) {
 	s.mu.Unlock()
 
 	start := time.Now()
+	s.focus.start()
 	err := s.srv.tgt.Phase(ctx, e.Cmd.ID, targets.PhaseStart)
 	var rb *proto.ReadbackBody
 	var targetTime time.Duration
@@ -315,6 +316,7 @@ func (s *session) execute(e *queue.Entry, picked time.Time) {
 		}
 	}
 	res.Window = s.noteWindow(s.ctx, e.Cmd.Type, pipe)
+	s.focus.finish(nil, time.Now())
 	readyAt := e.ReadyAt
 	if readyAt.IsZero() {
 		readyAt = start
@@ -407,7 +409,7 @@ func isInput(t proto.CommandType) bool {
 // perform does the command: the core handles wait, stop and text chunking;
 // everything else goes to the target with coordinates mapped (D-7).
 func (s *session) perform(ctx context.Context, e *queue.Entry, pipe *frames.Pipeline) (*proto.ReadbackBody, error) {
-	if err := s.checkWindow(ctx, e.Cmd.Type); err != nil {
+	if err := s.checkWindow(ctx, e, pipe); err != nil {
 		return nil, err
 	}
 	switch a := e.Args.(type) {

@@ -429,7 +429,8 @@ def test_the_fast_prompt_asks_to_clear_what_is_in_the_way_before_done() -> None:
 
 
 @pytest.mark.parametrize(
-    "target", ["Delete", "Remove item", "Move to Trash", "Discard draft", "Clear completed"]
+    "target",
+    ["Delete", "Remove item", "Move to Trash", "Discard draft", "Clear completed", "Empty Trash"],
 )
 async def test_an_irreversible_fast_step_hands_over_without_running(target: str) -> None:
     steps = {"steps": [{"action": "click", "target": target, "near": "Buy milk"}]}
@@ -459,12 +460,13 @@ async def test_ordinary_steps_with_similar_words_stay_with_the_fast_planner() ->
     steps = {
         "steps": [
             {"action": "click", "target": "Clearance sale"},
+            {"action": "click", "target": "Empty document area"},
             {"action": "type", "target": "Delete reason", "text": "duplicate"},
         ]
     }
     p = make(ScriptedProvider(turn(("q1", "plan_steps", steps))), ScriptedProvider())
     await turn_of(p, obs("a"))
-    assert len(p.take_steps()) == 2 and p.handovers == []
+    assert len(p.take_steps()) == 3 and p.handovers == []
 
 
 def test_the_fast_prompt_asks_to_stop_when_the_task_is_already_done() -> None:
@@ -472,3 +474,10 @@ def test_the_fast_prompt_asks_to_stop_when_the_task_is_already_done() -> None:
 
     text = " ".join(FAST_PROMPT.split())
     assert "already shows the task complete" in text
+
+
+def test_mac_hints_are_only_in_the_macos_fast_prompt() -> None:
+    mac = FastPlanner(ScriptedProvider(), "qwen/qwen4-35b-a3b", target="macos")
+    web = FastPlanner(ScriptedProvider(), "qwen/qwen4-35b-a3b", target="browser")
+    assert "On the Mac" in mac._system and '"text": "cmd+b"' in mac._system
+    assert "On the Mac" not in web._system and "{platform}" not in web._system

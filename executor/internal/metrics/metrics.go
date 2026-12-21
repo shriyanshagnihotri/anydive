@@ -49,6 +49,7 @@ type Session struct {
 	stale         int
 	superseded    int
 	takeovers     int
+	focusRestored int
 	frames        int
 	exec          map[string]*series
 	queueWait     series
@@ -147,12 +148,21 @@ func (m *Session) Takeover() {
 	m.takeovers++
 }
 
+// FocusRestored counts one time the action window was brought back to the
+// front after another app took it on its own (RFC 0011).
+func (m *Session) FocusRestored() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.focusRestored++
+}
+
 // Summary is a JSON-ready snapshot. Durations are milliseconds.
 type Summary struct {
 	Results              map[string]int  `json:"results"`
 	StaleRejections      int             `json:"stale_rejections"`
 	SupersededRejections int             `json:"superseded_rejections"`
 	Takeovers            int             `json:"takeovers"`
+	FocusRestored        int             `json:"focus_restored"`
 	FramesSent           int             `json:"frames_sent"`
 	ExecMs               map[string]Dist `json:"exec_ms"`
 	QueueWaitMs          Dist            `json:"queue_wait_ms"`
@@ -181,7 +191,7 @@ func (m *Session) Snapshot() Summary {
 	}
 	return Summary{
 		Results: results, StaleRejections: m.stale, SupersededRejections: m.superseded,
-		Takeovers: m.takeovers, FramesSent: m.frames, ExecMs: exec,
+		Takeovers: m.takeovers, FocusRestored: m.focusRestored, FramesSent: m.frames, ExecMs: exec,
 		QueueWaitMs: m.queueWait.dist(1000), SettleMs: m.settle.dist(1000),
 		BurstGapMs: m.burstGap.dist(1000), ActionsPerBurst: sizes.dist(1),
 		CoreOverheadMs: m.overhead.dist(1000),

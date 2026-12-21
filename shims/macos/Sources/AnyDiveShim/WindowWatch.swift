@@ -1,5 +1,6 @@
 // The action window (RFC 0002): which app is in front, since when, and its focused window, read
-// through accessibility. Serves C-5 `window` and the overlay's outline.
+// through accessibility. Serves C-5 `window`, `window.activate` (RFC 0011) and the overlay's
+// outline.
 
 import AppKit
 import ApplicationServices
@@ -58,5 +59,25 @@ final class WindowWatch: @unchecked Sendable {
     }
     result.bounds = LiveAXSource().frame(of: node)
     return result
+  }
+
+  /// Brings the app to the front and raises its main window (RFC 0011). Sends no input events:
+  /// it asks through accessibility, then through AppKit, so it works while the helper is in the
+  /// background.
+  func activate(pid: Int32) throws {
+    guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else {
+      throw ShimError.target("no running app with pid \(pid)")
+    }
+    let element = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(element, 0.2)
+    _ = AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+    var main: CFTypeRef?
+    if AXUIElementCopyAttributeValue(element, kAXMainWindowAttribute as CFString, &main)
+      == .success, let window = main, CFGetTypeID(window) == AXUIElementGetTypeID()
+    {
+      // swift-format-ignore: NeverForceUnwrap
+      _ = AXUIElementPerformAction(window as! AXUIElement, kAXRaiseAction as CFString)
+    }
+    if !app.isActive { _ = app.activate() }
   }
 }

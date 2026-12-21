@@ -43,6 +43,17 @@ func (t *Target) ActionWindow(ctx context.Context) (targets.Window, error) {
 	return w, nil
 }
 
+// activateParams is the C-5 `window.activate` request (RFC 0011).
+type activateParams struct {
+	PID int64 `json:"pid"`
+}
+
+// ActivateWindow implements targets.WindowActivator: the helper brings the
+// app to the front and raises its main window, without input events.
+func (t *Target) ActivateWindow(ctx context.Context, pid int64) error {
+	return t.call(ctx, "window.activate", activateParams{PID: pid}, nil)
+}
+
 // localBounds finds the display holding most of the window and returns its
 // id and the window in that display's points, clipped to it. The id is empty
 // when the window is on no known display.
