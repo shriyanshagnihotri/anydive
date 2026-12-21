@@ -61,6 +61,7 @@ INCLUDE = (
     "assets/screenshots/README.md",
     "assets/brand/*.png",
     "assets/screenshots/*.png",
+    "assets/essays/*.jpg",
 )
 EXCLUDE_PREFIXES = (f"{SITE_SRC}/",)
 

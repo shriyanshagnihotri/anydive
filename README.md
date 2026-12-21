@@ -50,7 +50,7 @@ is the macOS run from 21 December 2026:
 
 ## Status
 
-**Version 0.1.1, early release.** Interfaces, flags and defaults can still change before 1.0. AnyDive is
+**Version 0.1.2, early release.** Interfaces, flags and defaults can still change before 1.0. AnyDive is
 an independent, educational project; see the [provenance note](docs/provenance.md).
 
 What works on `main`:
@@ -95,7 +95,7 @@ if you do not have it. It clones the latest release into `~/.anydive/src`, build
 `anydive` command on your PATH and creates `~/.anydive/env`, readable only by you, for your API key.
 If `ANTHROPIC_API_KEY` is set in your shell, it is saved there; it is never printed. Run the same line
 again to update. [`install.sh`](install.sh) is short; read it first if you prefer. To pin a version:
-`curl -fsSL … | ANYDIVE_REF=v0.1.1 sh`.
+`curl -fsSL … | ANYDIVE_REF=v0.1.2 sh`.
 
 <details>
 <summary>Install by hand instead</summary>

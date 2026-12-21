@@ -32,7 +32,7 @@ import (
 )
 
 // version is stamped at build time with -ldflags "-X main.version=...".
-var version = "0.1.1"
+var version = "0.1.2"
 
 // tokenEnv holds the bearer token (C-9).
 const tokenEnv = "ANYDIVE_EXECUTOR_TOKEN"
