@@ -1,6 +1,6 @@
 # Contributor guide
 
-AnyDive is pre-release and private. The code is written by several Claude Code sessions in parallel, each
+AnyDive is an open, educational project. The code is written by several Claude Code sessions in parallel, each
 one an "agent" with a numbered brief, under a plan summarised in [Project plan and decisions](project.md). The same
 structure works for human contributors, and this page explains it. The short version is in
 [`CONTRIBUTING.md`](../CONTRIBUTING.md).

@@ -43,6 +43,7 @@ INCLUDE = (
     "THIRD_PARTY.md",
     "docs/*.md",
     "docs/adr/*.md",
+    "docs/essays/*.md",
     "docs/gates/*.md",
     "docs/status/*.md",
     "docs/targets/*.md",

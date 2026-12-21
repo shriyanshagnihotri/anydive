@@ -217,6 +217,8 @@ comparison with any other product. Model names and prices change; the registry i
 - [Contributor guide](docs/contributing.md) and [Contracts](docs/contracts.md).
 - [Provenance](docs/provenance.md): what AnyDive is built from, and what it deliberately does not use.
 - [Examples](examples/README.md): a web form, a desktop note, and an MCP call from another agent.
+- [It feels the same. It does not feel special.](docs/essays/same-not-special.md): an essay on
+  building this with agents.
 - [All docs](docs/README.md).
 
 ## Provenance

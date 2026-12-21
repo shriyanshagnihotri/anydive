@@ -1,3 +1,3 @@
 """AnyDive brain: loop, planner, providers, safety, traces and surfaces."""
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
