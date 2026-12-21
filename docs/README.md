@@ -6,6 +6,7 @@ AnyDive is pre-release. Start with the [README](../README.md) and its quick star
 | --- | --- |
 | [Architecture](architecture.md) | Components, planners, one run end to end, where things run |
 | [Browser target](targets/browser.md) | Chromium over DevTools, options, readback, the container image |
+| [Setting up your Mac](macos-setup.md) | Every macOS setting for the `macos` target: permissions, restart, microphone, keys, multiple displays |
 | [macOS target](targets/macos.md) | Permissions, the helper, overlay, voice, running unsigned in development |
 | [Configuration](configuration.md) | Environment variables, `anydive.toml` and the model registry (C-9) |
 | [CLI reference](cli.md) | Every `anydive` command and option, generated from `--help` |

@@ -114,6 +114,7 @@ nav:
           - Web form: examples/web-form/README.md
           - Desktop note: examples/desktop-note/README.md
           - MCP call: examples/mcp-call/README.md
+      - Setting up your Mac: docs/macos-setup.md
       - Configuration: docs/configuration.md
       - CLI reference: docs/cli.md
   - Concepts:
