@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **macOS: faster planning.** On macOS the Claude planner now plans with thinking off. On
+  `r1-macos` ×10 the median gap between bursts fell from 4815 ms to 2787 ms and the first action
+  from 3.6 s to 2.1 s, at a slightly lower cost. New setting `loop.think_targets` (default
+  `["browser"]`) lists the targets where Claude still thinks.
+- **Safety gate on Sonnet.** The risk check asked for thinking off with a value Sonnet rejects, so
+  a gate on Sonnet failed every call and fell back to the rules alone. Each provider now maps "off"
+  to what its model accepts. The default gate (Haiku) was not affected.
 - **macOS: no typing into the wrong app.** When a click brings another app to the front, the keys
   and text planned with it are refused once and the planner looks again, so text meant for one app
   is never typed into another (RFC 0011 amendment). Found in a live run where a click meant for a

@@ -144,7 +144,7 @@ class ModelRiskAssessor:
             messages=[{"role": "user", "content": content}],
             max_tokens=self._max_tokens,
             # a gate answer is one line; thinking would spend the budget and the latency (Claude)
-            metadata={"thinking": "disabled"},
+            metadata={"thinking": "off"},  # each provider maps "off" to its own value
         )
         chunks: list[str] = []
         async for event in await self._provider.stream(request):

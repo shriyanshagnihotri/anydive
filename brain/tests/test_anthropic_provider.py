@@ -10,7 +10,12 @@ from anthropic import AsyncAnthropic
 
 from anydive.config import Secret
 from anydive.interfaces import ModelEvent, ModelEventKind, ModelRequest
-from anydive.planner.anthropic import AnthropicProvider, AnthropicTurnEnd, estimate_cost_usd
+from anydive.planner.anthropic import (
+    AnthropicProvider,
+    AnthropicTurnEnd,
+    estimate_cost_usd,
+    thinking_type,
+)
 
 REQUEST = ModelRequest(
     role="planner",
@@ -154,3 +159,22 @@ def test_every_tool_result_echoes_its_tool_uses_toolset() -> None:
     assert sent[2]["content"][1] == _res("a2")  # a plain tool's result carries none
     assert sent[4]["content"][0] is messages[4]["content"][0]  # right ones are left alone
     assert "toolset_name" not in messages[4]["content"][3]  # the caller's list is not mutated
+
+
+def test_thinking_off_maps_to_what_each_model_accepts() -> None:
+    # Haiku takes "disabled"; Sonnet and Opus reject it and take "between_tools" (API 400s seen
+    # on 2026-12-21). Any spelling of "off" becomes the one the model accepts.
+    for off in ("off", "disabled", "between_tools"):
+        assert thinking_type("claude-haiku-5-5", off) == "disabled"
+        assert thinking_type("claude-sonnet-5-5", off) == "between_tools"
+        assert thinking_type("claude-opus-5-5", off) == "between_tools"
+    assert thinking_type("claude-sonnet-5-5", "adaptive") == "adaptive"
+    provider = AnthropicProvider(client=replay_client())
+    request = ModelRequest(
+        role="gate",
+        model="claude-sonnet-5-5",
+        system="s",
+        messages=[],
+        metadata={"thinking": "off"},
+    )
+    assert provider.build_params(request)["thinking"] == {"type": "between_tools"}

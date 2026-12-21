@@ -120,6 +120,9 @@ class LoopConfig:
     #: Targets on which ``fast_planner`` is used. Not macOS by default: there Claude finishes
     #: short tasks in one burst and the fast planner only added turns (A-6.11 notes).
     fast_planner_targets: tuple[str, ...] = ("browser",)
+    #: Targets on which the Claude planner thinks before it acts (adaptive thinking). On any
+    #: other target it plans with thinking off, which starts each turn's first action sooner.
+    think_targets: tuple[str, ...] = ("browser",)
     #: Repair episodes after a ``done`` whose checks did not pass (A-6.9). 0: none.
     max_repairs: int = 2
     #: Derive success criteria from the instruction when no assertions are given (A-6.9).
@@ -299,6 +302,7 @@ def load_config(env: Mapping[str, str] | None = None, config_file: Path | None =
             executor_model=_optional_model(loop_section, "executor_model", available),
             fast_planner=_optional_model(loop_section, "fast_planner", available),
             fast_planner_targets=_names(loop_section, "fast_planner_targets", ("browser",)),
+            think_targets=_names(loop_section, "think_targets", ("browser",)),
             max_repairs=_count(loop_section, "max_repairs", 2),
             derive_checks=_bool(loop_section, "derive_checks", True),
             compose_drawings=_bool(loop_section, "compose_drawings", True),
