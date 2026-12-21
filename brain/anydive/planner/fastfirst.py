@@ -19,7 +19,11 @@ Claude takes over (the *handover reason* is logged per turn) on:
   to the fast model instead, with the failed checks as a note (:meth:`retry_done`): a fast model
   often proposes done on a screen that only needs one more step (a banner, an overlay, a slow
   load, an expired session), and one cheap fast turn saves the slower Claude turns;
-- ``confirm_done``: it proposed done and nothing can check it: Claude confirms or goes on.
+- ``confirm_done``: it proposed done and nothing can check it: Claude confirms or goes on;
+- ``irreversible``: a planned step clicks a control that deletes or discards (Delete, Remove,
+  Trash, Discard, Clear, ...). None of the plan runs, and Claude keeps control to the end of the
+  run. In G-2 the fast model deleted two unfinished to-dos after the task was already done, and
+  nothing could bring them back.
 
 Claude starts afresh at each handover, from the newest frame, the steps taken so far and the
 evidence. After a *clean* Claude turn (every call succeeded, no chain stopped, no finish), the
@@ -36,6 +40,7 @@ import itertools
 import json
 import logging
 import os
+import re
 from collections.abc import AsyncGenerator, Mapping, Sequence
 from typing import Any, Final
 
@@ -65,6 +70,11 @@ STALL_TURNS: Final = 2
 MAX_HANDOVERS: Final = 3
 #: Failed ``done`` proposals per run turned back to the fast model before Claude repairs.
 FAST_DONE_RETRIES: Final = 1
+#: Labels of controls whose click cannot be undone; such a fast step goes to Claude.
+IRREVERSIBLE: Final = re.compile(
+    r"\b(delete|remove|trash|discard|erase|clear|empty|destroy|wipe|reset|uninstall|unsubscribe)\b",
+    re.IGNORECASE,
+)
 
 DONE_TOOL: Final[Mapping[str, Any]] = {
     "name": "done",
@@ -110,6 +120,9 @@ url_contains after navigation, text_visible for text you can already see or that
 names. Do not guess the wording of messages; leave expect out instead.
 - Stop the list at the step after which the screen is unknown; plan the rest next time.
 - Controls below the visible area are scrolled into view for you.
+- First check whether the newest screenshot already shows the task complete; if it does, call \
+done and plan nothing more.
+- Steps that delete, remove or discard something are passed to the stronger planner to decide.
 
 If you cannot tell what to do next, or something looks wrong, reply HANDOFF without a tool \
 call; a stronger planner continues.
@@ -227,6 +240,8 @@ class FastFirstPlanner:
         self._replanned = False
         #: After a failed verification Claude keeps control to the end (A-6.9).
         self.repairing = False
+        #: After an irreversible step was planned Claude keeps control to the end.
+        self.keep_strong = False
         self._repair_note = ""
         #: Fast turns given another try after a failed check (diagnostics).
         self.replans = 0
@@ -274,6 +289,17 @@ class FastFirstPlanner:
         if planner is None:
             return []
         steps = planner.take_steps()
+        if self._active == "fast" and steps and self._reason is None:
+            risky = [s for s in steps if s.action == "click" and IRREVERSIBLE.search(s.target)]
+            if risky:
+                planned = "; ".join(s.describe() for s in risky)
+                self._handover(
+                    "irreversible",
+                    f"It planned: {planned}. Steps like these cannot be undone, so its plan was "
+                    "not run and you continue the task from here.",
+                )
+                self.keep_strong = True
+                return []
         if self._active == "fast" and not steps and self._reason is None:
             report = self.fast.reports[-1] if self.fast.reports else None
             calls = report.calls if report is not None else ()
@@ -429,6 +455,7 @@ class FastFirstPlanner:
             clean
             and self.return_after_clean
             and not self.repairing
+            and not self.keep_strong
             and len(self.handovers) < self.max_handovers
         ):
             self._mode, self._fresh, self._reason, self._stall = "fast", True, None, 0

@@ -423,3 +423,52 @@ def test_the_fast_prompt_asks_to_clear_what_is_in_the_way_before_done() -> None:
     text = " ".join(FAST_PROMPT.split())
     assert "Before done, look for what is in the way" in text
     assert "Your session expired" in text and "Sign in again" in text
+
+
+# --- irreversible steps go to Claude (G-2 todo-clear-finished) -------------------------------
+
+
+@pytest.mark.parametrize(
+    "target", ["Delete", "Remove item", "Move to Trash", "Discard draft", "Clear completed"]
+)
+async def test_an_irreversible_fast_step_hands_over_without_running(target: str) -> None:
+    steps = {"steps": [{"action": "click", "target": target, "near": "Buy milk"}]}
+    strong = ScriptedProvider(turn(CLICK))
+    p = make(ScriptedProvider(turn(("q1", "plan_steps", steps))), strong)
+    await turn_of(p, obs("a"))
+    assert p.take_steps() == []  # nothing ran
+    await turn_of(p, obs("a"))
+    assert p.handovers == ["irreversible"] and p.turn_role == "planner"
+    sent = request_text(strong)
+    assert repr(target) in sent and "cannot be undone" in sent
+
+
+async def test_claude_keeps_control_after_an_irreversible_handover() -> None:
+    steps = {"steps": [{"action": "click", "target": "Delete", "near": "Buy milk"}]}
+    strong = ScriptedProvider(turn(CLICK), turn(CLICK))
+    p = make(ScriptedProvider(turn(("q1", "plan_steps", steps))), strong)
+    await turn_of(p, obs("a"))
+    p.take_steps()
+    planned = await turn_of(p, obs("a"))  # Claude
+    p.take_steps()
+    await turn_of(p, obs("b", tuple(ok(c.command.id) for c in planned)))  # clean, still Claude
+    assert p.keep_strong and p.turn_role == "planner"
+
+
+async def test_ordinary_steps_with_similar_words_stay_with_the_fast_planner() -> None:
+    steps = {
+        "steps": [
+            {"action": "click", "target": "Clearance sale"},
+            {"action": "type", "target": "Delete reason", "text": "duplicate"},
+        ]
+    }
+    p = make(ScriptedProvider(turn(("q1", "plan_steps", steps))), ScriptedProvider())
+    await turn_of(p, obs("a"))
+    assert len(p.take_steps()) == 2 and p.handovers == []
+
+
+def test_the_fast_prompt_asks_to_stop_when_the_task_is_already_done() -> None:
+    from anydive.planner.fastfirst import FAST_PROMPT
+
+    text = " ".join(FAST_PROMPT.split())
+    assert "already shows the task complete" in text

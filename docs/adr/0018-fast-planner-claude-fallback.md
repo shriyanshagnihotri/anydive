@@ -29,6 +29,9 @@ a fast model plans, and Claude takes over when a step fails.
    - `stalled`: 2 fast turns in a row reached no screen not seen before (N = 2; at 3, stalls
      ran into the time budget in the smoke run).
    - `repair` / `confirm_done`: see completion below.
+   - `irreversible` (added after 0.1.0): a planned step clicks a control that deletes or
+     discards (Delete, Remove, Trash, Discard, Clear, ...). The plan does not run, and Claude keeps
+     control to the end of the run. See [G-2](../gates/g2.md), the `todo-clear-finished` failure.
 3. **Handover.** Claude starts afresh from the newest frame, with the evidence (the chain report
    or the refusal) and the last 20 steps taken. After a *clean* Claude turn (every call
    succeeded, no chain stopped, no finish) control returns to the fast model, at most 3
