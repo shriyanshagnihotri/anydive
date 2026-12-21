@@ -4,17 +4,19 @@ off, which starts the first action of a turn sooner (offline bench 2026-12-21: f
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
 
 from anydive.config import ConfigError, ModelRef, load_config
+from anydive.interfaces.types import ModelEvent, ModelRequest
 from anydive.planner.anthropic import META_THINKING, THINKING_OFF
 from anydive.planner.select import make_planner
 
 
 class _Silent:
-    async def stream(self, request):  # pragma: no cover - never called
+    async def stream(self, request: ModelRequest) -> AsyncIterator[ModelEvent]:  # never called
         raise AssertionError
 
 
