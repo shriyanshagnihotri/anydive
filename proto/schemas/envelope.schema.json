@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://anydive.invalid/proto/envelope.schema.json",
-  "x-anydive-version": "0.1.5",
+  "x-anydive-version": "0.1.6",
   "title": "Envelope",
   "description": "C-1 envelope. One JSON message per WebSocket text frame. Unknown fields are ignored; unknown types get error unknown_type and the session continues.",
   "type": "object",

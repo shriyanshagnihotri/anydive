@@ -1,9 +1,9 @@
 # RFC 0007: `repair` model role
 
-- Status: proposed
+- Status: accepted
 - Author: A-6
 - Contracts: C-7 (trace_event `ModelRole`)
-- Version: next minor after the RFCs ahead of it (0005 A-3 hand-off), assigned by A-1
+- Version: 0.1.6
 - Kind: additive
 
 ## Problem
@@ -35,3 +35,5 @@ model role to this RFC; that goes through A-0, so both roles land in one schema 
 None. Old readers ignore the value or show it as is; old brains never write it.
 
 ## Decision
+Accepted under the owner's full delegation and landed in 0.1.6. The `risk` role was never asked
+for and is not part of this change.

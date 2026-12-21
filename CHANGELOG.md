@@ -2,11 +2,13 @@
 
 ## Unreleased
 
+- **Contracts 0.1.6.** C-7 `ModelRole` gains `repair` (RFC 0007): a planner turn made after a
+  declared done whose checks did not pass. The loop already wrote it once the role existed, so
+  repair turns now show as their own row in traces and bench reports.
 - **Drawing.** After exploring an app's tools, the explorer judges "canvas clean" on the drawing
   area only, pixel by pixel with a little tolerance, instead of the whole frame's hash. A tool left
   highlighted or a panel left open no longer counts as a mark left behind, and undo stops as soon
   as the canvas is back, so it never undoes past the tests.
-
 - **macOS: keep the app in front.** When another app comes to the front on its own during a run
   (a notification, a popup), the executor brings the app it is working in back, without input
   events, instead of letting the planner continue in the other app (RFC 0011, new C-5 method
