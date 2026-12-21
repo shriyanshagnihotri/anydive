@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
 )
 
 // nopTarget proves the interface is implementable with the declared types.

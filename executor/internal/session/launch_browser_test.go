@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
-	"github.com/shriyanshagnihotri/anydive/executor/targets/browser"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/targets/browser"
 )
 
 // TestLaunchStartsFreshAfterAnEarlierSession: the browser tab outlives a

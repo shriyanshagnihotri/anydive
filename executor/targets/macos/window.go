@@ -5,8 +5,8 @@ import (
 	"math"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/targets"
 )
 
 // windowResult is the C-5 `window` reply: the frontmost app and its focused

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/targets"
 )
 
 // Automatic overlay visualisation (ADR-0013): before each command runs in an

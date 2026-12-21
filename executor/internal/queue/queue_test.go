@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
 )
 
 var t0 = time.Unix(1000, 0)

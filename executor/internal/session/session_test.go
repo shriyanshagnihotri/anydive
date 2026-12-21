@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
-	"github.com/shriyanshagnihotri/anydive/executor/targets/fake"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/targets/fake"
 )
 
 // fastScreen is a fake screen with no artificial command time.

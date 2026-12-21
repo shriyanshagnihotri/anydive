@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/mocks/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/mocks/executor/internal/proto"
 )
 
 // change is one scripted screen change, in display pixels.

@@ -10,7 +10,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
 )
 
 // Entry is one command id in the queue.

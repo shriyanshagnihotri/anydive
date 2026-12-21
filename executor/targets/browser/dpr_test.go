@@ -13,8 +13,8 @@ import (
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/targets"
 )
 
 // emulateRatio sets the page's device pixel ratio, keeping the viewport.

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
 )
 
 // hot is a region the tests change; clicks at (610,190) land in it.

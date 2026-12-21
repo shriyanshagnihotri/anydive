@@ -14,9 +14,9 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
-	"github.com/shriyanshagnihotri/anydive/executor/targets/fake"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/targets/fake"
 )
 
 // harness runs a Server over a fake target on an httptest listener.

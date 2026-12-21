@@ -32,6 +32,8 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PY = ROOT / "brain" / "anydive" / "config.py"
 CONFIG_MD = ROOT / "docs" / "configuration.md"
 CODE_DIRS = ("brain/anydive", "bench/anydive_bench", "executor", "shims/macos/Sources")
+#: Shell scripts that read ``ANYDIVE_*`` variables as ``$NAME`` or ``${NAME...}``.
+SHELL_SCRIPTS = ("install.sh",)
 CODE_SUFFIXES = (".py", ".go", ".swift")
 #: Docs owned by A-11 that may name environment variables.
 DOC_GLOBS = ("README.md", "docs/*.md", "docs/targets/*.md", "examples/**/*.md", "examples/**/*.sh")
@@ -174,6 +176,11 @@ def env_names_in_code() -> set[str]:
     literal = re.compile(r"[\"'](ANYDIVE_[A-Z0-9_]+|[A-Z][A-Z0-9]*_API_KEY)[\"']")
     for path in _code_files():
         names.update(literal.findall(path.read_text(encoding="utf-8", errors="replace")))
+    shell = re.compile(r"\$\{?(ANYDIVE_[A-Z0-9_]+)")
+    for name in SHELL_SCRIPTS:
+        script = ROOT / name
+        if script.is_file():
+            names.update(shell.findall(script.read_text(encoding="utf-8")))
     return names
 
 

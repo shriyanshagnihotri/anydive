@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.2 (2026-12-21)
+
+- **New home.** The repository moved to [test-zeus-ai/anydive](https://github.com/test-zeus-ai/anydive)
+  and the docs to [test-zeus-ai.github.io/anydive](https://test-zeus-ai.github.io/anydive/). The Go
+  module paths changed to `github.com/test-zeus-ai/anydive/...`. Old GitHub links redirect.
+- **One-line install.** `curl -fsSL https://raw.githubusercontent.com/test-zeus-ai/anydive/main/install.sh | sh`
+  clones the latest release into `~/.anydive/src`, builds it, installs the `anydive` command and
+  creates `~/.anydive/env`. Run it again to update; `ANYDIVE_REF` pins a version. Tested on macOS and
+  in a Debian container.
+- **Screenshots.** The README and the docs site show a recorded run, its trace report and a bench
+  report, all from synthetic content (`assets/screenshots/`).
+- **Essay.** An image at the top, used with permission.
+- **Trace report.** The outcome badge's label was green on green; it is white again.
+
 ## 0.1.1 (2026-12-21)
 
 - **Essay.** [It feels the same. It does not feel special.](docs/essays/same-not-special.md)

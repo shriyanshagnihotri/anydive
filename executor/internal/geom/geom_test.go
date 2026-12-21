@@ -3,7 +3,7 @@ package geom
 import (
 	"testing"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
 )
 
 func disp(w, h int64, s float64) proto.Display {

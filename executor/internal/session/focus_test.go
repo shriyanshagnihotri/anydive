@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/frames"
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
-	"github.com/shriyanshagnihotri/anydive/executor/internal/queue"
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
-	"github.com/shriyanshagnihotri/anydive/executor/targets/fake"
+	"github.com/test-zeus-ai/anydive/executor/internal/frames"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/internal/queue"
+	"github.com/test-zeus-ai/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/targets/fake"
 )
 
 // activatingFake can also bring an app back to the front.

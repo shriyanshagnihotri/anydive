@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/targets"
 )
 
 // Keeping the action window in front (RFC 0011). A notification, a popup or

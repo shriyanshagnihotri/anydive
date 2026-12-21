@@ -3,9 +3,9 @@ package session
 import (
 	"context"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/frames"
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/internal/frames"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/targets"
 )
 
 // The action display (RFC 0003): unless the brain named a display in ready,

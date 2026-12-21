@@ -11,7 +11,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/shriyanshagnihotri/anydive/mocks/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/mocks/executor/internal/proto"
 )
 
 var supportedVersions = []string{"0.1"}

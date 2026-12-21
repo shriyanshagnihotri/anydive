@@ -104,3 +104,13 @@ def test_metrics_for_a_stored_run(home: Path) -> None:
     assert m.actions_per_burst and sum(m.actions_per_burst) == 5  # c1-c4, rejected c9; not stop
     assert metrics_for(RUN, home, task_success=True).task_success
     assert load_trace(RUN, home).model_calls[1].role == "repair"
+
+
+def test_outcome_badge_text_stays_white_on_its_colour() -> None:
+    """``.ok``/``.bad``/``.warn`` colour text; on a badge that made the label invisible."""
+    from anydive.trace.report import _CSS
+
+    css = re.sub(r"\s+", "", _CSS)
+    for kind in ("ok", "bad", "warn"):
+        rule = re.search(rf"\.badge\.{kind}\{{([^}}]*)\}}", css)
+        assert rule is not None and "color:#fff" in rule.group(1)

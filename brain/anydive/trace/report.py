@@ -53,7 +53,8 @@ h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 margin:34px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
 .meta{color:var(--mute)}.badge{display:inline-block;padding:2px 10px;border-radius:999px;
 font-weight:600;font-size:12px;color:#fff;background:var(--mute);vertical-align:middle}
-.badge.ok{background:var(--ok)}.badge.bad{background:var(--bad)}.badge.warn{background:var(--warn)}
+.badge.ok{background:var(--ok);color:#fff}.badge.bad{background:var(--bad);color:#fff}
+.badge.warn{background:var(--warn);color:#fff}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;
 margin-top:18px}.tile{background:#fff;border:1px solid var(--line);border-radius:8px;
 padding:10px 12px}.tile b{display:block;font-size:20px;font-variant-numeric:tabular-nums}

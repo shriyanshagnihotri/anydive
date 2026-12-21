@@ -10,7 +10,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/shriyanshagnihotri/anydive/mocks/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/mocks/executor/internal/proto"
 )
 
 func TestParseBreaks(t *testing.T) {

@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
 )
 
 // Target is the C-4 interface (contract C-4; see docs/contracts.md).

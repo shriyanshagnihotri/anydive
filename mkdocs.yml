@@ -3,9 +3,9 @@
 # docs/site/ holds only the landing page, the generated-page stubs, styles and the font.
 site_name: AnyDive
 site_description: Open-source agent that operates macOS apps and a Chromium browser from a text or voice instruction.
-site_url: https://shriyanshagnihotri.github.io/anydive/
-repo_url: https://github.com/shriyanshagnihotri/anydive
-repo_name: shriyanshagnihotri/anydive
+site_url: https://test-zeus-ai.github.io/anydive/
+repo_url: https://github.com/test-zeus-ai/anydive
+repo_name: test-zeus-ai/anydive
 edit_uri: edit/main/
 docs_dir: docs/site
 site_dir: site
@@ -13,7 +13,7 @@ copyright: >-
   AnyDive is an independent, educational open-source project. It is not affiliated with, endorsed by or
   meant to compete with OpenAI, Skydive or any other product; product names belong to their owners. Built
   clean-room from public descriptions: see
-  <a href="https://shriyanshagnihotri.github.io/anydive/docs/provenance/">Provenance</a>.
+  <a href="https://test-zeus-ai.github.io/anydive/docs/provenance/">Provenance</a>.
   Apache 2.0.
 
 hooks:

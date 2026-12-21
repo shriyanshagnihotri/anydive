@@ -12,7 +12,7 @@ against them in parallel.
 
 ## Decision
 - **C-4** lives in `executor/targets/target.go`, package `targets`
-  (`github.com/shriyanshagnihotri/anydive/executor/targets`). Targets import it from their own
+  (`github.com/test-zeus-ai/anydive/executor/targets`). Targets import it from their own
   subpackages (`executor/targets/macos`, `browser`, `fake`) and call `targets.Register(name, f)`
   in `init`. The interface is verbatim from C-4. Supporting types:
   - `Command` carries the decoded generated args type (`*proto.ClickArgs`, ...) with coordinates

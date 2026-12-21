@@ -13,7 +13,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/mocks/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/mocks/executor/internal/proto"
 )
 
 // keepFrames is how many sent frames stay known for freshness (ADR-0002: at least 64).

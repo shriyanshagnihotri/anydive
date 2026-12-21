@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/geom"
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
-	"github.com/shriyanshagnihotri/anydive/executor/targets/fake"
+	"github.com/test-zeus-ai/anydive/executor/internal/geom"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/targets/fake"
 )
 
 // windowFake is the fake target with a scripted front window.

@@ -27,12 +27,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/session"
-	"github.com/shriyanshagnihotri/anydive/executor/targets"
+	"github.com/test-zeus-ai/anydive/executor/internal/session"
+	"github.com/test-zeus-ai/anydive/executor/targets"
 )
 
 // version is stamped at build time with -ldflags "-X main.version=...".
-var version = "0.1.1"
+var version = "0.1.2"
 
 // tokenEnv holds the bearer token (C-9).
 const tokenEnv = "ANYDIVE_EXECUTOR_TOKEN"

@@ -2,6 +2,10 @@
 
 *Shriyansh Agnihotri, 21 December 2026*
 
+![A man crouched against a brick wall at dusk, holding an iron bar, watching and waiting](../../assets/essays/same-not-special.jpg)
+
+*Waiting for the right moment. (Image used with permission.)*
+
 Here is the launch announcement I was supposed to write.
 
 > Introducing AnyDive: an open-source agent that sees your screen, moves your pointer and types for

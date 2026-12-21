@@ -6,7 +6,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/shriyanshagnihotri/anydive/executor/internal/proto"
+	"github.com/test-zeus-ai/anydive/executor/internal/proto"
 )
 
 // script is a FakeScreen (proto/schemas/testing/fake_screen.schema.json)
