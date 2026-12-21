@@ -6,6 +6,9 @@
   is not run: Claude takes over and keeps control to the end of the run (`irreversible` handover).
   Fixes the one G-2 failure, where Qwen deleted unfinished to-dos after the task was done.
 - **Docs.** [Setting up your Mac](docs/macos-setup.md): every macOS setting for the `macos` target.
+- **Evidence.** First live R-1 measurement on macOS (`r1-macos`, 10/10 runs): median gap 4815 ms with
+  Claude, 4098 ms with the fast planner, so R-1 (2.0 s) is not met on macOS yet. Desktop-mode
+  conformance on a real Mac: 17/17.
 - **CI.** `main` is protected (pull request and all nine checks required); actions moved to their
   Node 24 versions.
 

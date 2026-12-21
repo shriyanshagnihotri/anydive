@@ -59,8 +59,9 @@ What works on `main`:
 Measured on the browser bench suite with the shipping configuration (fast planner, Claude as fallback):
 gate G-2 ([report](docs/gates/g2.md)) passed with 219 of 220 runs succeeding and a median gap of 1364 ms
 between action bursts; gate G-1 ([report](docs/gates/g1.md)) had 220 of 220 at 1717 ms. On macOS,
-`textedit-hello-save` passed 10/10 with Claude and 10/10 with the fast planner; R-1 on macOS waits for a
-live run of the longer `r1-macos` suite. Drawing tasks (for example a landscape on excalidraw.com) use an
+`textedit-hello-save` passed 10/10 with Claude and 10/10 with the fast planner. The longer `r1-macos`
+task passed 10/10, but its median gap is 4.8 s (4.1 s with the fast planner), so R-1 is not yet met on
+macOS ([details](docs/gates/g1.md#r-1-on-macos-r1-macos-live-after-010)). Drawing tasks (for example a landscape on excalidraw.com) use an
 explore, compose and layered-draw phase ([ADR-0021](docs/adr/0021-drawing-phase-explore-compose-layers.md)).
 Progress is on the [status board](docs/status/README.md).
 
