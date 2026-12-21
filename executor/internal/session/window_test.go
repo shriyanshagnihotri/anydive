@@ -99,3 +99,67 @@ func TestPointsToFrameClipsAndScales(t *testing.T) {
 		t.Fatal("off-display window must have no bounds")
 	}
 }
+
+// clickRaises makes the fake's front app change while a click runs, as a
+// click on another app's window does.
+type clickRaises struct {
+	*windowFake
+	raise *targets.Window
+}
+
+func (f *clickRaises) Do(ctx context.Context, c targets.Command) (targets.Outcome, error) {
+	if c.Type == proto.CommandTypeClick && f.raise != nil {
+		f.set(*f.raise)
+	}
+	return f.windowFake.Do(ctx, c)
+}
+
+func newClickRaisesHarness(t *testing.T) (*harness, *clickRaises) {
+	var cr *clickRaises
+	h := newHarness(t, fastScreen(), Config{}, func(ft *fake.Target) targets.Target {
+		cr = &clickRaises{windowFake: &windowFake{Target: ft, w: targets.Window{App: "TextEdit", PID: 10, Title: "note.txt"}}}
+		return cr
+	})
+	return h, cr
+}
+
+// G-1 live run 2026-12-21: a click meant for a TextEdit document hit a chat
+// window beside it; the text planned with it was typed into the chat.
+func TestTextAfterAClickThatRaisedAnotherAppIsRefused(t *testing.T) {
+	h, cr := newClickRaisesHarness(t)
+	b := h.connect(nil)
+	defer b.close()
+	b.command("c0", "b0", proto.CommandTypeClick, proto.ClickArgs{X: 10, Y: 10}, b.latestFrame())
+	b.result(5 * time.Second)
+	cr.raise = &targets.Window{App: "Chat", PID: 30, Title: "Assistant", ActivatedAt: time.Now()}
+	b.command("c1", "b1", proto.CommandTypeClick, proto.ClickArgs{X: 10, Y: 10}, b.latestFrame())
+	if r := b.result(5 * time.Second); r.Status != proto.ResultStatusSucceeded {
+		t.Fatalf("click %+v", r)
+	}
+	b.command("t1", "b1", proto.CommandTypeText, proto.TextArgs{Text: "Weekly plan"}, "")
+	r := b.result(5 * time.Second)
+	if r.Status != proto.ResultStatusRejected || r.ErrorCode == nil || *r.ErrorCode != proto.ResultErrorCodeStaleFrame ||
+		r.Detail == nil || !strings.Contains(*r.Detail, "the click brought Chat — Assistant to the front, was TextEdit — note.txt") {
+		t.Fatalf("text %+v", r)
+	}
+	// The next batch, planned after looking again, types where the planner now aims.
+	cr.raise = nil
+	b.command("t2", "b2", proto.CommandTypeText, proto.TextArgs{Text: "x"}, "")
+	if r := b.result(5 * time.Second); r.Status != proto.ResultStatusSucceeded {
+		t.Fatalf("next batch %+v", r)
+	}
+}
+
+func TestTextAfterAClickInTheSameAppRuns(t *testing.T) {
+	h, _ := newClickRaisesHarness(t)
+	b := h.connect(nil)
+	defer b.close()
+	b.command("c1", "b1", proto.CommandTypeClick, proto.ClickArgs{X: 10, Y: 10}, b.latestFrame())
+	b.result(5 * time.Second)
+	b.command("c2", "b2", proto.CommandTypeClick, proto.ClickArgs{X: 10, Y: 10}, b.latestFrame())
+	b.result(5 * time.Second)
+	b.command("t1", "b2", proto.CommandTypeText, proto.TextArgs{Text: "hi"}, "")
+	if r := b.result(5 * time.Second); r.Status != proto.ResultStatusSucceeded {
+		t.Fatalf("text %+v", r)
+	}
+}

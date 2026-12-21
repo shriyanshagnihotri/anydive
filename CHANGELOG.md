@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **macOS: no typing into the wrong app.** When a click brings another app to the front, the keys
+  and text planned with it are refused once and the planner looks again, so text meant for one app
+  is never typed into another (RFC 0011 amendment). Found in a live run where a click meant for a
+  TextEdit document landed on a chat window beside it.
 - **Contracts 0.1.6.** C-7 `ModelRole` gains `repair` (RFC 0007): a planner turn made after a
   declared done whose checks did not pass. The loop already wrote it once the role existed, so
   repair turns now show as their own row in traces and bench reports.

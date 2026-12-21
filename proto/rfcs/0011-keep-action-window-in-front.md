@@ -42,6 +42,15 @@ at least 7 of 10 runs. The planners then saw that app instead of the document: t
 
    When the app could not be brought back, RFC 0002 applies unchanged: refuse and adopt.
 
+5. **Keys after a click that raised another app** (amendment, 2026-12-21). A click or drag that
+   brings another app to the front is its own effect, so RFC 0002 adopts that app. But keys and
+   text planned in the same batch were meant for the app the planner saw. A `press`, `hold` or
+   `text` of the same batch, with no `based_on_frame` or one captured before the click ended, is
+   rejected once with `stale_frame`, detail "the click brought X to the front, was Y; look again
+   before typing". The batch halts, the planner looks again, and its next batch runs normally.
+   Seen live in G-1: a click meant for a TextEdit document hit a chat window beside it, and the
+   text that followed was typed into the chat.
+
 ## Who is affected
 - Executor core and the macOS target: new optional `targets.WindowActivator`.
 - macOS helper: one new C-5 method.

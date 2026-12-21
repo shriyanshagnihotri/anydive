@@ -315,7 +315,7 @@ func (s *session) execute(e *queue.Entry, picked time.Time) {
 			s.srv.releaseAll("interrupted " + string(e.Cmd.Type))
 		}
 	}
-	res.Window = s.noteWindow(s.ctx, e.Cmd.Type, pipe)
+	res.Window = s.noteWindow(s.ctx, e.Cmd.Type, e.Cmd.Batch, pipe)
 	s.focus.finish(nil, time.Now())
 	readyAt := e.ReadyAt
 	if readyAt.IsZero() {

@@ -29,6 +29,17 @@ const (
 type actionState struct {
 	window *targets.Window
 	doneAt time.Time
+	// clicked: the last pointer press brought another app to the front
+	// (RFC 0011 amendment). Keys and text of the same batch planned before
+	// that are refused: they were meant for the app the planner saw.
+	clicked *clickSwitch
+}
+
+// clickSwitch is an app switch caused by a click or drag.
+type clickSwitch struct {
+	batch    string
+	was, now string
+	at       time.Time
 }
 
 // errWindowChanged refuses a command because the front app changed.
@@ -37,14 +48,30 @@ type errWindowChanged struct {
 	// restored: the core brought was back, but the command was planned on a
 	// frame that showed now.
 	restored bool
+	// clicked: a click of the same batch brought now forward.
+	clicked bool
 }
 
 func (e errWindowChanged) Error() string {
+	if e.clicked {
+		return "window changed: the click brought " + e.now + " to the front, was " + e.was +
+			"; look again before typing"
+	}
 	if e.restored {
 		return "window changed: " + e.now + " came to the front on its own and was moved back behind " +
 			e.was + "; look again before acting"
 	}
 	return "window changed: " + e.now + " is now in front, was " + e.was + "; look again before acting"
+}
+
+// typesKeys reports whether a command sends key presses or text.
+func typesKeys(t proto.CommandType) bool {
+	return t == proto.CommandTypePress || t == proto.CommandTypeHold || t == proto.CommandTypeText
+}
+
+// clicksPointer reports whether a command presses a pointer button.
+func clicksPointer(t proto.CommandType) bool {
+	return t == proto.CommandTypeClick || t == proto.CommandTypeDrag
 }
 
 // guardsWindow reports whether a command type is refused on a focus change.
@@ -63,6 +90,9 @@ func guardsWindow(t proto.CommandType) bool {
 // other app. Otherwise it returns errWindowChanged and adopts the new app, so
 // the next command, planned on a fresh frame, runs.
 func (s *session) checkWindow(ctx context.Context, e *queue.Entry, pipe *frames.Pipeline) error {
+	if err := s.checkClickSwitch(e, pipe); err != nil {
+		return err
+	}
 	prev := s.action.window
 	if prev == nil || !guardsWindow(e.Cmd.Type) {
 		return nil
@@ -88,6 +118,27 @@ func (s *session) checkWindow(ctx context.Context, e *queue.Entry, pipe *frames.
 	return errWindowChanged{was: label(*prev), now: label(now)}
 }
 
+// checkClickSwitch refuses keys or text when a click earlier in the same
+// batch brought another app to the front and the command was planned before
+// that: the planner meant them for the app it saw, and they would land in the
+// one the click raised (a chat box, a terminal). Refused once; the planner
+// looks again and plans a new batch.
+func (s *session) checkClickSwitch(e *queue.Entry, pipe *frames.Pipeline) error {
+	c := s.action.clicked
+	if c == nil || !typesKeys(e.Cmd.Type) {
+		return nil
+	}
+	if e.Cmd.Batch != c.batch {
+		s.action.clicked = nil
+		return nil
+	}
+	if !plannedBefore(e, pipe, c.at) {
+		return nil
+	}
+	s.action.clicked = nil
+	return errWindowChanged{was: c.was, now: c.now, clicked: true}
+}
+
 // plannedBefore reports whether e was planned on what the screen showed
 // before at: commands without a frame act on the focus, which is back.
 func plannedBefore(e *queue.Entry, pipe *frames.Pipeline, at time.Time) bool {
@@ -103,7 +154,7 @@ func plannedBefore(e *queue.Entry, pipe *frames.Pipeline, at time.Time) bool {
 
 // noteWindow records the action window after a command and returns it for
 // the result, in frame pixels of the latest frame.
-func (s *session) noteWindow(ctx context.Context, t proto.CommandType, pipe *frames.Pipeline) *proto.ActionWindow {
+func (s *session) noteWindow(ctx context.Context, t proto.CommandType, batch string, pipe *frames.Pipeline) *proto.ActionWindow {
 	if t == proto.CommandTypeWait || t == proto.CommandTypeStop || t == proto.CommandTypeInspect {
 		return s.windowBody(s.action.window, pipe)
 	}
@@ -113,6 +164,9 @@ func (s *session) noteWindow(ctx context.Context, t proto.CommandType, pipe *fra
 	s.action.doneAt = time.Now()
 	if !ok {
 		return nil
+	}
+	if prev := s.action.window; clicksPointer(t) && prev != nil && prev.PID != w.PID {
+		s.action.clicked = &clickSwitch{batch: batch, was: label(*prev), now: label(w), at: s.action.doneAt}
 	}
 	s.action.window = &w
 	s.focus.adopt(w)

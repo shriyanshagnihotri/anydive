@@ -125,7 +125,9 @@ Signing and notarisation are release tasks (A-0.7). In development:
   input events (RFC 0011). A command planned on a frame that already showed the other app is
   refused as `stale_frame` so the planner looks again. If the app cannot be brought back, the
   next pointer or key command is refused and the new app adopted. After you take over, the app
-  you chose is kept: AnyDive never pulls focus away from you.
+  you chose is kept: AnyDive never pulls focus away from you. When a click of AnyDive's own
+  brings another app forward, the keys and text planned with that click are refused once, so
+  they are never typed into an app the planner did not mean.
 - **Several displays.** Unless the brain names a display in `ready`, the executor captures the
   display that holds the action window and moves capture when the window moves to another
   display (RFC 0003). Frames say which display they show; frame ids keep counting, and a command
