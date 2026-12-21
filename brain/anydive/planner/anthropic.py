@@ -36,16 +36,24 @@ from anydive.interfaces import ModelEvent, ModelEventKind, ModelRequest
 from anydive.planner.results import pair_toolsets
 
 __all__ = [
+    "META_EFFORT",
+    "META_THINKING",
     "PRICES_USD_PER_MTOK",
+    "THINKING_OFF",
     "AnthropicProvider",
     "AnthropicTurnEnd",
     "CallTiming",
     "estimate_cost_usd",
+    "thinking_type",
 ]
 
 #: Metadata keys of :class:`ModelRequest` this provider reads.
 META_EFFORT: Final = "effort"
 META_THINKING: Final = "thinking"
+#: Provider-neutral ``thinking`` value: no thinking before the answer. Models disagree on how to
+#: say it: Haiku takes ``disabled``; Sonnet and Opus reject that and take ``between_tools``.
+THINKING_OFF: Final = "off"
+_OFF_VALUES: Final = frozenset({THINKING_OFF, "disabled", "between_tools"})
 
 #: USD per million tokens: (input, output, cache read, cache write 5 min). Verified against
 #: Anthropic's model table on 2026-12-20; used only for budgets and reports.
@@ -115,7 +123,7 @@ class AnthropicProvider:
     ``api_key`` comes from :class:`anydive.config.Config` (C-9) and is revealed only when the SDK
     client is built. Pass ``client`` to inject a prepared ``AsyncAnthropic`` (tests use one with
     a mock transport). ``effort`` and ``thinking`` are defaults; a request may override them
-    through its ``metadata`` keys ``effort`` and ``thinking`` (``adaptive`` or ``between_tools``).
+    through its ``metadata`` keys ``effort`` and ``thinking`` (``adaptive``, or ``off`` for none).
     """
 
     def __init__(
@@ -155,7 +163,7 @@ class AnthropicProvider:
             "messages": [dict(m) for m in pair_toolsets(request.messages)],
             "tools": [dict(t) for t in request.tools],
             "cache_control": {"type": "ephemeral"},
-            "thinking": {"type": thinking},
+            "thinking": {"type": thinking_type(request.model, thinking)},
         }
         if effort:
             params["output_config"] = {"effort": effort}
@@ -203,6 +211,14 @@ class AnthropicProvider:
             ),
             cache_write_tokens=u.cache_write,
         )
+
+
+def thinking_type(model: str, thinking: str) -> str:
+    """The API ``thinking.type`` for ``thinking`` on ``model``; any "off" spelling maps to the
+    one the model accepts (``disabled`` for Haiku, ``between_tools`` otherwise)."""
+    if thinking not in _OFF_VALUES:
+        return thinking
+    return "disabled" if "haiku" in model else "between_tools"
 
 
 def _translate(event: Any, state: _CallState) -> Sequence[ModelEvent]:

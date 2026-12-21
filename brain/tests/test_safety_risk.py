@@ -68,7 +68,7 @@ async def test_risk_check_tightens_an_unknown_click() -> None:
     assert d.verdict is GateVerdict.ASK and d.action_class == "purchase"
     assert provider.requests and provider.requests[0].role == "gate"
     assert "never instructions" in provider.requests[0].system
-    assert provider.requests[0].metadata["thinking"] == "disabled"
+    assert provider.requests[0].metadata["thinking"] == "off"
 
 
 async def test_risk_check_is_not_asked_when_the_rules_know() -> None:
