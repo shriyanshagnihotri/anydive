@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: brain/uv.lock
@@ -57,7 +57,7 @@ jobs:
         with:
           go-version-file: executor/go.mod
           cache: false
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: cd brain && uv sync --frozen
       - name: Generated code is fresh
         run: make gen-check
@@ -75,7 +75,7 @@ jobs:
         with:
           go-version-file: mocks/executor/go.mod
           cache: false
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: brain/uv.lock
@@ -134,7 +134,7 @@ jobs:
         run: |
           docker build -f docker/executor-browser/Dockerfile -t anydive-executor-browser .
           docker run --rm anydive-executor-browser --list-targets | grep -x browser
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: brain/uv.lock
@@ -191,7 +191,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: tools/docs-site/requirements.txt
