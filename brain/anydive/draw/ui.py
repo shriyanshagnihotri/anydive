@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
 
@@ -231,13 +231,19 @@ class Hands:
             elif step.op == "draw" and draw is not None:
                 await draw()
 
-    async def undo_to(self, baseline: str, undo: Sequence[Step], cap: int) -> int:
-        """Undo until the frame is the ``baseline`` frame again (same hash), nothing changes
-        any more, or ``cap`` undos. Returns how many undos were sent."""
+    async def undo_to(
+        self,
+        baseline: str,
+        undo: Sequence[Step],
+        cap: int,
+        back: Callable[[FrameBody], bool] | None = None,
+    ) -> int:
+        """Undo until the frame is the ``baseline`` frame again (same hash, or ``back`` says so),
+        nothing changes any more, or ``cap`` undos. Returns how many undos were sent."""
         sent = 0
         while sent < cap:
             frame = self.io.latest_frame()
-            if frame is not None and frame.hash == baseline:
+            if frame is not None and (frame.hash == baseline or (back is not None and back(frame))):
                 break
             await self.run(undo, note="undo")
             sent += 1

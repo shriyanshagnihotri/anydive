@@ -17,8 +17,10 @@ The result is a :class:`~anydive.draw.card.Card`: the composer may use only what
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
+import zlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Final
@@ -35,8 +37,10 @@ from anydive.draw.card import (
     parse_box,
     parse_steps,
 )
+from anydive.draw.pixels import CHANGED_SHARE, PixelError, Pixels, changed_share, decode_png
 from anydive.draw.ui import DrawError, Hands
 from anydive.planner.results import image_block
+from anydive.proto import FrameBody, ImageFormat
 
 __all__ = ["Explorer", "ProbeShape", "probe_shapes"]
 
@@ -379,7 +383,6 @@ class Explorer:
 
         hands = self._hands
         before = await hands.quiet(0.5, 3.0)
-        baseline = before.hash if before is not None else ""
         kinds = [k for k in TOOL_KINDS if k in card.tools]
         shapes = probe_shapes(card.scratch, kinds)
         drawer = Drawer(card, hands, trust_all=True)
@@ -451,26 +454,61 @@ class Explorer:
             notes.append(f"after the tests: {stuck}")
         if any(v == "ran" for v in ran.values()):
             self.log.scratch = card.scratch
-            self.log.clean = await self._restore(card, baseline, 6 * max(1, len(shapes)) + 6)
+            self.log.clean = await self._restore(card, before, 6 * max(1, len(shapes)) + 6)
         return replace(card, tools=tools, verified_styles=frozenset(verified), notes=tuple(notes))
 
-    async def _restore(self, card: Card, baseline: str, cap: int) -> bool:
-        """Undo the tests until the screen is the ``baseline`` frame again: with the app's undo
-        control first, then with the keyboard, which works even when pointer input does not
-        land where it was aimed. True when the screen is back as it was."""
+    async def _restore(self, card: Card, before: FrameBody | None, cap: int) -> bool:
+        """Undo the tests until the drawing area looks as it did in ``before``: with the app's
+        undo control first, then with the keyboard, which works even when pointer input does not
+        land where it was aimed. True when the drawing area is back as it was. Only the canvas
+        box is compared, so a tool left highlighted or a panel left open does not count."""
         hands = self._hands
+        baseline = before.hash if before is not None else ""
+        decoded: dict[str, Pixels] = {}
+
+        def back(frame: FrameBody) -> bool:
+            return before is not None and canvas_back(before, frame, card.canvas, decoded)
+
         for undo in (card.undo, *_KEY_UNDOS):
             if not undo:
                 continue
             try:
-                await hands.undo_to(baseline, undo, cap)
+                await hands.undo_to(baseline, undo, cap, back)
                 await hands.run(card.reset, note="explore: reset")
             except DrawError as exc:
                 self.log.errors.append(f"undo: {exc}")
             frame = await hands.quiet(0.4, 2.0)
-            if frame is not None and frame.hash == baseline:
+            if frame is not None and (frame.hash == baseline or back(frame)):
                 return True
         return False
+
+
+def canvas_back(
+    before: FrameBody, now: FrameBody, canvas: Box, cache: dict[str, Pixels] | None = None
+) -> bool:
+    """True when ``now`` shows the drawing area as ``before`` did. Frames that are not PNG, or
+    whose image is not the size the frame says, fall back to comparing the whole frame's hash."""
+    if now.hash == before.hash:
+        return True
+    if before.image.format != ImageFormat.PNG or now.image.format != ImageFormat.PNG:
+        return False
+    try:
+        rows = canvas[3]
+        a = cache.get(before.frame_id) if cache is not None else None
+        if a is None:
+            a = decode_png(base64.b64decode(before.image.data), max_rows=rows)
+            if cache is not None:
+                cache[before.frame_id] = a
+        b = decode_png(base64.b64decode(now.image.data), max_rows=rows)
+    except (PixelError, ValueError, zlib.error) as exc:
+        log.debug("canvas comparison failed: %s", exc)
+        return False
+    if (a.width, a.height) != (before.width, before.height) or (b.width, b.height) != (
+        now.width,
+        now.height,
+    ):
+        return False
+    return changed_share(a, b, canvas) <= CHANGED_SHARE
 
 
 #: Keyboard undo, tried after the app's own undo control: Ctrl+Z, then Cmd+Z (macOS).
