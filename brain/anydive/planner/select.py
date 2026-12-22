@@ -15,7 +15,13 @@ from anydive.planner.generic import GenericPlanner
 from anydive.planner.tools import system_prompt
 from anydive.providers.registry import Registry, load_registry
 
-__all__ = ["make_planner"]
+__all__ = ["claude_metadata", "make_planner"]
+
+
+def claude_metadata(config: Config, target: str) -> dict[str, str] | None:
+    """Request metadata for a Claude planner on ``target``: thinking is off unless
+    ``[loop] think_targets`` names the target."""
+    return None if target in config.loop.think_targets else {META_THINKING: THINKING_OFF}
 
 
 def make_planner(
@@ -32,14 +38,13 @@ def make_planner(
     turn when the screenshot shows the result (A-6.7)."""
     keep = config.loop.keep_frames
     if ref.provider == "anthropic":
-        thinks = target in config.loop.think_targets
         return ClaudePlanner(
             provider,
             ref.model,
             target=target,
             keep_frames=keep,
             system=system_prompt(target, checked=checked),
-            metadata=None if thinks else {META_THINKING: THINKING_OFF},
+            metadata=claude_metadata(config, target),
         )
     info = (registry or load_registry(config.home)).get(ref)
     coords = info.coords if info is not None else "pixels"

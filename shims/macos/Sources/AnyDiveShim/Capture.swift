@@ -19,10 +19,13 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
   private var launchObserver: NSObjectProtocol?
   private let frames = DispatchQueue(label: "anydive.capture.frames")
   private let refreshQueue = DispatchQueue(label: "anydive.capture.refresh")
-  private let onFrame: (FrameNotice) -> Void
+  private let onFrame: (FrameNotice, Data?) -> Void
   private let onError: (CaptureErrorNotice) -> Void
 
-  init(onFrame: @escaping (FrameNotice) -> Void, onError: @escaping (CaptureErrorNotice) -> Void) {
+  init(
+    onFrame: @escaping (FrameNotice, Data?) -> Void,
+    onError: @escaping (CaptureErrorNotice) -> Void
+  ) {
     self.onFrame = onFrame
     self.onError = onError
   }
@@ -139,24 +142,34 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
     let format = params?.format ?? .png
     lock.unlock()
     guard admitted, let display else { return }
-    CVPixelBufferLockBaseAddress(pixels, .readOnly)
-    defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
-    guard let base = CVPixelBufferGetBaseAddress(pixels) else { return }
+    guard let bgra = Self.packed(pixels) else { return }
     let width = CVPixelBufferGetWidth(pixels)
     let height = CVPixelBufferGetHeight(pixels)
-    let bgra = ImageCoding.packBGRA(
-      base: base, bytesPerRow: CVPixelBufferGetBytesPerRow(pixels), width: width, height: height)
-    let payload: Data?
+    let data: String?
     switch format {
-    case .raw: payload = bgra
+    case .binary: data = nil
+    case .raw: data = bgra.base64EncodedString()
     case .png:
-      payload = ImageCoding.image(bgra: bgra, width: width, height: height).flatMap(ImageCoding.png)
+      let png = ImageCoding.image(bgra: bgra, width: width, height: height)
+        .flatMap(ImageCoding.png)
+      guard let png else { return }
+      data = png.base64EncodedString()
     }
-    guard let payload else { return }
     onFrame(
       FrameNotice(
         display: display.id, capturedAtNs: now, width: width, height: height, format: format,
-        data: payload.base64EncodedString()))
+        ageNs: DispatchTime.now().uptimeNanoseconds - now, data: data),
+      format == .binary ? bgra : nil)
+  }
+
+  /// A packed copy of a pixel buffer, so the buffer goes back to the stream at once.
+  private static func packed(_ pixels: CVPixelBuffer) -> Data? {
+    CVPixelBufferLockBaseAddress(pixels, .readOnly)
+    defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
+    guard let base = CVPixelBufferGetBaseAddress(pixels) else { return nil }
+    return ImageCoding.packBGRA(
+      base: base, bytesPerRow: CVPixelBufferGetBytesPerRow(pixels),
+      width: CVPixelBufferGetWidth(pixels), height: CVPixelBufferGetHeight(pixels))
   }
 
   // MARK: SCStreamDelegate

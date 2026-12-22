@@ -383,6 +383,11 @@ func (t *Target) ensure() (*process, error) {
 			t.mu.Unlock()
 		}
 		if resume != nil {
+			// The binary may have been replaced: ask again what it can send.
+			var d describeResult
+			if err := p.call(ctx, "describe", struct{}{}, &d, nil); err == nil {
+				resume.Format = frameFormat(d.FrameFormats)
+			}
 			if err := p.call(ctx, "capture.start", resume, nil, nil); err != nil {
 				log.Printf("macos: resuming capture after restart: %v", err)
 			}
@@ -417,25 +422,25 @@ func (t *Target) watch(p *process) {
 }
 
 // notify handles notifications on the helper's reader goroutine. It never blocks.
-func (t *Target) notify(method string, params json.RawMessage) {
-	switch method {
+func (t *Target) notify(m notification) {
+	switch m.method {
 	case "frame":
 		t.mu.Lock()
 		c := t.capture
 		t.mu.Unlock()
 		if c != nil {
-			c.offer(params)
+			c.offer(m)
 		}
 	case "takeover":
 		var n takeoverNotice
-		if json.Unmarshal(params, &n) == nil {
+		if json.Unmarshal(m.params, &n) == nil {
 			t.report(n.Kind)
 		}
 	case "stop_key":
 		t.report(proto.TakeoverKindStopKey)
 	case "approval":
 		var n approvalNotice
-		if json.Unmarshal(params, &n) != nil {
+		if json.Unmarshal(m.params, &n) != nil {
 			return
 		}
 		t.approvalMu.Lock()
@@ -448,7 +453,7 @@ func (t *Target) notify(method string, params json.RawMessage) {
 		t.approvalMu.Unlock()
 	case "capture_error":
 		var n codeNotice
-		_ = json.Unmarshal(params, &n)
+		_ = json.Unmarshal(m.params, &n)
 		log.Printf("macos: capture stopped: %s: %s", n.Code, n.Detail)
 		t.mu.Lock()
 		if t.capture != nil {
@@ -457,7 +462,7 @@ func (t *Target) notify(method string, params json.RawMessage) {
 		t.mu.Unlock()
 	case "log":
 		var n logNotice
-		if json.Unmarshal(params, &n) == nil {
+		if json.Unmarshal(m.params, &n) == nil {
 			log.Printf("macos shim %s: %s", n.Level, n.Message)
 		}
 	}

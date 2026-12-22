@@ -31,7 +31,7 @@ from anydive.planner.anthropic import AnthropicProvider
 from anydive.planner.claude import ClaudePlanner
 from anydive.planner.fastfirst import FastFirstPlanner, FastPlanner
 from anydive.planner.routed import make_routed_planner
-from anydive.planner.select import make_planner
+from anydive.planner.select import claude_metadata, make_planner
 from anydive.planner.steps import StepPlanner
 from anydive.proto import CaptureOptions, ImageFormat, InspectKind, InstructionSource
 from anydive.providers import make_provider
@@ -193,6 +193,7 @@ async def run_task(
             target=target,
             checked=bool(assertions),
             keep_frames=cfg.loop.keep_frames,
+            metadata=claude_metadata(cfg, target),
         )
         planner = strong
         info = registry.get(exec_ref)

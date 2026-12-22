@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **macOS: frames arrive about ten times sooner.** The helper now sends raw pixels instead of PNG in
+  base64. On a synthetic 4096x2304 desktop with a photo wallpaper, a frame is usable 33-63 ms after
+  capture instead of 460-510 ms, with 7-10 times less executor CPU per frame; plain desktops gain
+  less. An older helper or executor still works, with PNG
+  ([ADR-0022](docs/adr/0022-binary-frames-and-capture-age.md)). Not yet measured on whole tasks.
+- **macOS: frames carry their real capture time.** They were stamped after decoding, so a screen
+  from before an action could pass for one that shows its result. The last image is also no longer
+  repeated as current while a newer one is arriving.
+- **Idle screens cost less.** The executor no longer hashes the same image again on every tick.
+- **`loop.think_targets` applies with a fast executor or fast planner too.** With
+  `loop.executor_model` or `loop.fast_planner` in use, Claude ignored the setting and always thought.
+
 ## 0.1.2 (2026-12-21)
 
 - **New home.** The repository moved to [test-zeus-ai/anydive](https://github.com/test-zeus-ai/anydive)

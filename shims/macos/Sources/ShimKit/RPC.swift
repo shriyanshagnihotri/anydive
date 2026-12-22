@@ -120,14 +120,17 @@ struct ErrorEnvelope: Encodable {
 struct NotificationEnvelope<Params: Encodable>: Encodable {
   var method: String
   var params: Params
+  /// Raw bytes that follow the line; left out when there are none.
+  var body: Int?
 
-  enum CodingKeys: String, CodingKey { case jsonrpc, method, params }
+  enum CodingKeys: String, CodingKey { case jsonrpc, method, params, body }
 
   func encode(to encoder: Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encode("2.0", forKey: .jsonrpc)
     try container.encode(method, forKey: .method)
     try container.encode(params, forKey: .params)
+    try container.encodeIfPresent(body, forKey: .body)
   }
 }
 
@@ -146,13 +149,15 @@ public final class LineWriter: @unchecked Sendable {
     self.sink = sink
   }
 
-  /// Encodes `value` and writes it as one line.
-  public func write<T: Encodable>(_ value: T) {
+  /// Encodes `value` and writes it as one line, then `body` as it is. Nothing else is written
+  /// in between.
+  public func write<T: Encodable>(_ value: T, body: Data? = nil) {
     lock.lock()
     defer { lock.unlock() }
     guard var data = try? encoder.encode(value) else { return }
     data.append(0x0A)
     sink(data)
+    if let body { sink(body) }
   }
 }
 
@@ -221,9 +226,10 @@ public final class RPCServer: @unchecked Sendable {
     route.queue.async { route.run(request.params, request.id) }
   }
 
-  /// Sends a notification.
-  public func notify<Params: Encodable>(_ method: String, _ params: Params) {
-    writer.write(NotificationEnvelope(method: method, params: params))
+  /// Sends a notification, with `body` as raw bytes after its line (ADR-0022).
+  public func notify<Params: Encodable>(_ method: String, _ params: Params, body: Data? = nil) {
+    writer.write(
+      NotificationEnvelope(method: method, params: params, body: body?.count), body: body)
   }
 
   private func fail(_ id: RPCID?, _ error: ShimError) {

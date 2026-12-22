@@ -38,7 +38,17 @@ type describeResult struct {
 	Permissions  Permissions         `json:"permissions"`
 	Commands     []proto.CommandType `json:"commands"`
 	InspectKinds []proto.InspectKind `json:"inspect_kinds"`
+	// FrameFormats is absent from helpers older than ADR-0022, which send png.
+	FrameFormats []string `json:"frame_formats"`
 }
+
+// Frame formats of capture.start. A formatBinary frame has no data field: its
+// pixels follow the notification line as raw bytes (ADR-0022).
+const (
+	formatPNG    = "png"
+	formatRaw    = "raw"
+	formatBinary = "binary"
+)
 
 type captureStartParams struct {
 	Display        string   `json:"display,omitempty"`
@@ -147,7 +157,11 @@ type frameNotice struct {
 	Width        int    `json:"width"`
 	Height       int    `json:"height"`
 	Format       string `json:"format"`
-	Data         []byte `json:"data"` // base64 on the wire
+	// AgeNs is how long ago the screen looked like this when the helper sent
+	// the frame. The two processes share no clock, so an age is what they can
+	// exchange; helpers older than ADR-0022 leave it out.
+	AgeNs uint64 `json:"age_ns"`
+	Data  []byte `json:"data"` // base64 on the wire; absent when binary
 }
 
 type takeoverNotice struct {

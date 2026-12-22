@@ -63,11 +63,17 @@ func runFakeShim() {
 	// Like the real helper, exit as soon as stdin closes.
 }
 
-func (f *fakeShim) write(v any) {
+// fakeFrameAge is the age the fake helper gives its binary frames.
+const fakeFrameAge = 300 * time.Millisecond
+
+func (f *fakeShim) write(v any) { f.writeBody(v, nil) }
+
+func (f *fakeShim) writeBody(v any, body []byte) {
 	line, _ := json.Marshal(v)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.out.Write(append(line, '\n'))
+	f.out.Write(body)
 	f.out.Flush()
 }
 
@@ -87,7 +93,7 @@ func (f *fakeShim) notify(method string, params any) {
 func (f *fakeShim) handle(id int64, method string, params json.RawMessage) {
 	switch method {
 	case "describe":
-		f.reply(id, map[string]any{
+		describe := map[string]any{
 			"shim_version": "test", "protocol": "c5/1",
 			"displays": []map[string]any{{
 				"id": "1", "x": 0, "y": 0, "width_points": 1440, "height_points": 900,
@@ -96,7 +102,11 @@ func (f *fakeShim) handle(id int64, method string, params json.RawMessage) {
 			"permissions":   map[string]bool{"screen_recording": true, "accessibility": true},
 			"commands":      []string{"move", "click", "drag", "scroll", "press", "hold", "release", "text", "launch"},
 			"inspect_kinds": []string{"accessibility", "text", "still"},
-		})
+		}
+		if os.Getenv("ANYDIVE_FAKE_OLD_SHIM") != "1" {
+			describe["frame_formats"] = []string{"png", "raw", "binary"}
+		}
+		f.reply(id, describe)
 	case "capture.start":
 		var p captureStartParams
 		_ = json.Unmarshal(params, &p)
@@ -105,9 +115,15 @@ func (f *fakeShim) handle(id int64, method string, params json.RawMessage) {
 			return
 		}
 		f.reply(id, map[string]any{"display": "1", "width": 4, "height": 2, "scale": 2})
-		f.notify("frame", map[string]any{
-			"display": "1", "captured_at_ns": 1, "width": 4, "height": 2, "format": "png", "data": syntheticPNG(),
-		})
+		frame := map[string]any{"display": "1", "captured_at_ns": 1, "width": 4, "height": 2, "format": p.Format}
+		if p.Format != "binary" {
+			frame["data"] = syntheticPNG()
+			f.notify("frame", frame)
+			return
+		}
+		frame["age_ns"] = fakeFrameAge.Nanoseconds()
+		body := syntheticBGRA()
+		f.writeBody(map[string]any{"jsonrpc": "2.0", "method": "frame", "params": frame, "body": len(body)}, body)
 	case "capture.stop", "overlay.update":
 		var p overlayParams
 		_ = json.Unmarshal(params, &p)
@@ -208,4 +224,14 @@ func syntheticPNG() []byte {
 	var buf bytes.Buffer
 	_ = png.Encode(&buf, img)
 	return buf.Bytes()
+}
+
+// syntheticBGRA is the picture of syntheticPNG as the helper's raw pixels. The
+// red of 10 is also a newline byte, which a body may contain.
+func syntheticBGRA() []byte {
+	var b []byte
+	for range 4 {
+		b = append(b, 200, 20, 10, 255)
+	}
+	return append(b, make([]byte, 16)...)
 }

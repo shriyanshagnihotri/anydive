@@ -74,7 +74,8 @@ type Pipeline struct {
 	n           int
 	frames      map[string]Info
 	order       []string
-	scratch     []uint8
+	scratch     []uint8     // tile means of lastImage
+	lastImage   image.Image // the capture before this one
 	dropped     int
 	// synced is the capture time of the newest capture the brain has seen:
 	// either it was sent, or it equals the last sent frame. syncCh is closed
@@ -143,7 +144,11 @@ func (p *Pipeline) Process(f targets.Frame) error {
 		at = time.Now()
 	}
 	img := toRGBA(f.Image)
-	p.scratch = tileMeans(img, p.grid, p.scratch)
+	// Targets repeat the same image while the screen is idle; its means are known.
+	if f.Image != p.lastImage {
+		p.scratch = tileMeans(img, p.grid, p.scratch)
+		p.lastImage = f.Image
+	}
 	means := p.scratch
 
 	p.mu.Lock()

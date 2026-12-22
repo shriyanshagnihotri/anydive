@@ -27,7 +27,7 @@ final class Shim: @unchecked Sendable {
     let server = RPCServer(writer: writer)
     self.server = server
     capture = Capture(
-      onFrame: { server.notify("frame", $0) },
+      onFrame: { server.notify("frame", $0, body: $1) },
       onError: { server.notify("capture_error", $0) })
     server.register("describe", queue: control) { (_: Empty, _) in Shim.describe() }
     server.register("capture.start", queue: captureQueue) {

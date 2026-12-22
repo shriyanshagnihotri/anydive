@@ -114,11 +114,14 @@ public struct DescribeResult: Codable, Equatable, Sendable {
   public var permissions: Permissions
   public var commands: [CommandType]
   public var inspectKinds: [InspectKind]
+  /// Formats `capture.start` accepts (ADR-0022).
+  public var frameFormats: [FrameFormat]
 
   /// Creates a describe result.
   public init(
     shimVersion: String, protocol: String, displays: [DisplayInfo], permissions: Permissions,
-    commands: [CommandType], inspectKinds: [InspectKind]
+    commands: [CommandType], inspectKinds: [InspectKind],
+    frameFormats: [FrameFormat] = FrameFormat.allCases
   ) {
     self.shimVersion = shimVersion
     self.protocol = `protocol`
@@ -126,6 +129,7 @@ public struct DescribeResult: Codable, Equatable, Sendable {
     self.permissions = permissions
     self.commands = commands
     self.inspectKinds = inspectKinds
+    self.frameFormats = frameFormats
   }
 
   enum CodingKeys: String, CodingKey {
@@ -133,15 +137,18 @@ public struct DescribeResult: Codable, Equatable, Sendable {
     case `protocol` = "protocol"
     case shimVersion = "shim_version"
     case inspectKinds = "inspect_kinds"
+    case frameFormats = "frame_formats"
   }
 }
 
 /// Frame encoding on the pipe.
-public enum FrameFormat: String, Codable, Equatable, Sendable {
+public enum FrameFormat: String, Codable, CaseIterable, Equatable, Sendable {
   /// Lossless PNG.
   case png
   /// Top-down BGRA, 8 bits per channel, no row padding.
   case raw
+  /// The `raw` pixels as bytes after the notification line, not as base64 in it (ADR-0022).
+  case binary
 }
 
 /// Params of `capture.start`.
@@ -458,24 +465,29 @@ public struct FrameNotice: Codable, Equatable, Sendable {
   public var width: Int
   public var height: Int
   public var format: FrameFormat
-  public var data: String
+  /// Nanoseconds from capture until the frame was handed to the pipe.
+  public var ageNs: UInt64?
+  /// Base64 image; nil when the format is `binary`.
+  public var data: String?
 
   /// Creates a frame notice.
   public init(
     display: String, capturedAtNs: UInt64, width: Int, height: Int, format: FrameFormat,
-    data: String
+    ageNs: UInt64? = nil, data: String?
   ) {
     self.display = display
     self.capturedAtNs = capturedAtNs
     self.width = width
     self.height = height
     self.format = format
+    self.ageNs = ageNs
     self.data = data
   }
 
   enum CodingKeys: String, CodingKey {
     case display, width, height, format, data
     case capturedAtNs = "captured_at_ns"
+    case ageNs = "age_ns"
   }
 }
 

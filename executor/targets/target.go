@@ -81,7 +81,8 @@ type Frame struct {
 	Display string
 	// CapturedAt is the capture time on the monotonic clock.
 	CapturedAt time.Time
-	// Image holds native pixels of the whole display.
+	// Image holds native pixels of the whole display. A target never changes an
+	// image it has delivered: the core takes the same image for the same screen.
 	Image image.Image
 }
 
