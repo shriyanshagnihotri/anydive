@@ -132,6 +132,14 @@ struct Echo: Codable {
   }
 }
 
+/// A count shared between threads.
+final class Counter: @unchecked Sendable {
+  private let lock = NSLock()
+  private var count = 0
+  var value: Int { lock.withLock { count } }
+  func add() { lock.withLock { count += 1 } }
+}
+
 @Suite struct FrameBodyTests {
   /// What the Go side reads: a line that says how many raw bytes follow it.
   @Test func bodyFollowsItsLine() throws {
@@ -163,6 +171,43 @@ struct Echo: Codable {
     #expect(rest.prefix(pixels.count) == pixels)
     let next = String(decoding: rest.dropFirst(pixels.count), as: UTF8.self)
     #expect(next.contains("stop_key") && !next.contains("body"))
+  }
+
+  /// The main thread serves the event tap, so it must not wait while a frame holds the pipe.
+  @Test func mainHandlerDoesNotWaitForThePipe() async throws {
+    let gate = DispatchSemaphore(value: 0)
+    let blocked = DispatchSemaphore(value: 0)
+    let replied = DispatchSemaphore(value: 0)
+    let writes = Counter()
+    let server = RPCServer(
+      writer: LineWriter { data in
+        let line = String(decoding: data, as: UTF8.self)
+        if line.contains("\"frame\"") {
+          blocked.signal()
+          _ = gate.wait(timeout: .now() + 5)
+        } else {
+          writes.add()
+          replied.signal()
+        }
+      })
+    server.register("ui", queue: .main) { (_: Empty, _) in Empty() }
+    DispatchQueue.global().async { server.notify("frame", Empty()) }
+    #expect(await wait(for: blocked) == .success)
+    server.handle(line: #"{"jsonrpc":"2.0","id":1,"method":"ui"}"#)
+    // A block queued after the handler runs while the pipe is still held.
+    let free = DispatchSemaphore(value: 0)
+    DispatchQueue.main.async { free.signal() }
+    #expect(await wait(for: free) == .success)
+    #expect(writes.value == 0)
+    gate.signal()
+    #expect(await wait(for: replied) == .success)
+    #expect(writes.value == 1)
+  }
+
+  private func wait(for semaphore: DispatchSemaphore) async -> DispatchTimeoutResult {
+    await withCheckedContinuation { done in
+      DispatchQueue.global().async { done.resume(returning: semaphore.wait(timeout: .now() + 2)) }
+    }
   }
 
   @Test func describeOffersBinaryFrames() throws {

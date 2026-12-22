@@ -168,32 +168,40 @@ public final class RPCServer: @unchecked Sendable {
   private let writer: LineWriter
   private var routes: [String: Route] = [:]
   private let routesLock = NSLock()
+  /// Writes for handlers on the main thread. A frame can hold the pipe for tens of milliseconds,
+  /// and the main thread serves the event tap that every key and click passes through.
+  private let outbox = DispatchQueue(label: "anydive.rpc.outbox")
 
   /// Creates a server that writes through `writer`.
   public init(writer: LineWriter) {
     self.writer = writer
   }
 
-  /// Registers `handler` for `method`. It runs on `queue`; params decode as `Params`.
+  /// Registers `handler` for `method`. It runs on `queue`; params decode as `Params`. A handler on
+  /// the main queue never waits for the pipe: its response is written elsewhere.
   public func register<Params: Decodable, Result: Encodable>(
     _ method: String, queue: DispatchQueue,
     _ handler: @escaping (Params, RPCID?) throws -> Result
   ) {
+    let onMain = queue === DispatchQueue.main
+    let send: (@escaping () -> Void) -> Void = { [outbox] write in
+      if onMain { outbox.async(execute: write) } else { write() }
+    }
     let run: (JSONValue?, RPCID?) -> Void = { raw, id in
       let params: Params
       do {
         params = try (raw ?? .object([:])).decode(Params.self)
       } catch {
-        self.fail(id, .badParams("\(method): \(error)"))
+        send { self.fail(id, .badParams("\(method): \(error)")) }
         return
       }
       do {
         let result = try handler(params, id)
-        if let id { self.writer.write(ResponseEnvelope(id: id, result: result)) }
+        if let id { send { self.writer.write(ResponseEnvelope(id: id, result: result)) } }
       } catch let error as ShimError {
-        self.fail(id, error)
+        send { self.fail(id, error) }
       } catch {
-        self.fail(id, .target("\(error)"))
+        send { self.fail(id, .target("\(error)")) }
       }
     }
     routesLock.lock()

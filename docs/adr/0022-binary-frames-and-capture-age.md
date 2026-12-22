@@ -73,8 +73,9 @@ off, synthetic 258 KB frames, conversations of ten turns:
 ## Consequences
 The pipe is busy for longer per frame, so an answer from the helper can wait up to about 40 ms
 behind a 4K frame instead of 13 ms. On human input the helper still releases input before it
-reports, so only the report can wait. Overlay replies are written on the main thread, which also
-serves the event tap, so the tap can wait as long.
+reports, so only the report can wait. The helper's main thread serves the event tap that every key and
+click passes through, so replies to requests handled there (`overlay.update`) and approval answers
+are written from another queue and never make it wait for the pipe.
 
 True capture times make the brain's settle step stricter. A frame captured before the action
 finished no longer passes for one captured after it, so a turn whose visible change came early may
