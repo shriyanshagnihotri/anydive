@@ -134,7 +134,7 @@ tasks:
       - {kind: file_exists, path: "{tmp}/memo.txt", contains: "Dear"}
       - {kind: file_exists, path: "{tmp}/memo.txt", contains: "The hall booking is confirmed for Friday."}
     teardown:
-      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+      - close_documents: TextEdit
     time_limit_s: 150
     notes: Any greeting starting "Dear" passes; the body line must survive.
     mock:

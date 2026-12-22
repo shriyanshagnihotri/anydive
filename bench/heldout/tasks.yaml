@@ -148,7 +148,7 @@ tasks:
     assertions:
       - {kind: file_exists, path: "{tmp}/names.txt", contains: "Abel\nCato\nMira\nZoe"}
     teardown:
-      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+      - close_documents: TextEdit
     time_limit_s: 180
     mock:
       plan:

@@ -50,8 +50,14 @@ top, 4096x2304. Two rounds of 20 frames per format, alternating:
 | Time the pipe is busy, mean | 13 ms | 40 ms |
 
 A flat picture compresses well and gains less: about 90 ms of encoding and decoding on a mostly
-empty 4096x2304 frame. This is the transport alone. The effect on whole tasks (R-1) needs a live
-`r1-macos` run, which had not been made when this was written.
+empty 4096x2304 frame.
+
+With real ScreenCaptureKit frames of a working 4096x2304 desktop, kept in memory only, the median
+from capture to decoded image fell from 146 ms (p90 183) to 78 ms (p90 134).
+
+On whole tasks the gain does not show. Live `r1-macos` runs the same day passed as often as before,
+but the gap between bursts did not measurably change, because one model call takes most of it. The
+runs and their limits are in [the G-1 notes](../gates/g1.md).
 
 ## Alternatives
 - **`raw` as it was.** Slower than PNG: base64 and JSON for 38 MB cost more than the encoding.
@@ -79,5 +85,6 @@ are written from another queue and never make it wait for the pipe.
 
 True capture times make the brain's settle step stricter. A frame captured before the action
 finished no longer passes for one captured after it, so a turn whose visible change came early may
-wait up to `settle_s` (0.4 s) where the late stamp used to hide that. The next `r1-macos` run should
-compare this wait with the time saved. Changing C-5 still means changing both halves and ADR-0006 in one pull request.
+wait up to `settle_s` (0.4 s) where the late stamp used to hide that. In the live runs the median wait
+between the last action and the next model call was 27 ms on a quiet machine, against 78 ms before,
+and 141 ms on a busy one. Changing C-5 still means changing both halves and ADR-0006 in one pull request.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import urllib.request
@@ -10,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from anydive_bench import steps
 from anydive_bench.fixture_server import WEB_DIR, FixtureServer, StateStore
 from anydive_bench.steps import StepError, check_local, http, json_pointer, run_step
 from anydive_bench.tasks import load_suite, resolve_suite
@@ -73,6 +75,32 @@ async def test_steps_write_remove_and_skip_commands(tmp_path: Path) -> None:
     assert await run_step({"command": ["false"]}, allow_commands=False) == "skipped command"
     with pytest.raises(StepError):
         await run_step({"command": ["false"]}, allow_commands=True)
+
+
+async def test_a_command_that_hangs_is_stopped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(steps, "COMMAND_TIMEOUT_S", 0.2)
+    late = tmp_path / "late"
+    with pytest.raises(StepError, match="did not finish"):
+        await run_step({"command": ["sh", "-c", f"sleep 1; touch '{late}'"]}, allow_commands=True)
+    await asyncio.sleep(1.2)
+    assert not late.exists()  # it can't act later, during the next run
+
+
+async def test_close_documents_runs_only_on_a_live_mac(monkeypatch: pytest.MonkeyPatch) -> None:
+    ran: list[list[str]] = []
+
+    async def fake(argv: list[str]) -> str:
+        ran.append(argv)
+        return "ran osascript"
+
+    monkeypatch.setattr(steps, "_run_command", fake)
+    step = {"close_documents": "TextEdit"}
+    assert await run_step(step, allow_commands=False) == "skipped close_documents"
+    assert ran == []
+    await run_step(step, allow_commands=True)
+    assert ran == [["osascript", "-e", steps.CLOSE_DOCUMENTS, "TextEdit"]]
 
 
 async def test_http_step_and_json_check(server: FixtureServer) -> None:

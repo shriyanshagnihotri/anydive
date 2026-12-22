@@ -30,7 +30,7 @@ tasks:
     target: browser              # browser | macos
     instruction: Add "Buy oat milk" to the to-do list and save the list.
     start_url: "{base_url}/todo.html?run={run_id}"
-    setup:                       # write_file | remove | http | command (argv, live macOS only)
+    setup:                       # write_file | remove | http | command (argv) | close_documents (app); last two live macOS only
       - http: {method: DELETE, url: "{base_url}/api/state/{run_id}"}
     assertions:                  # C-10 kinds
       - {kind: http_json, url: "{base_url}/api/state/{run_id}/todo", pointer: /todos/0/text, equals: Buy oat milk}
