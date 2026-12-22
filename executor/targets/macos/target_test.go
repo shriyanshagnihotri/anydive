@@ -15,7 +15,7 @@ import (
 	"github.com/test-zeus-ai/anydive/executor/targets"
 )
 
-func newFake(t *testing.T) *Target {
+func newFake(t *testing.T, env ...string) *Target {
 	t.Helper()
 	exe, err := os.Executable()
 	if err != nil {
@@ -23,7 +23,7 @@ func newFake(t *testing.T) *Target {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	tg, err := New(ctx, helperConfig{Path: exe, Env: []string{"ANYDIVE_FAKE_SHIM=1"}})
+	tg, err := New(ctx, helperConfig{Path: exe, Env: append([]string{"ANYDIVE_FAKE_SHIM=1"}, env...)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-12-20
 - Agent: A-3
-- Related: C-2, C-3, C-4, C-5, D-7, D-11, DR-6, ADR-0002, ADR-0004
+- Related: C-2, C-3, C-4, C-5, D-7, D-11, DR-6, ADR-0002, ADR-0004; amended by ADR-0022
 
 ## Context
 C-5 names the methods between the Go macOS target (`executor/targets/macos`) and the Swift helper
@@ -15,7 +15,8 @@ halves, and whoever resumes A-3, agree. The Swift types live in `ShimKit/C5.swif
 ## Decision
 
 **Framing.** UTF-8 JSON-RPC 2.0, one object per line (`\n`), on the helper's stdin (Go to Swift)
-and stdout (Swift to Go). Requests carry an integer `id`; notifications carry none. stderr is free
+and stdout (Swift to Go). A line with a top-level `body: N` is followed by N raw bytes (ADR-0022).
+Requests carry an integer `id`; notifications carry none. stderr is free
 text for humans and never parsed. The helper exits 0 when stdin closes, after releasing all input.
 `anydive-shim --version` prints the version; `--request-permissions` shows the macOS prompts and
 exits (development aid, never called by the executor).
@@ -34,7 +35,7 @@ D-7). The helper adds the display's global origin. Numbers are JSON numbers; fra
 
 | Method | Params | Result |
 | --- | --- | --- |
-| `describe` | none | `{shim_version, protocol: "c5/1", displays: [Display], permissions: Permissions, commands: [C-2 type], inspect_kinds: [kind]}` |
+| `describe` | none | `{shim_version, protocol: "c5/1", displays: [Display], permissions: Permissions, commands: [C-2 type], inspect_kinds: [kind], frame_formats: [format]}` |
 | `capture.start` | `{display?, max_fps, format?, exclude_apps?, exclude_windows?}` | `{display, width, height, scale}` (pixels) |
 | `capture.stop` | none | `{}` |
 | `input.do` | `{id, display?, type, args, interactive?}` | `{held_keys: [key], detail?}` |
@@ -51,8 +52,9 @@ D-7). The helper adds the display's global origin. Numbers are JSON numbers; fra
 - `Permissions` is `{screen_recording, accessibility, input_monitoring, post_events}`, booleans
   from the preflight calls, which never prompt.
 - An absent `display` means the primary display.
-- `capture.start` replaces any running capture. `format` is `png` (default, lossless) or `raw`
-  (top-down BGRA, 8 bits per channel, no padding). Frames arrive only when the screen content
+- `capture.start` replaces any running capture. `format` is `png` (default, lossless), `raw`
+  (top-down BGRA, 8 bits per channel, no padding, base64) or `binary` (the `raw` pixels as the
+  message body, ADR-0022). Frames arrive only when the screen content
   changed, never faster than `max_fps`. The helper's own process (overlay windows) is always
   excluded. `exclude_apps` match an app's name or bundle id exactly; `exclude_windows` match a
   window title exactly. Without window exclusions the filter excludes the matching apps (an app
@@ -104,7 +106,7 @@ D-7). The helper adds the display's global origin. Numbers are JSON numbers; fra
 
 | Method | Params |
 | --- | --- |
-| `frame` | `{display, captured_at_ns, width, height, format, data}` (`data` base64; `captured_at_ns` on the helper's monotonic uptime clock, for ordering only) |
+| `frame` | `{display, captured_at_ns, age_ns?, width, height, format, data?}` (`data` base64, absent for `binary`; `age_ns` from capture to sending, ADR-0022; `captured_at_ns` on the helper's monotonic uptime clock, for ordering only) |
 | `takeover` | `{kind: "mouse" \| "keyboard"}` |
 | `stop_key` | `{}` |
 | `approval` | `{command_id, decision: "allow" \| "deny", by: "overlay" \| "timeout"}` |
@@ -119,8 +121,8 @@ D-7). The helper adds the display's global origin. Numbers are JSON numbers; fra
   `stop_key` (and releases input the same way); stop-key handling never depends on Go or the model.
 
 **Frames and memory (D-11).** Frames exist only in memory on both sides; the helper writes no
-image to disk. Base64 over the pipe is the version 0 path; a shared-memory path can replace the
-`frame` notification later without changing the methods.
+image to disk. The executor uses `binary` frames when the helper offers them (ADR-0022); a
+shared-memory path can replace the `frame` notification later without changing the methods.
 
 ## Consequences
 Only A-3 code speaks C-5. Changing it means changing both halves in one pull request and this

@@ -6,11 +6,13 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from anydive.config import ConfigError, ModelRef, load_config
 from anydive.interfaces.types import ModelEvent, ModelRequest
+from anydive.loop import run as run_module
 from anydive.planner.anthropic import META_THINKING, THINKING_OFF
 from anydive.planner.select import make_planner
 
@@ -53,3 +55,27 @@ def test_claude_planner_thinks_only_on_listed_targets(
     planner = make_planner(ref, _Silent(), cfg, target=target)
     meta = planner._metadata
     assert (meta.get(META_THINKING) == THINKING_OFF) is off
+
+
+@pytest.mark.parametrize(("targets", "off"), [('["browser"]', True), ('["macos"]', False)])
+async def test_step_planner_follows_think_targets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, targets: str, off: bool
+) -> None:
+    """With a fast executor model Claude names steps, and the same setting applies."""
+    (tmp_path / "anydive.toml").write_text(
+        f'[loop]\nthink_targets = {targets}\nexecutor_model = "openrouter:qwen/qwen4-35b-a3b"\n'
+    )
+    cfg = load_config({**_env(tmp_path), "OPENROUTER_API_KEY": "or-test"})
+
+    class Built(Exception):
+        pass
+
+    def build(*_: Any, metadata: dict[str, str] | None = None, **__: Any) -> None:
+        raise Built((metadata or {}).get(META_THINKING) == THINKING_OFF)
+
+    monkeypatch.setattr(run_module, "StepPlanner", build)
+    with pytest.raises(Built) as built:
+        await run_module.run_task(
+            "x", cfg, model="anthropic:claude-sonnet-5-5", target="macos", provider=_Silent()
+        )
+    assert built.value.args == (off,)

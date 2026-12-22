@@ -11,7 +11,7 @@ import json
 import shutil
 import urllib.error
 import urllib.request
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -19,6 +19,29 @@ from urllib.parse import urlparse
 
 LOCAL_KINDS = frozenset({"file_exists", "http_json"})
 LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
+COMMAND_TIMEOUT_S = 60.0
+# An app with a menu open answers no AppleScript, and an agent may well finish with one open.
+# So ask something harmless first and press Escape until it is answered. A close sent earlier would
+# stay queued in the app and could run later, on the next run's document.
+CLOSE_DOCUMENTS = """on run argv
+  set answered to false
+  repeat 3 times
+    try
+      with timeout of 3 seconds
+        tell application (item 1 of argv) to count documents
+      end timeout
+      set answered to true
+      exit repeat
+    on error number -1712
+      tell application "System Events" to key code 53
+      delay 0.5
+    end try
+  end repeat
+  if not answered then error (item 1 of argv) & " does not answer; its documents are still open"
+  with timeout of 10 seconds
+    tell application (item 1 of argv) to close every document saving no
+  end timeout
+end run"""
 
 
 class StepError(RuntimeError):
@@ -79,11 +102,30 @@ def _remove(p: Path) -> str:
     return f"removed {p.name}"
 
 
+async def _run_command(argv: Sequence[str]) -> str:
+    proc = await asyncio.create_subprocess_exec(
+        *argv, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE
+    )
+    try:
+        _, err = await asyncio.wait_for(proc.communicate(), COMMAND_TIMEOUT_S)
+    except TimeoutError as exc:
+        raise StepError(f"{argv[0]} did not finish in {COMMAND_TIMEOUT_S:g} s") from exc
+    finally:
+        # Left running, it could still act later, in the middle of the next run.
+        if proc.returncode is None:
+            proc.kill()
+            await proc.wait()
+    if proc.returncode != 0:
+        raise StepError(f"{argv[0]} exited {proc.returncode}: {err.decode().strip()[:200]}")
+    return f"ran {argv[0]}"
+
+
 async def run_step(
     step: Mapping[str, Any], *, allow_commands: bool, extra_hosts: frozenset[str] = frozenset()
 ) -> str:
     """Run one expanded step. Returns a short description; raises StepError on failure.
-    ``command`` steps run only when ``allow_commands`` (live macOS); otherwise they are skipped."""
+    ``command`` and ``close_documents`` steps run only when ``allow_commands`` (live macOS);
+    otherwise they are skipped."""
     ((kind, arg),) = step.items()
     if kind == "write_file":
         return await asyncio.to_thread(_write_file, Path(arg["path"]), arg["content"])
@@ -99,13 +141,11 @@ async def run_step(
     if kind == "command":
         if not allow_commands:
             return "skipped command"
-        proc = await asyncio.create_subprocess_exec(
-            *arg, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE
-        )
-        _, err = await asyncio.wait_for(proc.communicate(), 60)
-        if proc.returncode != 0:
-            raise StepError(f"{arg[0]} exited {proc.returncode}: {err.decode().strip()[:200]}")
-        return f"ran {arg[0]}"
+        return await _run_command(arg)
+    if kind == "close_documents":
+        if not allow_commands:
+            return "skipped close_documents"
+        return await _run_command(["osascript", "-e", CLOSE_DOCUMENTS, arg])
     raise StepError(f"unknown step {kind}")
 
 

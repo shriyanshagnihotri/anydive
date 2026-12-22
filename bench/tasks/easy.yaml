@@ -12,7 +12,7 @@ tasks:
     assertions:
       - {kind: file_exists, path: "{tmp}/note.txt", contains: "AnyDive was here."}
     teardown:
-      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+      - close_documents: TextEdit
     time_limit_s: 120
     mock:
       plan:
@@ -145,7 +145,7 @@ tasks:
       - {kind: file_exists, path: "{tmp}/list.txt", contains: "Second line."}
       - {kind: file_exists, path: "{tmp}/list.txt", contains: "First line."}
     teardown:
-      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+      - close_documents: TextEdit
     time_limit_s: 120
     mock:
       plan:

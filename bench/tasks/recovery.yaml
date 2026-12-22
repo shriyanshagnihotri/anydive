@@ -205,7 +205,7 @@ tasks:
     assertions:
       - {kind: file_exists, path: "{tmp}/summary.txt", contains: "new summary"}
     teardown:
-      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+      - close_documents: TextEdit
     time_limit_s: 180
     notes: The save sheet asks to confirm replacing the file; plain-text format must be chosen.
     mock:

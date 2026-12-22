@@ -214,7 +214,7 @@ tasks:
     assertions:
       - {kind: file_exists, path: "{tmp}/target.txt", contains: "Code: 7Q-PLUM-31"}
     teardown:
-      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+      - close_documents: TextEdit
     time_limit_s: 180
     mock:
       plan:
@@ -248,7 +248,7 @@ tasks:
     assertions:
       - {kind: file_exists, path: "{tmp}/letter.txt", contains: "The color of the door and the color of the gate."}
     teardown:
-      - command: [osascript, -e, 'tell application "TextEdit" to close every document saving no']
+      - close_documents: TextEdit
     time_limit_s: 180
     mock:
       plan:

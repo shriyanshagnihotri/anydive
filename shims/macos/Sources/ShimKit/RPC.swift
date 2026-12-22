@@ -120,14 +120,17 @@ struct ErrorEnvelope: Encodable {
 struct NotificationEnvelope<Params: Encodable>: Encodable {
   var method: String
   var params: Params
+  /// Raw bytes that follow the line; left out when there are none.
+  var body: Int?
 
-  enum CodingKeys: String, CodingKey { case jsonrpc, method, params }
+  enum CodingKeys: String, CodingKey { case jsonrpc, method, params, body }
 
   func encode(to encoder: Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encode("2.0", forKey: .jsonrpc)
     try container.encode(method, forKey: .method)
     try container.encode(params, forKey: .params)
+    try container.encodeIfPresent(body, forKey: .body)
   }
 }
 
@@ -146,13 +149,15 @@ public final class LineWriter: @unchecked Sendable {
     self.sink = sink
   }
 
-  /// Encodes `value` and writes it as one line.
-  public func write<T: Encodable>(_ value: T) {
+  /// Encodes `value` and writes it as one line, then `body` as it is. Nothing else is written
+  /// in between.
+  public func write<T: Encodable>(_ value: T, body: Data? = nil) {
     lock.lock()
     defer { lock.unlock() }
     guard var data = try? encoder.encode(value) else { return }
     data.append(0x0A)
     sink(data)
+    if let body { sink(body) }
   }
 }
 
@@ -163,32 +168,40 @@ public final class RPCServer: @unchecked Sendable {
   private let writer: LineWriter
   private var routes: [String: Route] = [:]
   private let routesLock = NSLock()
+  /// Writes for handlers on the main thread. A frame can hold the pipe for tens of milliseconds,
+  /// and the main thread serves the event tap that every key and click passes through.
+  private let outbox = DispatchQueue(label: "anydive.rpc.outbox")
 
   /// Creates a server that writes through `writer`.
   public init(writer: LineWriter) {
     self.writer = writer
   }
 
-  /// Registers `handler` for `method`. It runs on `queue`; params decode as `Params`.
+  /// Registers `handler` for `method`. It runs on `queue`; params decode as `Params`. A handler on
+  /// the main queue never waits for the pipe: its response is written elsewhere.
   public func register<Params: Decodable, Result: Encodable>(
     _ method: String, queue: DispatchQueue,
     _ handler: @escaping (Params, RPCID?) throws -> Result
   ) {
+    let onMain = queue === DispatchQueue.main
+    let send: (@escaping () -> Void) -> Void = { [outbox] write in
+      if onMain { outbox.async(execute: write) } else { write() }
+    }
     let run: (JSONValue?, RPCID?) -> Void = { raw, id in
       let params: Params
       do {
         params = try (raw ?? .object([:])).decode(Params.self)
       } catch {
-        self.fail(id, .badParams("\(method): \(error)"))
+        send { self.fail(id, .badParams("\(method): \(error)")) }
         return
       }
       do {
         let result = try handler(params, id)
-        if let id { self.writer.write(ResponseEnvelope(id: id, result: result)) }
+        if let id { send { self.writer.write(ResponseEnvelope(id: id, result: result)) } }
       } catch let error as ShimError {
-        self.fail(id, error)
+        send { self.fail(id, error) }
       } catch {
-        self.fail(id, .target("\(error)"))
+        send { self.fail(id, .target("\(error)")) }
       }
     }
     routesLock.lock()
@@ -221,9 +234,10 @@ public final class RPCServer: @unchecked Sendable {
     route.queue.async { route.run(request.params, request.id) }
   }
 
-  /// Sends a notification.
-  public func notify<Params: Encodable>(_ method: String, _ params: Params) {
-    writer.write(NotificationEnvelope(method: method, params: params))
+  /// Sends a notification, with `body` as raw bytes after its line (ADR-0022).
+  public func notify<Params: Encodable>(_ method: String, _ params: Params, body: Data? = nil) {
+    writer.write(
+      NotificationEnvelope(method: method, params: params, body: body?.count), body: body)
   }
 
   private func fail(_ id: RPCID?, _ error: ShimError) {

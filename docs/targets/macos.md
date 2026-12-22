@@ -207,7 +207,8 @@ All are skipped, with the missing permission named, when a permission is not gra
 
 ## Limits in version 0.1
 
-- Frames cross the pipe as base64 PNG. A shared-memory path is planned behind the same messages.
+- Frames cross the pipe as raw pixels, about 38 MB for a 4096x2304 display (ADR-0022). A helper built
+  before 0.1.3 sends PNG, which still works but costs more time and CPU per frame.
 - A window whose title matches an exclusion can appear for up to 500 ms after it opens, until
   the capture filter refreshes. An excluded app launched during a run is filtered as soon as
   macOS reports the launch.

@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/test-zeus-ai/anydive/executor/internal/proto"
@@ -54,6 +56,20 @@ type message struct {
 	Params json.RawMessage `json:"params"`
 	Result json.RawMessage `json:"result"`
 	Error  *rpcError       `json:"error"`
+	// Body is how many raw bytes follow this line (ADR-0022); 0 for most.
+	Body int `json:"body"`
+}
+
+// maxBody bounds a message body. A 6K display is 81 MB of BGRA; anything far
+// beyond that means the stream is out of step.
+const maxBody = 1 << 28
+
+// notification is one message from the helper that answers no request.
+type notification struct {
+	method string
+	params json.RawMessage
+	body   []byte    // raw bytes that followed the line, if any
+	at     time.Time // when its line arrived
 }
 
 type response struct {
@@ -71,6 +87,9 @@ type process struct {
 	nextID  int64
 	pending map[int64]chan response
 
+	// receiving is true while a message body is on its way in.
+	receiving atomic.Bool
+
 	done chan struct{} // closed when the helper exited and every call failed
 }
 
@@ -83,7 +102,7 @@ type helperConfig struct {
 
 // startProcess starts the helper. notify receives every notification; it runs
 // on the reader goroutine and must not block.
-func startProcess(cfg helperConfig, notify func(method string, params json.RawMessage)) (*process, error) {
+func startProcess(cfg helperConfig, notify func(notification)) (*process, error) {
 	cmd := exec.Command(cfg.Path, cfg.Args...)
 	cmd.Env = append(os.Environ(), cfg.Env...)
 	cmd.Stderr = os.Stderr
@@ -103,19 +122,13 @@ func startProcess(cfg helperConfig, notify func(method string, params json.RawMe
 	return p, nil
 }
 
-func (p *process) read(stdout io.Reader, notify func(string, json.RawMessage)) {
-	reader := bufio.NewReaderSize(stdout, 1<<20)
-	for {
-		line, err := reader.ReadBytes('\n')
-		if len(line) > 1 {
-			var msg message
-			if json.Unmarshal(line, &msg) == nil {
-				p.dispatch(msg, notify)
-			}
-		}
-		if err != nil {
-			break
-		}
+func (p *process) read(stdout io.Reader, notify func(notification)) {
+	if err := readMessages(stdout, &p.receiving, func(msg message, body []byte, at time.Time) {
+		p.dispatch(msg, body, at, notify)
+	}); err != nil {
+		// Nothing after a bad body can be trusted. A new helper starts clean.
+		log.Printf("macos: shim stream: %v", err)
+		_ = p.cmd.Process.Kill()
 	}
 	_ = p.cmd.Wait()
 	p.mu.Lock()
@@ -127,10 +140,40 @@ func (p *process) read(stdout io.Reader, notify func(string, json.RawMessage)) {
 	close(p.done)
 }
 
-func (p *process) dispatch(msg message, notify func(string, json.RawMessage)) {
+// readMessages calls handle for every message in r, with the raw bytes that
+// followed its line. receiving is true from the line until handle has returned,
+// for messages with a body. It returns nil when the stream ends.
+func readMessages(r io.Reader, receiving *atomic.Bool, handle func(msg message, body []byte, at time.Time)) error {
+	reader := bufio.NewReaderSize(r, 1<<20)
+	for {
+		line, err := reader.ReadBytes('\n')
+		at := time.Now()
+		var msg message
+		if len(line) > 1 && json.Unmarshal(line, &msg) == nil {
+			if msg.Body < 0 || msg.Body > maxBody {
+				return fmt.Errorf("%s: body of %d bytes", msg.Method, msg.Body)
+			}
+			var body []byte
+			if msg.Body > 0 {
+				receiving.Store(true)
+				body = make([]byte, msg.Body)
+				if _, err := io.ReadFull(reader, body); err != nil {
+					return nil // the helper exited part way through
+				}
+			}
+			handle(msg, body, at)
+			receiving.Store(false)
+		}
+		if err != nil {
+			return nil
+		}
+	}
+}
+
+func (p *process) dispatch(msg message, body []byte, at time.Time, notify func(notification)) {
 	if msg.ID == nil {
 		if msg.Method != "" {
-			notify(msg.Method, msg.Params)
+			notify(notification{method: msg.Method, params: msg.Params, body: body, at: at})
 		}
 		return
 	}

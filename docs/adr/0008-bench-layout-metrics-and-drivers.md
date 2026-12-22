@@ -22,7 +22,8 @@ standard library. Tests live in `bench/tests/`.
 
 **Task format.** YAML files validated by `bench/anydive_bench/schema/task.schema.json`: id,
 group (`easy`, `multi_step`, `recovery`, `ambiguous`, `calibration`), target, instruction,
-`start_url` (browser), setup and teardown steps (`write_file`, `remove`, `http`, `command`),
+`start_url` (browser), setup and teardown steps (`write_file`, `remove`, `http`, `command`,
+`close_documents`),
 C-10 assertions, `time_limit_s`, and a `mock` block used only by the mock driver. Placeholders
 `{tmp}`, `{base_url}`, `{run_id}`. Suites in `bench/suites/` select tasks. Five held-out tasks
 live in `bench/heldout/tasks.yaml`; other agents must not read it.

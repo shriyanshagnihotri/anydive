@@ -131,3 +131,92 @@ struct Echo: Codable {
     #expect(rounded == Region(x: 1, y: 2, width: 3, height: 3))
   }
 }
+
+/// A count shared between threads.
+final class Counter: @unchecked Sendable {
+  private let lock = NSLock()
+  private var count = 0
+  var value: Int { lock.withLock { count } }
+  func add() { lock.withLock { count += 1 } }
+}
+
+@Suite struct FrameBodyTests {
+  /// What the Go side reads: a line that says how many raw bytes follow it.
+  @Test func bodyFollowsItsLine() throws {
+    let lock = NSLock()
+    var stream = Data()
+    let server = RPCServer(
+      writer: LineWriter { data in
+        lock.lock()
+        stream.append(data)
+        lock.unlock()
+      })
+    let pixels = Data([1, 0x0A, 3, 255, 5, 6, 0x0A, 255])  // newlines in a body are just bytes
+    server.notify(
+      "frame",
+      FrameNotice(
+        display: "1", capturedAtNs: 7, width: 2, height: 1, format: .binary, ageNs: 9, data: nil),
+      body: pixels)
+    server.notify("stop_key", Empty())
+
+    let end = try #require(stream.firstIndex(of: 0x0A))
+    let object = try JSONSerialization.jsonObject(with: stream[..<end])
+    let line = try #require(object as? [String: Any])
+    let params = try #require(line["params"] as? [String: Any])
+    #expect(line["body"] as? Int == pixels.count)
+    #expect(params["format"] as? String == "binary")
+    #expect(params["age_ns"] as? Int == 9)
+    #expect(params["data"] == nil)
+    let rest = stream[(end + 1)...]
+    #expect(rest.prefix(pixels.count) == pixels)
+    let next = String(decoding: rest.dropFirst(pixels.count), as: UTF8.self)
+    #expect(next.contains("stop_key") && !next.contains("body"))
+  }
+
+  /// The main thread serves the event tap, so it must not wait while a frame holds the pipe.
+  @Test func mainHandlerDoesNotWaitForThePipe() async throws {
+    let gate = DispatchSemaphore(value: 0)
+    let blocked = DispatchSemaphore(value: 0)
+    let replied = DispatchSemaphore(value: 0)
+    let writes = Counter()
+    let server = RPCServer(
+      writer: LineWriter { data in
+        let line = String(decoding: data, as: UTF8.self)
+        if line.contains("\"frame\"") {
+          blocked.signal()
+          _ = gate.wait(timeout: .now() + 5)
+        } else {
+          writes.add()
+          replied.signal()
+        }
+      })
+    server.register("ui", queue: .main) { (_: Empty, _) in Empty() }
+    DispatchQueue.global().async { server.notify("frame", Empty()) }
+    #expect(await wait(for: blocked) == .success)
+    server.handle(line: #"{"jsonrpc":"2.0","id":1,"method":"ui"}"#)
+    // A block queued after the handler runs while the pipe is still held.
+    let free = DispatchSemaphore(value: 0)
+    DispatchQueue.main.async { free.signal() }
+    #expect(await wait(for: free) == .success)
+    #expect(writes.value == 0)
+    gate.signal()
+    #expect(await wait(for: replied) == .success)
+    #expect(writes.value == 1)
+  }
+
+  private func wait(for semaphore: DispatchSemaphore) async -> DispatchTimeoutResult {
+    await withCheckedContinuation { done in
+      DispatchQueue.global().async { done.resume(returning: semaphore.wait(timeout: .now() + 2)) }
+    }
+  }
+
+  @Test func describeOffersBinaryFrames() throws {
+    let result = DescribeResult(
+      shimVersion: "t", protocol: c5ProtocolVersion, displays: [],
+      permissions: Permissions(
+        screenRecording: true, accessibility: true, inputMonitoring: true, postEvents: true),
+      commands: [], inspectKinds: [])
+    let json = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
+    #expect(json.contains(#""frame_formats":["png","raw","binary"]"#))
+  }
+}

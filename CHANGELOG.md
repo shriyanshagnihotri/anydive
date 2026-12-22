@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.3 (2026-12-22)
+
+- **macOS: frames arrive sooner.** The helper now sends raw pixels instead of PNG in base64. On a
+  real 4096x2304 desktop a frame is usable a median 78 ms after capture instead of 146 ms. With a
+  synthetic photo wallpaper, PNG's bad case, it is 33-63 ms instead of 460-510 ms, with 7-10 times
+  less executor CPU per frame. An older helper or executor still works, with PNG
+  ([ADR-0022](docs/adr/0022-binary-frames-and-capture-age.md)). Whole tasks are not measurably
+  faster: the model call is most of each turn, and R-1 is still not met on macOS
+  ([G-1 notes](docs/gates/g1.md)).
+- **macOS: frames carry their real capture time.** They were stamped after decoding, so a screen
+  from before an action could pass for one that shows its result. The last image is also no longer
+  repeated as current while a newer one is arriving.
+- **Idle screens cost less.** The executor no longer hashes the same image again on every tick.
+- **`loop.think_targets` applies with a fast executor or fast planner too.** With
+  `loop.executor_model` or `loop.fast_planner` in use, Claude ignored the setting and always thought.
+- **Bench: an open menu no longer hangs the cleanup.** An app with a menu open answers no
+  AppleScript, so a run that ended that way waited 60 s and counted as failed, and the stuck command
+  could still act during the next run. The new `close_documents` step closes the menu first and sends
+  the close only once the app answers. A step's command that times out is now killed.
+
 ## 0.1.2 (2026-12-21)
 
 - **New home.** The repository moved to [test-zeus-ai/anydive](https://github.com/test-zeus-ai/anydive)

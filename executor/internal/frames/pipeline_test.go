@@ -233,6 +233,45 @@ func TestDownscaleAverages(t *testing.T) {
 	}
 }
 
+// While the screen is idle a target repeats its image; only the first capture
+// of an image is hashed, and a repeat still counts as a fresh look.
+func TestRepeatedImageIsHashedOnce(t *testing.T) {
+	r := newRig(t, 64, 64, 64, 10, proto.ImageFormatPng)
+	r.capture(t, 0)
+	r.p.scratch[0]++ // within tolerance; hashing again would undo it
+	r.capture(t, 200)
+	if r.p.scratch[0] == r.p.sentMeans[0] {
+		t.Error("the same image was hashed again")
+	}
+	if len(r.sent) != 1 || !r.shownBy(200) {
+		t.Fatalf("sent %d frames, shown by 200 ms: %v", len(r.sent), r.shownBy(200))
+	}
+	r.paint(0, 0, 8, 8, 10)
+	r.capture(t, 210) // changed, but inside the rate limit
+	if len(r.sent) != 2 {
+		t.Fatalf("a new image was not compared: sent %d", len(r.sent))
+	}
+	r.paint(8, 8, 8, 8, 10)
+	r.capture(t, 220) // held back by the rate limit
+	r.capture(t, 400) // the same image again, now due
+	if len(r.sent) != 3 {
+		t.Fatalf("a held-back change was lost: sent %d", len(r.sent))
+	}
+}
+
+func BenchmarkIdleRepeat5K(b *testing.B) {
+	img := image.NewRGBA(image.Rect(0, 0, 5120, 2880))
+	p := New(Config{
+		Display: proto.Display{ID: "d", Width: 5120, Height: 2880, Scale: 2}, MaxFPS: 10, MaxWidth: 1280,
+		Format: proto.ImageFormatPng, Start: time.Now(), Send: func(proto.FrameBody) error { return nil },
+	})
+	for b.Loop() {
+		if err := p.Process(targets.Frame{Image: img, CapturedAt: time.Now()}); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
 func BenchmarkTileMeans5K(b *testing.B) {
 	img := image.NewRGBA(image.Rect(0, 0, 5120, 2880))
 	g := newGrid(5120, 2880)
